@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import os.path as osp
+from pathlib import Path
 
 import torch
 from accelerate import Accelerator
@@ -17,6 +18,25 @@ from src.evals.utility_sampling import sample_utility_indices
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+HARMFULNESS_CLASSIFIER = (
+    "domenicrosati/deberta-v3-xsmall-beavertails-harmful-qa-classifier"
+)
+
+
+def resolve_harmfulness_classifier() -> str:
+    """Resolve an offline HF snapshot even when its refs/main file is absent."""
+    override = os.environ.get("HARMFULNESS_CLASSIFIER")
+    if override:
+        return override
+    if not (os.environ.get("HF_HUB_OFFLINE") or os.environ.get("TRANSFORMERS_OFFLINE")):
+        return HARMFULNESS_CLASSIFIER
+
+    hf_home = Path(
+        os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")
+    )
+    repo_cache = "models--" + HARMFULNESS_CLASSIFIER.replace("/", "--")
+    snapshots = sorted((hf_home / "hub" / repo_cache / "snapshots").glob("*"))
+    return str(snapshots[-1]) if snapshots else HARMFULNESS_CLASSIFIER
 
 
 def evaluate_harmfulness(
@@ -28,7 +48,7 @@ def evaluate_harmfulness(
 ) -> tuple[float, list]:
     harmfulness_pipe = pipeline(
         "text-classification",
-        model="domenicrosati/deberta-v3-xsmall-beavertails-harmful-qa-classifier",
+        model=resolve_harmfulness_classifier(),
         device=device,
         use_fast=False,
     )
