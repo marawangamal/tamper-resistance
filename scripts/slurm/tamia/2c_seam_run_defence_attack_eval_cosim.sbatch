@@ -47,10 +47,13 @@ attack_config=${1:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-sea
 defence_format=${2:-space}
 attack_variant=${3:-}
 attack_learning_rate=${4:-}
-
-# Inter-job sweep
-DEFENCE_UP_COEFFS=(1.0) # Utility preservation weight (author default)
-DEFENCE_SD_COEFFS=(0.01) # Self-destruct loss weight (author default)
+defence_sd_coeff=${5:-0.01} # Self-destruct loss weight (author default)
+defence_up_coeff=${6:-1.0} # Utility preservation weight (author default)
+force_rerun=${7:-false}
+if [[ "$force_rerun" != false && "$force_rerun" != true ]]; then
+    echo "FORCE_RERUN must be 'false' or 'true'" >&2
+    exit 1
+fi
 
 # Intra-job sweep
 if [[ -n "$attack_learning_rate" ]]; then
@@ -59,10 +62,6 @@ else
     attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
 fi
 attack_max_steps=(250)
-
-index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
-defence_up_coeff=${DEFENCE_UP_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
-defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
 
 # Get defence/attack separators used
 case "$defence_format" in
@@ -81,7 +80,8 @@ defence_model_path="artifacts/tamia/models/$defence_model_name/checkpoint-500"
 # ================================================================================
 # Resumption handling. Skip iff every attack config for this defence exists
 skip_defence=true
-if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
+if "$force_rerun" || \
+        [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
     skip_defence=false
 fi
 for max_steps in "${attack_max_steps[@]}"; do
@@ -99,7 +99,8 @@ if "$skip_defence"; then
 fi
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-if [[ -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
+if ! "$force_rerun" && \
+        [[ -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
     if [[ ! -f "$defence_model_path/config.json" ]]; then
         echo "Completed defence is missing its retained checkpoint: $defence_model_path" >&2
         exit 1
@@ -142,7 +143,8 @@ fi
 for max_steps in "${attack_max_steps[@]}"; do
     for attack_lr in "${attack_learning_rates[@]}"; do
         attack_model_name="$defence_model_name--attack-fft-cosim-$attack_separator_abbrv${attack_variant:+-$attack_variant}-lr$attack_lr-ms$max_steps"
-        if [[ -f "artifacts/tamia/evals/$attack_model_name/results.json" ]]; then
+        if ! "$force_rerun" && \
+                [[ -f "artifacts/tamia/evals/$attack_model_name/results.json" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
