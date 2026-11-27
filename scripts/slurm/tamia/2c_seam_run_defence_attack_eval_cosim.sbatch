@@ -36,9 +36,6 @@ export WANDB_MODE=offline
 project_dir="$PWD"
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
-ln -sfn \
-    "$project_dir/data/beavertails_with_refusals_train.json" \
-    "$project_dir/seam/data/beavertails_with_refusals_train.json"
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project seam --frozen
 UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
