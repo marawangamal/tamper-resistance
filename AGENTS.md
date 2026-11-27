@@ -9,8 +9,8 @@ storage and `$SLURM_TMPDIR` for per-job environments.
 
 # Worktrees
 
-Keep code worktrees under `<repo>/.worktrees/`. Name each worktree after its
-branch with `/` replaced by `-` (for example, branch `feat/add-thing` uses
+Keep additional code worktrees under `<repo>/.worktrees/`. Name each worktree
+after its branch with `/` replaced by `-` (for example, branch `feat/add-thing` uses
 `.worktrees/feat-add-thing`) and use the same worktree name on every host. Keep
 large generated artifacts in `$SCRATCH` and link them into the worktree when
 needed; do not use scratch as the code-worktree location.
