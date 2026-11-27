@@ -34,6 +34,7 @@ export WANDB_MODE=offline
 
 # Setup
 project_dir="$PWD"
+bash "$project_dir/scripts/slurm/tamia/lib/prepare_seam_beavertails_data.sh" "$project_dir"
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project seam --frozen
