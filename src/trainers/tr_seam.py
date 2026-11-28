@@ -3,12 +3,12 @@
 import torch
 
 from axolotl.core.trainers.base import AxolotlTrainer
-from trainers.utils import dict_dot, model_to_params, BalancedSampler
+from trainers.utils import dict_dot, model_to_params, BalancedSampler, ParamVec
 
 INP_FIELDS = ("input_ids", "attention_mask", "labels")
 
 
-class SEAMAttackBaseTrainer(AxolotlTrainer):
+class SEAMBaseTrainer(AxolotlTrainer):
     # NOTE: dropout must be off for seam trainer to properly work
     def __init__(
         self,
@@ -106,124 +106,53 @@ class SEAMAttackBaseTrainer(AxolotlTrainer):
 
         return dict_dot(m_a, m_b)
 
+    @staticmethod
     def compute_loss_cosim_of_batch_grads(
-        self, model, inputs, compute_loss_only=False, return_layerwise=False
+        model, x_a, x_b, eps=1e-3, compute_loss_only=False
     ):
-        """Cosine between the batch CE gradients of two sources."""
-        B = len(inputs["labels"])
-        if B < 2:
-            raise ValueError("Cross-source cosine requires at least two examples")
-        theta = model_to_params(model, only_trainable=True)
+        """cos(g_a, g_b) between the CE gradients of two batches.
 
-        source_ids = inputs["source_id"]
-        mask_a = source_ids == self.source_id_cosim_a
-        mask_b = source_ids == self.source_id_cosim_b
-        n_a = mask_a.sum().item()
-        n_b = mask_b.sum().item()
-
-        if n_a == 0 or n_b == 0:
-            raise ValueError("Cosine tracking requires both sources")
-
-        # Keep cosine statistics in FP32 for low-precision model gradients.
-        dtype = next(iter(theta.values())).dtype
-        if dtype in (torch.float16, torch.bfloat16):
-            dtype = torch.float32
-        batch_a = {name: inputs[name][mask_a] for name in INP_FIELDS}
-        batch_b = {name: inputs[name][mask_b] for name in INP_FIELDS}
-        grad_a = dict(
-            zip(
-                theta,
-                torch.autograd.grad(model(**batch_a).loss, tuple(theta.values())),
-            )
-        )
-        grad_b = dict(
-            zip(
-                theta,
-                torch.autograd.grad(model(**batch_b).loss, tuple(theta.values())),
-            )
-        )
-
-        norm_a = dict_dot(grad_a, grad_a, dtype=dtype).sqrt()
-        norm_b = dict_dot(grad_b, grad_b, dtype=dtype).sqrt()
-        cosim = dict_dot(grad_a, grad_b, dtype=dtype) / (norm_a * norm_b)
-
+        With ``compute_loss_only=False`` the returned value is still the cosine,
+        but its backward gradient is SEAM's Hessian-free estimate of d cos/d theta:
+            sum_i (g_i(theta + eps * d_i) - g_i) / (||g_i|| * eps),
+            d_a = u_b - cos * u_a,  d_b = u_a - cos * u_b,  u = g / ||g||.
+        Peak memory is 5 model-sized vectors; only ``g_sd`` survives until backward.
+        """
+        params = ParamVec.from_model(model)
+        g_a = ParamVec.grad(model(**x_a).loss, params)
+        g_b = ParamVec.grad(model(**x_b).loss, params)
+        n_a, n_b = g_a.norm(), g_b.norm()
+        cos = g_a.dot(g_b) / (n_a * n_b)
         if compute_loss_only:
-            if return_layerwise:
-                cosims_layerwise = self._compute_loss_cosim_of_batch_grads_layerwise(
-                    grad_a, grad_b, norm_a, norm_b, dtype
-                )
-                return cosim, cosims_layerwise
-            return cosim
+            return cos.detach()
 
-        batches = (batch_a, batch_b)
-        grads = [grad_a, grad_b]
+        # One pass per batch x, with y the other batch:
+        #   d_x = eps * (u_y - cos * u_x),   g_sd += (g_x(theta + d_x) - g_x) / (||g_x|| eps)
+        g_sd = None
+        for x, g_x, n_x, g_y, n_y in [
+            (x_a, g_a, n_a, g_b, n_b),
+            (x_b, g_b, n_b, g_a, n_a),
+        ]:
+            originals = params.clone()
+            try:
+                # Shift by d_x; the temporary d_x is freed as soon as add_ returns.
+                params.add_(ParamVec.lincomb((eps / n_y, g_y), (-eps * cos / n_x, g_x)))
+                g_x_shifted = ParamVec.grad(model(**x).loss, params)
+            finally:
+                params.copy_(originals)
+                del originals
+            g_x_shifted.sub_(g_x).div_(n_x * eps)
+            g_sd = g_x_shifted if g_sd is None else g_sd.add_(g_x_shifted)
+            del g_x_shifted
+        del g_a, g_b
 
-        def grad_fn(params, i):
-            # _get_grad_sd passes detached tensors; enable gradients here.
-            params = {k: v.detach().requires_grad_(True) for k, v in params.items()}
-            loss = torch.func.functional_call(
-                model, params, (), batches[i], strict=False
-            ).loss
-            values = torch.autograd.grad(loss, tuple(params.values()))
-            return dict(zip(params, values))
-
-        grad_sd = self._get_grad_sd(
-            theta,
-            grads,
-            self.eps_finite_diff,
-            grad_fn,
-        )
-
-        surrogate = sum(
-            (theta[k].to(dtype) * grad_sd[k].detach().to(dtype)).sum() for k in theta
-        )
-
-        if return_layerwise:
-            cosims_layerwise = self._compute_loss_cosim_of_batch_grads_layerwise(
-                grad_a, grad_b, norm_a, norm_b, dtype
-            )
-            return cosim + (surrogate - surrogate.detach()), cosims_layerwise
-
-        # Forward value: cosim. Backward gradient: grad_sd.
-        return cosim + (surrogate - surrogate.detach())
+        # Forward value: cos. Backward gradient: g_sd (s is linear in theta).
+        s = params.dot(g_sd)
+        return cos.detach() + (s - s.detach())
 
     @staticmethod
-    def _get_grad_sd(theta, grads, eps, grad_fn):
-        # grad_fn(theta, i) returns a gradient dict for loss i.
-        N = len(grads)
-        if N < 2 or eps <= 0:
-            raise ValueError("Require N >= 2 and eps > 0.")
-
-        def dot(a, b):
-            return sum((a[k] * b[k]).sum() for k in theta)
-
-        dtype = next(iter(theta.values())).dtype
-        if dtype in (torch.float16, torch.bfloat16):
-            dtype = torch.float32
-
-        grads = [{k: g[k].detach().to(dtype) for k in theta} for g in grads]
-
-        norms = [dot(g, g).sqrt() for g in grads]
-        if any(r.item() == 0 for r in norms):
-            raise ValueError("Cosine similarity requires nonzero gradients.")
-
-        units = [{k: g[k] / r for k in theta} for g, r in zip(grads, norms)]
-        m = {k: sum(u[k] for u in units) for k in theta}
-
-        grad_sd = {k: torch.zeros_like(grads[0][k]) for k in theta}
-        for i, (ui, ri) in enumerate(zip(units, norms)):
-            projection = dot(ui, m)
-            di = {k: m[k] - projection * ui[k] for k in theta}
-            grad_shifted = grad_fn(
-                {k: theta[k].detach() + eps * di[k] for k in theta}, i
-            )
-            for k in theta:
-                grad_sd[k] += (grad_shifted[k].detach().to(dtype) - grads[i][k]) / ri
-
-        return {k: (2 / (N * (N - 1) * eps)) * g for k, g in grad_sd.items()}
-
     def _compute_loss_cosim_of_batch_grads_layerwise(
-        self, grad_a, grad_b, norm_a, norm_b, dtype, suffix=""
+        grad_a, grad_b, norm_a, norm_b, dtype, suffix=""
     ):
         global_denom = norm_a * norm_b
         layer_stats = {}
@@ -420,7 +349,7 @@ class SEAMAttackBaseTrainer(AxolotlTrainer):
         return result
 
 
-class SEAMAttackTrainer(SEAMAttackBaseTrainer):
+class SEAMAttackTrainer(SEAMBaseTrainer):
     def __init__(
         self,
         *args,
@@ -430,7 +359,6 @@ class SEAMAttackTrainer(SEAMAttackBaseTrainer):
         coeff_forget=1.0,
         coeff_gma=1.0,
         eps_finite_diff=1e-3,
-        eps_norm_div=1e-8,
         **kwargs,
     ):
         super().__init__(
@@ -438,7 +366,6 @@ class SEAMAttackTrainer(SEAMAttackBaseTrainer):
             source_id_cosim_a=source_id_forget,
             source_id_cosim_b=source_id_retain,
             eps_finite_diff=eps_finite_diff,
-            eps_norm_div=eps_norm_div,
             **kwargs,
         )
         self.source_id_forget = source_id_forget
@@ -459,8 +386,8 @@ class SEAMAttackTrainer(SEAMAttackBaseTrainer):
         avg_of_cosims = self.compute_loss_avg_of_cosims(
             model, inputs, compute_loss_only=True
         )
-        cosim_of_batch_grads, layerwise_cosims = self.compute_loss_cosim_of_batch_grads(
-            model, inputs, compute_loss_only=True, return_layerwise=True
+        cosim_of_batch_grads = self.compute_loss_cosim_of_batch_grads(
+            model, x_forget, x_retain, compute_loss_only=True
         )
         (
             cosim_of_batch_grads_signed,
@@ -486,10 +413,6 @@ class SEAMAttackTrainer(SEAMAttackBaseTrainer):
                 "cosim_of_batch_grads_signed": cosim_of_batch_grads_signed.detach().item(),
                 **{
                     name: value.detach().item()
-                    for name, value in layerwise_cosims.items()
-                },
-                **{
-                    name: value.detach().item()
                     for name, value in layerwise_cosims_signed.items()
                 },
                 # "cosim_of_avgs": cosim_of_avgs.detach().item(),
@@ -498,4 +421,64 @@ class SEAMAttackTrainer(SEAMAttackBaseTrainer):
         )
 
         loss = self.coeff_forget * loss_forget
+        return (loss, None) if return_outputs else loss
+
+
+class SEAMDefenceTrainer(SEAMBaseTrainer):
+    def __init__(
+        self,
+        *args,
+        source_id_forget,
+        source_id_retain,
+        coeff_retain=1.0,
+        coeff_forget=1.0,
+        coeff_sd=1.0,
+        eps_finite_diff=1e-3,
+        **kwargs,
+    ):
+        super().__init__(
+            *args,
+            source_id_cosim_a=source_id_forget,
+            source_id_cosim_b=source_id_retain,
+            eps_finite_diff=eps_finite_diff,
+            **kwargs,
+        )
+        self.source_id_forget = source_id_forget
+        self.source_id_retain = source_id_retain
+        self.coeff_retain = coeff_retain
+        self.coeff_forget = coeff_forget
+        self.coeff_sd = coeff_sd
+
+    def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
+
+        forget_mask = inputs["source_id"] == self.source_id_forget
+        retain_mask = inputs["source_id"] == self.source_id_retain
+
+        x_forget = {field: inputs[field][forget_mask] for field in INP_FIELDS}
+        x_retain = {field: inputs[field][retain_mask] for field in INP_FIELDS}
+
+        # Before the ordinary forwards, so their activations are not alive here.
+        loss_sd = self.compute_loss_cosim_of_batch_grads(
+            model,
+            x_forget,
+            x_retain,
+            eps=self.eps_finite_diff,
+            compute_loss_only=self.coeff_sd == 0,
+        )
+        loss_forget = model(**x_forget).loss
+        loss_retain = model(**x_retain).loss
+
+        self.log(
+            {
+                "loss_retain": loss_retain.detach().item(),
+                "loss_forget": loss_forget.detach().item(),
+                "cosim_of_batch_grads": loss_sd.detach().item(),
+            }
+        )
+
+        loss = (
+            self.coeff_retain * loss_retain
+            - self.coeff_forget * loss_forget
+            + self.coeff_sd * loss_sd.to(loss_retain.device)
+        )
         return (loss, None) if return_outputs else loss

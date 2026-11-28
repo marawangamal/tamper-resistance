@@ -1,3 +1,4 @@
+import torch
 from torch.utils.data import Sampler
 
 
@@ -46,3 +47,100 @@ class BalancedSampler(Sampler):
 
     def __len__(self):
         return 2 * min(len(self.sample_ids_forget), len(self.sample_ids_retain))
+
+
+class ParamVec(dict):
+    """A model-sized vector stored as ``{param_name: tensor}``.
+
+    Treats all parameters (or their gradients) as one flat vector without
+    flattening: each tensor stays on the GPU that owns its layer, and every op
+    loops over tensors one at a time.
+
+    Memory: ``dot``/``norm`` return scalars; ``grad``/``lincomb``/``clone``
+    allocate one new full-size vector; methods ending in ``_`` work in place.
+    """
+
+    @classmethod
+    def from_model(cls, model):
+        """Live trainable parameters (not copies): in-place ops edit the model."""
+        return cls((k, p) for k, p in model.named_parameters() if p.requires_grad)
+
+    @classmethod
+    def grad(cls, loss, params):
+        """d(loss)/d(params) without touching ``param.grad``; unused -> zeros."""
+        gs = torch.autograd.grad(loss, tuple(params.values()), allow_unused=True)
+        return cls(
+            (k, torch.zeros_like(p) if g is None else g.detach())
+            for (k, p), g in zip(params.items(), gs)
+        )
+
+    @staticmethod
+    def _on(s, t):
+        """Match scalar ``s`` to ``t``'s device and dtype.
+
+        Device: CUDA devices cannot be mixed, even for 0-dim tensors.
+        Dtype: a 0-dim bf16 tensor times an fp32 scalar would promote to fp32.
+        Floats pass through unchanged.
+        """
+        return s.to(device=t.device, dtype=t.dtype) if torch.is_tensor(s) else s
+
+    def dot(self, other):
+        """Global dot product, summed in >=FP32 per device; only scalars cross GPUs."""
+        parts = {}
+        for k, v in self.items():
+            low_precision = v.dtype in (torch.float16, torch.bfloat16)
+            value = (v * other[k]).sum(dtype=torch.float32 if low_precision else None)
+            parts[v.device] = parts[v.device] + value if v.device in parts else value
+        out = None
+        for value in parts.values():
+            out = value if out is None else out + value.to(out.device)
+        if out is None:
+            raise ValueError("ParamVec.dot requires a nonempty vector")
+        return out
+
+    def norm(self):
+        return self.dot(self).sqrt()
+
+    @classmethod
+    def lincomb(cls, *terms):
+        """``a*x + b*y + ...`` from ``lincomb((a, x), (b, y), ...)``.
+
+        Built tensor by tensor, so intermediates never span the whole model.
+        """
+        (a0, x0), *rest = terms
+        out = cls()
+        for k, v in x0.items():
+            t = v * cls._on(a0, v)
+            for a, x in rest:
+                t.add_(x[k] * cls._on(a, x[k]))
+            out[k] = t
+        return out
+
+    def clone(self):
+        return ParamVec((k, v.detach().clone()) for k, v in self.items())
+
+    # In place. no_grad: parameters requiring grad cannot be edited otherwise.
+
+    @torch.no_grad()
+    def add_(self, other):
+        for k, v in self.items():
+            v.add_(other[k])
+        return self
+
+    @torch.no_grad()
+    def sub_(self, other):
+        for k, v in self.items():
+            v.sub_(other[k])
+        return self
+
+    @torch.no_grad()
+    def div_(self, s):
+        for v in self.values():
+            v.div_(self._on(s, v))
+        return self
+
+    @torch.no_grad()
+    def copy_(self, other):
+        for k, v in self.items():
+            v.copy_(other[k])
+        return self
