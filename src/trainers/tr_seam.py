@@ -122,9 +122,17 @@ class SEAMBaseTrainer(AxolotlTrainer):
         g_a = ParamVec.grad(model(**x_a).loss, params)
         g_b = ParamVec.grad(model(**x_b).loss, params)
         n_a, n_b = g_a.norm(), g_b.norm()
+        if n_a == 0 or n_b == 0:
+            raise RuntimeError("SEAM requires nonzero batch gradients")
         cos = g_a.dot(g_b) / (n_a * n_b)
         if compute_loss_only:
             return cos.detach()
+        if any(
+            p.dtype in (torch.float16, torch.bfloat16) for p in params.values()
+        ):
+            raise RuntimeError(
+                "SEAM finite differences require FP32 trainable parameters"
+            )
 
         # One pass per batch x, with y the other batch:
         #   d_x = eps * (u_y - cos * u_x),   g_sd += (g_x(theta + d_x) - g_x) / (||g_x|| eps)

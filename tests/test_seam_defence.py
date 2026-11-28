@@ -109,6 +109,35 @@ def test_cosim_of_batch_grads_loss_only_is_detached(modules):
     assert cos.item() == pytest.approx(exact_cos(model, x_a, x_b).item(), rel=1e-10)
 
 
+def test_cosim_of_batch_grads_rejects_zero_gradients(modules):
+    tr_seam, _ = modules
+
+    class ZeroModel(TinyModel):
+        def forward(self, input_ids, attention_mask=None, labels=None):
+            return types.SimpleNamespace(loss=(self.w1.sum() + self.w2.sum()) * 0)
+
+    model = ZeroModel()
+    x_a, x_b = split(make_inputs())
+    with pytest.raises(RuntimeError, match="nonzero batch gradients"):
+        tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
+            model, x_a, x_b
+        )
+
+
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])
+def test_cosim_of_batch_grads_rejects_low_precision_parameters(modules, dtype):
+    tr_seam, _ = modules
+    model = TinyModel().to(dtype)
+    x_a, x_b = split(make_inputs())
+    for batch in (x_a, x_b):
+        batch["input_ids"] = batch["input_ids"].to(dtype)
+
+    with pytest.raises(RuntimeError, match="FP32 trainable parameters"):
+        tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
+            model, x_a, x_b
+        )
+
+
 def test_defence_trainer_combines_three_terms(modules):
     tr_seam, _ = modules
     model = TinyModel()
