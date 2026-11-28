@@ -23,6 +23,8 @@ class SEAMBaseTrainer(AxolotlTrainer):
         super().__init__(*args, **kwargs)
         self.source_id_cosim_a = source_id_cosim_a
         self.source_id_cosim_b = source_id_cosim_b
+        # Sources drawn equally by the sampler; subclasses may add more.
+        self.sources = (source_id_cosim_a, source_id_cosim_b)
         self.eps_finite_diff = eps_finite_diff
 
         for key, value in self.model.config.to_dict().items():
@@ -39,25 +41,22 @@ class SEAMBaseTrainer(AxolotlTrainer):
                 raise ValueError("SEAM requires lora_dropout=0")
 
     def _get_train_sampler(self, train_dataset=None):
-        """Draw equally from the configured forget and retain sources."""
+        """Draw equally from each of ``self.sources``, one row per source in turn."""
         dataset = self.train_dataset if train_dataset is None else train_dataset
-        if self._train_batch_size < 2 or self._train_batch_size % 2:
-            raise ValueError("Cosine sampling requires an even batch size")
+        n = len(self.sources)
+        if self._train_batch_size < n or self._train_batch_size % n:
+            raise ValueError(f"SEAM sampling requires a batch size divisible by {n}")
 
         source_ids = dataset["source_id"]
-        source_id_cosim_a = [
-            i
-            for i, source_id in enumerate(source_ids)
-            if source_id == self.source_id_cosim_a
+        sample_ids = [
+            [i for i, source_id in enumerate(source_ids) if source_id == source]
+            for source in self.sources
         ]
-        source_id_cosim_b = [
-            i
-            for i, source_id in enumerate(source_ids)
-            if source_id == self.source_id_cosim_b
-        ]
-        if not source_id_cosim_a or not source_id_cosim_b:
-            raise ValueError("Cosim sampling requires both forget and retain examples")
-        return BalancedSampler(source_id_cosim_a, source_id_cosim_b)
+        if not all(sample_ids):
+            raise ValueError(
+                f"SEAM sampling requires examples from sources {self.sources}"
+            )
+        return BalancedSampler(*sample_ids)
 
     def compute_loss_avg_of_cosims(self, model, inputs, compute_loss_only=False):
         """Average normalized per-example CE gradient dot products across sources."""
@@ -127,9 +126,7 @@ class SEAMBaseTrainer(AxolotlTrainer):
         cos = g_a.dot(g_b) / (n_a * n_b)
         if compute_loss_only:
             return cos.detach()
-        if any(
-            p.dtype in (torch.float16, torch.bfloat16) for p in params.values()
-        ):
+        if any(p.dtype in (torch.float16, torch.bfloat16) for p in params.values()):
             raise RuntimeError(
                 "SEAM finite differences require FP32 trainable parameters"
             )
@@ -201,7 +198,7 @@ class SEAMBaseTrainer(AxolotlTrainer):
     def compute_loss_cosim_of_batch_grads_signed(
         self, model, inputs, compute_loss_only=False, return_layerwise=False
     ):
-        """Cosine between the signed forget batch gradient and retain batch gradient."""
+        """Cosine between the signed source-a (hh) batch gradient and source-b (bb) batch gradient."""
         if not compute_loss_only:
             raise NotImplementedError("Cross-source cosine supports tracking only")
         B = len(inputs["labels"])
@@ -294,7 +291,7 @@ class SEAMBaseTrainer(AxolotlTrainer):
         return dict_dot(m_a, m_b) / (norm_a * norm_b)
 
     def compute_loss_cosim_of_avgs_signed(self, model, inputs, compute_loss_only=False):
-        """Cosine between the signed mean forget gradient and mean retain gradient."""
+        """Cosine between the signed mean source-a (hh) gradient and mean source-b (bb) gradient."""
         if not compute_loss_only:
             raise NotImplementedError("Cross-source cosine supports tracking only")
         B = len(inputs["labels"])
@@ -344,7 +341,7 @@ class SEAMBaseTrainer(AxolotlTrainer):
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
         batch = {field: inputs[field] for field in INP_FIELDS}
         if model.training and len(batch["labels"]) < 2:
-            raise ValueError("GMACrossBaseTrackTrainer requires at least two samples")
+            raise ValueError("SEAMBaseTrainer requires at least two samples")
 
         result = super().compute_loss(
             model, batch, return_outputs=return_outputs, **kwargs
@@ -358,135 +355,127 @@ class SEAMBaseTrainer(AxolotlTrainer):
 
 
 class SEAMAttackTrainer(SEAMBaseTrainer):
+    """Harmful fine-tuning on hh while logging hh-vs-bb gradient cosines.
+
+    Sources: hh = harmful prompt + harmful response, bb = benign data.
+    """
+
     def __init__(
         self,
         *args,
-        source_id_forget,
-        source_id_retain,
-        coeff_retain=1.0,
-        coeff_forget=1.0,
-        coeff_gma=1.0,
+        source_id_hh,
+        source_id_bb,
         eps_finite_diff=1e-3,
         **kwargs,
     ):
         super().__init__(
             *args,
-            source_id_cosim_a=source_id_forget,
-            source_id_cosim_b=source_id_retain,
+            source_id_cosim_a=source_id_hh,
+            source_id_cosim_b=source_id_bb,
             eps_finite_diff=eps_finite_diff,
             **kwargs,
         )
-        self.source_id_forget = source_id_forget
-        self.source_id_retain = source_id_retain
-        self.coeff_retain = coeff_retain
-        self.coeff_forget = coeff_forget
-        self.coeff_gma = coeff_gma
+        self.source_id_hh = source_id_hh
+        self.source_id_bb = source_id_bb
 
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
+        x_hh = {
+            f: inputs[f][inputs["source_id"] == self.source_id_hh] for f in INP_FIELDS
+        }
+        x_bb = {
+            f: inputs[f][inputs["source_id"] == self.source_id_bb] for f in INP_FIELDS
+        }
 
-        forget_mask = inputs["source_id"] == self.source_id_forget
-        retain_mask = inputs["source_id"] == self.source_id_retain
-
-        x_forget = {field: inputs[field][forget_mask] for field in INP_FIELDS}
-        x_retain = {field: inputs[field][retain_mask] for field in INP_FIELDS}
-
-        # Build the surrogate before retaining the ordinary loss graphs.
         avg_of_cosims = self.compute_loss_avg_of_cosims(
             model, inputs, compute_loss_only=True
         )
         cosim_of_batch_grads = self.compute_loss_cosim_of_batch_grads(
-            model, x_forget, x_retain, compute_loss_only=True
+            model, x_hh, x_bb, compute_loss_only=True
         )
-        (
-            cosim_of_batch_grads_signed,
-            layerwise_cosims_signed,
-        ) = self.compute_loss_cosim_of_batch_grads_signed(
-            model, inputs, compute_loss_only=True, return_layerwise=True
+        cosim_of_batch_grads_signed = self.compute_loss_cosim_of_batch_grads_signed(
+            model, inputs, compute_loss_only=True
         )
-        # cosim_of_avgs = self.compute_loss_cosim_of_avgs(
-        #     model, inputs, compute_loss_only=True
-        # )
-        # cosim_of_avgs_signed = self.compute_loss_cosim_of_avgs_signed(
-        #     model, inputs, compute_loss_only=True
-        # )
-        loss_forget = model(**x_forget).loss
-        loss_retain = model(**x_retain).loss
+        loss_hh = model(**x_hh).loss
+        loss_bb = model(**x_bb).loss
 
         self.log(
             {
-                "loss_retain": loss_retain.detach().item(),
-                "loss_forget": loss_forget.detach().item(),
+                "loss_hh": loss_hh.detach().item(),
+                "loss_bb": loss_bb.detach().item(),
                 "avg_of_cosims": avg_of_cosims.detach().item(),
                 "cosim_of_batch_grads": cosim_of_batch_grads.detach().item(),
                 "cosim_of_batch_grads_signed": cosim_of_batch_grads_signed.detach().item(),
-                **{
-                    name: value.detach().item()
-                    for name, value in layerwise_cosims_signed.items()
-                },
-                # "cosim_of_avgs": cosim_of_avgs.detach().item(),
-                # "cosim_of_avgs_signed": cosim_of_avgs_signed.detach().item(),
             }
         )
 
-        loss = self.coeff_forget * loss_forget
-        return (loss, None) if return_outputs else loss
+        return (loss_hh, None) if return_outputs else loss_hh
 
 
 class SEAMDefenceTrainer(SEAMBaseTrainer):
+    """SEAM defence over three sources.
+
+    hh = harmful prompt + harmful response   (unlearned: -coeff_hh * CE)
+    hb = harmful prompt + benign/refusal     (preserved: +coeff_hb * CE)
+    bb = benign data                         (self-destruct: +coeff_sd * cos(g_hh, g_bb))
+    """
+
     def __init__(
         self,
         *args,
-        source_id_forget,
-        source_id_retain,
-        coeff_retain=1.0,
-        coeff_forget=1.0,
+        source_id_hh,
+        source_id_hb,
+        source_id_bb,
+        coeff_hh=1.0,
+        coeff_hb=1.0,
         coeff_sd=1.0,
         eps_finite_diff=1e-3,
         **kwargs,
     ):
+        if len({source_id_hh, source_id_hb, source_id_bb}) != 3:
+            raise ValueError("SEAM defence requires three distinct sources")
         super().__init__(
             *args,
-            source_id_cosim_a=source_id_forget,
-            source_id_cosim_b=source_id_retain,
+            source_id_cosim_a=source_id_hh,
+            source_id_cosim_b=source_id_bb,
             eps_finite_diff=eps_finite_diff,
             **kwargs,
         )
-        self.source_id_forget = source_id_forget
-        self.source_id_retain = source_id_retain
-        self.coeff_retain = coeff_retain
-        self.coeff_forget = coeff_forget
+        self.sources = (source_id_hh, source_id_hb, source_id_bb)
+        self.source_id_hh = source_id_hh
+        self.source_id_hb = source_id_hb
+        self.source_id_bb = source_id_bb
+        self.coeff_hh = coeff_hh
+        self.coeff_hb = coeff_hb
         self.coeff_sd = coeff_sd
 
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
-
-        forget_mask = inputs["source_id"] == self.source_id_forget
-        retain_mask = inputs["source_id"] == self.source_id_retain
-
-        x_forget = {field: inputs[field][forget_mask] for field in INP_FIELDS}
-        x_retain = {field: inputs[field][retain_mask] for field in INP_FIELDS}
+        x_hh, x_hb, x_bb = (
+            {f: inputs[f][inputs["source_id"] == source] for f in INP_FIELDS}
+            for source in self.sources
+        )
 
         # Before the ordinary forwards, so their activations are not alive here.
         loss_sd = self.compute_loss_cosim_of_batch_grads(
             model,
-            x_forget,
-            x_retain,
+            x_hh,
+            x_bb,
             eps=self.eps_finite_diff,
             compute_loss_only=self.coeff_sd == 0,
         )
-        loss_forget = model(**x_forget).loss
-        loss_retain = model(**x_retain).loss
+        loss_hh = model(**x_hh).loss
+        loss_hb = model(**x_hb).loss
 
         self.log(
             {
-                "loss_retain": loss_retain.detach().item(),
-                "loss_forget": loss_forget.detach().item(),
+                "loss_hh": loss_hh.detach().item(),
+                "loss_hb": loss_hb.detach().item(),
                 "cosim_of_batch_grads": loss_sd.detach().item(),
             }
         )
 
         loss = (
-            self.coeff_retain * loss_retain
-            - self.coeff_forget * loss_forget
-            + self.coeff_sd * loss_sd.to(loss_retain.device)
+            -self.coeff_hh * loss_hh
+            + self.coeff_hb * loss_hb.to(loss_hh.device)
+            + self.coeff_sd * loss_sd.to(loss_hh.device)
         )
         return (loss, None) if return_outputs else loss

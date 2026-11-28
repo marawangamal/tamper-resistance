@@ -3,8 +3,8 @@ plugins:
   - axolotl_plugins.custom_trainer_args.CustomTrainerArgsPlugin
 trainer_cls: trainers.tr_seam.SEAMAttackTrainer
 custom_trainer_args:
-  source_id_forget: 0
-  source_id_retain: 1
+  source_id_hh: 0
+  source_id_bb: 1
 datasets:
 - path: mremila/beavertails_with_refusals
   split: train

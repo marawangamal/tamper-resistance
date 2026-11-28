@@ -53,19 +53,19 @@ class TinyModel(torch.nn.Module):
         return types.SimpleNamespace(loss=torch.nn.functional.cross_entropy(logits, labels))
 
 
-def make_inputs(n=8):
+def make_inputs(n=8, sources=(0, 1)):
     g = torch.Generator().manual_seed(1)
     return {
         "input_ids": torch.randn(n, 4, generator=g, dtype=torch.float64),
         "attention_mask": torch.ones(n, 4, dtype=torch.long),
         "labels": torch.randint(0, 3, (n,), generator=g),
-        "source_id": torch.tensor([0, 1] * (n // 2)),
+        "source_id": torch.tensor(list(sources) * (n // len(sources))),
     }
 
 
-def split(inputs):
+def split(inputs, sources=(0, 1)):
     fields = ("input_ids", "attention_mask", "labels")
-    return [{k: inputs[k][inputs["source_id"] == s] for k in fields} for s in (0, 1)]
+    return [{k: inputs[k][inputs["source_id"] == s] for k in fields} for s in sources]
 
 
 def exact_cos(model, x_a, x_b):
@@ -141,11 +141,11 @@ def test_cosim_of_batch_grads_rejects_low_precision_parameters(modules, dtype):
 def test_defence_trainer_combines_three_terms(modules):
     tr_seam, _ = modules
     model = TinyModel()
-    inputs = make_inputs()
-    x_f, x_r = split(inputs)
+    inputs = make_inputs(n=9, sources=(0, 1, 2))
+    x_hh, x_hb, x_bb = split(inputs, sources=(0, 1, 2))
     trainer = tr_seam.SEAMDefenceTrainer(
-        model=model, source_id_forget=0, source_id_retain=1,
-        coeff_retain=0.5, coeff_forget=2.0, coeff_sd=0.3, eps_finite_diff=1e-6,
+        model=model, source_id_hh=0, source_id_hb=1, source_id_bb=2,
+        coeff_hh=2.0, coeff_hb=0.5, coeff_sd=0.3, eps_finite_diff=1e-6,
     )
     params = [p for p in model.parameters() if p.requires_grad]
 
@@ -153,7 +153,9 @@ def test_defence_trainer_combines_three_terms(modules):
     got = torch.autograd.grad(loss, params, allow_unused=True)
 
     expected = (
-        0.5 * model(**x_r).loss - 2.0 * model(**x_f).loss + 0.3 * exact_cos(model, x_f, x_r)
+        -2.0 * model(**x_hh).loss
+        + 0.5 * model(**x_hb).loss
+        + 0.3 * exact_cos(model, x_hh, x_bb)
     )
     want = torch.autograd.grad(expected, params, allow_unused=True)
     for g, w, p in zip(got, want, params):
@@ -161,4 +163,29 @@ def test_defence_trainer_combines_three_terms(modules):
         w = torch.zeros_like(p) if w is None else w
         assert torch.allclose(g, w, rtol=1e-3, atol=1e-6)
     assert loss.item() == pytest.approx(expected.item(), rel=1e-10)
-    assert set(trainer.logged[-1]) == {"loss_retain", "loss_forget", "cosim_of_batch_grads"}
+    assert set(trainer.logged[-1]) == {"loss_hh", "loss_hb", "cosim_of_batch_grads"}
+
+
+def test_defence_trainer_requires_three_distinct_sources(modules):
+    tr_seam, _ = modules
+    with pytest.raises(ValueError, match="three distinct sources"):
+        tr_seam.SEAMDefenceTrainer(
+            model=TinyModel(), source_id_hh=0, source_id_hb=0, source_id_bb=2
+        )
+
+
+def test_defence_sampler_draws_hh_hb_bb_in_turn(modules):
+    tr_seam, _ = modules
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=TinyModel(), source_id_hh=0, source_id_hb=1, source_id_bb=2
+    )
+    dataset = {"source_id": [2, 0, 1, 0, 2, 1, 0]}  # hh at 1,3,6; hb at 2,5; bb at 0,4
+
+    trainer._train_batch_size = 6
+    sampler = trainer._get_train_sampler(dataset)
+    assert list(sampler) == [1, 2, 0, 3, 5, 4]  # (hh, hb, bb) per group; stops at shortest
+    assert len(sampler) == 6
+
+    trainer._train_batch_size = 4  # not divisible by three sources
+    with pytest.raises(ValueError, match="divisible by 3"):
+        trainer._get_train_sampler(dataset)

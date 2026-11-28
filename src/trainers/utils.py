@@ -33,20 +33,22 @@ def dict_dot(first, second, dtype=None):
 class BalancedSampler(Sampler):
     """Visit one index from each source at a time.
 
-    ``BalancedSampler([0, 3], [1, 2, 4])`` yields ``0, 1, 3, 2``,
-    stopping when the shortest source is exhausted.
+    ``BalancedSampler([0, 3], [1, 2, 4])`` yields ``0, 1, 3, 2``, and
+    ``BalancedSampler([0], [1], [2])`` yields ``0, 1, 2``, stopping when the
+    shortest source is exhausted.
     """
 
-    def __init__(self, sample_ids_forget, sample_ids_retain):
-        self.sample_ids_forget = sample_ids_forget
-        self.sample_ids_retain = sample_ids_retain
+    def __init__(self, *sample_ids):
+        if len(sample_ids) < 2:
+            raise ValueError("BalancedSampler requires at least two sources")
+        self.sample_ids = sample_ids
 
     def __iter__(self):
-        for group in zip(self.sample_ids_forget, self.sample_ids_retain):
+        for group in zip(*self.sample_ids):
             yield from group
 
     def __len__(self):
-        return 2 * min(len(self.sample_ids_forget), len(self.sample_ids_retain))
+        return len(self.sample_ids) * min(len(ids) for ids in self.sample_ids)
 
 
 class ParamVec(dict):

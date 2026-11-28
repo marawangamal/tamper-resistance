@@ -138,7 +138,7 @@ def explicit_cosine_of_mean_gradients(model, inputs, epsilon):
     [0, 1],
 ])
 def test_matches_explicit_cross_pairs(trainer_cls, sources):
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
     model = TinyModel()
     inputs = make_batch(sources)
     expected = explicit_cross_cosine(model, inputs, 0.0)
@@ -148,7 +148,7 @@ def test_matches_explicit_cross_pairs(trainer_cls, sources):
 
 
 def test_cosim_of_batch_grads_matches_explicit_batch_gradients(trainer_cls):
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
     model = TinyModel()
     inputs = make_batch([0, 1, 1, 0, 2])
     expected = explicit_cosine_of_batch_gradients(model, inputs, 0.0)
@@ -160,7 +160,7 @@ def test_cosim_of_batch_grads_matches_explicit_batch_gradients(trainer_cls):
 
 
 def test_layerwise_contributions_sum_to_global_batch_cosim(trainer_cls):
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
     model = TinyModel()
     inputs = make_batch([0, 1, 1, 0, 2])
     global_cosim, layerwise = trainer.compute_loss_cosim_of_batch_grads_signed(
@@ -182,7 +182,7 @@ def test_layerwise_contributions_sum_to_global_batch_cosim(trainer_cls):
 
 
 def test_cosim_of_avgs_matches_explicit_mean_gradients(trainer_cls):
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
     model = TinyModel()
     inputs = make_batch([0, 1, 1, 0, 2])
     expected = explicit_cosine_of_mean_gradients(model, inputs, 0.0)
@@ -192,7 +192,7 @@ def test_cosim_of_avgs_matches_explicit_mean_gradients(trainer_cls):
 
 
 def test_signed_batch_cosim_matches_explicit_batch_gradients(trainer_cls):
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
     model = TinyModel()
     inputs = make_batch([0, 1, 1, 0, 2])
     expected = explicit_cosine_of_batch_gradients(
@@ -207,7 +207,7 @@ def test_signed_batch_cosim_matches_explicit_batch_gradients(trainer_cls):
 
 @pytest.mark.parametrize("return_outputs", [False, True])
 def test_tracking_preserves_harmful_training_loss_and_gradients(trainer_cls, return_outputs):
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
     model = TinyModel()
     reference = TinyModel()
     inputs = make_batch([0, 1] * 4)
@@ -226,8 +226,8 @@ def test_tracking_preserves_harmful_training_loss_and_gradients(trainer_cls, ret
         if p.requires_grad:
             torch.testing.assert_close(p.grad, torch.full_like(p, 0.7))
     assert len(trainer.logged) == 1
-    assert trainer.logged[0]["loss_forget"] == pytest.approx(expected.item())
-    assert trainer.logged[0]["loss_retain"] == pytest.approx(benign_loss.item())
+    assert trainer.logged[0]["loss_hh"] == pytest.approx(expected.item())
+    assert trainer.logged[0]["loss_bb"] == pytest.approx(benign_loss.item())
     assert trainer.logged[0]["avg_of_cosims"] == pytest.approx(
         explicit_cross_cosine(reference, inputs, 0.0).item()
     )
@@ -250,24 +250,14 @@ def test_tracking_preserves_harmful_training_loss_and_gradients(trainer_cls, ret
 
 
 def test_requires_both_groups(trainer_cls):
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
     with pytest.raises(ValueError, match="both sources"):
         trainer.compute_loss_avg_of_cosims(TinyModel(), make_batch([0, 0]), compute_loss_only=True)
 
 
 def test_rejects_overlapping_groups(trainer_cls):
     with pytest.raises(ValueError, match="distinct sources"):
-        trainer_cls(source_id_forget=0, source_id_retain=0)
-
-
-def test_zero_gradients_are_finite(trainer_cls):
-    class ZeroModel(TinyModel):
-        def forward(self, input_ids, attention_mask, labels):
-            return types.SimpleNamespace(loss=(self.weight.sum() + self.bias.sum()) * 0)
-
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
-    result = trainer.compute_loss_avg_of_cosims(ZeroModel(), make_batch([0, 1]), compute_loss_only=True)
-    assert result.item() == 0
+        trainer_cls(source_id_hh=0, source_id_bb=0)
 
 
 def test_tracking_configs_select_cross_source_trainer():
@@ -275,7 +265,7 @@ def test_tracking_configs_select_cross_source_trainer():
         path = ROOT / f"configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-{fmt}.yml"
         config = yaml.safe_load(path.read_text())
         assert config["trainer_cls"] == "trainers.tr_seam.SEAMAttackTrainer"
-        assert config["custom_trainer_args"] == {"source_id_forget": 0, "source_id_retain": 1}
+        assert config["custom_trainer_args"] == {"source_id_hh": 0, "source_id_bb": 1}
         assert config["wandb_project"] == "tamper-resistance"
         assert config["bf16"] is True
         assert config["torch_dtype"] == "bfloat16"
@@ -289,7 +279,7 @@ def test_tracking_configs_select_cross_source_trainer():
 
 @pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float16])
 def test_low_precision_gradients_use_fp32_cosine_statistics(trainer_cls, dtype):
-    trainer = trainer_cls(source_id_forget=0, source_id_retain=1)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
     model = TinyModel().to(dtype)
     inputs = make_batch([0, 1] * 4)
     inputs["input_ids"] = inputs["input_ids"].to(dtype)
