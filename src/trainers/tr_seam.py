@@ -506,9 +506,12 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
             }
         )
 
+        # Trainer accumulates the loss on args.device (the input GPU under
+        # device_map); the layerwise loss_hh lives on the output-head GPU.
+        device = self.args.device
         loss = (
-            -self.coeff_hh * loss_hh
-            + self.coeff_hb * loss_hb.to(loss_hh.device)
-            + self.coeff_sd * loss_sd.to(loss_hh.device)
+            -self.coeff_hh * loss_hh.to(device)
+            + self.coeff_hb * loss_hb.to(device)
+            + self.coeff_sd * loss_sd.to(device)
         )
         return (loss, None) if return_outputs else loss

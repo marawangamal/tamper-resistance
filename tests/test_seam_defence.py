@@ -15,6 +15,7 @@ def modules(monkeypatch):
     class BaseTrainer:
         def __init__(self, model=None, **kwargs):
             self.model = model
+            self.args = types.SimpleNamespace(device=torch.device("cpu"))
             self.logged = []
 
         def log(self, values):
