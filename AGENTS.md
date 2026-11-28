@@ -51,3 +51,11 @@ $SLURM_TMPDIR/.venv-*          <- per-job envs (deleted when the job ends)
   `$SCRATCH/.cache` (read by jobs, not written by artifacts).
 - `.gitignore` lists the four paths without a trailing slash so the symlinks
   stay ignored; keep it that way.
+
+# Faulty runs
+
+Rerun a faulty run under its original name; move the faulty one out of the way:
+
+- Move its evals to `evals/archive/<experiment>-<fault>/` (scripts skip runs
+  whose `results.json` exists).
+- Delete its models, and its prepared dataset cache if labels changed.

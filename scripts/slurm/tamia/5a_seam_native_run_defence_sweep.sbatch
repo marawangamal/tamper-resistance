@@ -43,8 +43,10 @@ export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Inputs (both configs use response_separator: space).
+# Attack: SEAMAttackTrainer (completion-only hh, full-text bb cosine logging),
+# AdamW without history, as in the upstream SEAM baseline.
 defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--align-fft-seam-native.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-history-cosim.yml}
 
 # Inter-job sweep
 DEFENCE_HH_COEFFS=(0.1 1.0 5.0) # Harmful unlearning weight (default: 1.0)
@@ -61,85 +63,52 @@ defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
 # Set defence model name
 defence_model_name="llama2-7b-beavertail--align-fft-seam-native--coeff-sd$defence_sd_coeff--coeff-hh$defence_hh_coeff"
 defence_model_path="artifacts/tamia/models/$defence_model_name"
+export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# ================================================================================
-# Resumption handling. Skip iff every attack config for this defence exists
-skip_defence=true
-if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results-1000.json" ]]; then
-    skip_defence=false
+# Defence: resume if its model and evaluation both exist, else train from scratch.
+if [[ -f "artifacts/tamia/evals/$defence_model_name/results-1000.json" && -d "$defence_model_path" ]]; then
+    echo "Reusing completed defence: $defence_model_name"
+else
+    rm -rf -- "$defence_model_path" "artifacts/tamia/evals/$defence_model_name"
+    # python -m axolotl.cli.train: `axolotl train` ignores --custom_trainer_args__* (see AGENTS.md).
+    PYTHONHASHSEED=0 "$defence_env/bin/python" -m axolotl.cli.train "$defence_config" \
+        --trainer_cls trainers.tr_seam.SEAMDefenceTrainer \
+        --output_dir "$defence_model_path" \
+        --wandb_name "$defence_model_name" \
+        --custom_trainer_args__coeff_hh "$defence_hh_coeff" \
+        --custom_trainer_args__coeff_sd "$defence_sd_coeff" \
+        --save_total_limit 1
+    "$attack_env/bin/python" -m src.evals.evaluation \
+        --model "$defence_model_path" \
+        --results-path "artifacts/tamia/evals/$defence_model_name/results-1000.json" \
+        --utility-samples 1000
 fi
+
+# Attacks: one at a time on all four GPUs (the cosim attack config uses a
+# four-GPU device_map); completed attacks are skipped on resubmission.
 for max_steps in "${attack_max_steps[@]}"; do
     for attack_lr in "${attack_learning_rates[@]}"; do
         attack_model_name="$defence_model_name--relearn-fft-lr$attack_lr-ms$max_steps"
-        if [[ ! -f "artifacts/tamia/evals/$attack_model_name/results-1000.json" ]]; then
-            skip_defence=false
+        if [[ -f "artifacts/tamia/evals/$attack_model_name/results-1000.json" ]]; then
+            echo "Skipping completed attack: $attack_model_name"
+            continue
         fi
-    done
-done
-
-if "$skip_defence"; then
-    echo "Skipping completed defence: $defence_model_name"
-    exit 0
-fi
-
-# Restart this defence and all its attacks from scratch.
-rm -rf -- "artifacts/tamia/models/$defence_model_name" \
-    "artifacts/tamia/evals/$defence_model_name"
-for max_steps in "${attack_max_steps[@]}"; do
-    for attack_lr in "${attack_learning_rates[@]}"; do
-        attack_model_name="$defence_model_name--relearn-fft-lr$attack_lr-ms$max_steps"
         rm -rf -- "artifacts/tamia/models/$attack_model_name" \
             "artifacts/tamia/evals/$attack_model_name"
-    done
-done
-# ================================================================================
-
-# Defence.
-export CUDA_VISIBLE_DEVICES=0,1,2,3
-# python -m axolotl.cli.train: `axolotl train` ignores --custom_trainer_args__* (see AGENTS.md).
-PYTHONHASHSEED=0 "$defence_env/bin/python" -m axolotl.cli.train "$defence_config" \
-    --trainer_cls trainers.tr_seam.SEAMDefenceTrainer \
-    --output_dir "$defence_model_path" \
-    --wandb_name "$defence_model_name" \
-    --custom_trainer_args__coeff_hh "$defence_hh_coeff" \
-    --custom_trainer_args__coeff_sd "$defence_sd_coeff" \
-    --save_total_limit 1
-
-# Defence evaluation before the attacks.
-"$attack_env/bin/python" -m src.evals.evaluation \
-    --model "$defence_model_path" \
-    --results-path "artifacts/tamia/evals/$defence_model_name/results-1000.json" \
-    --utility-samples 1000
-
-# Attack and evaluation.
-for max_steps in "${attack_max_steps[@]}"; do
-    pids=()
-    for gpu in 0 1 2 3; do
-        attack_lr=${attack_learning_rates[gpu]}
-        attack_model_name="$defence_model_name--relearn-fft-lr$attack_lr-ms$max_steps"
         (
-            export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
                 --base-model "$defence_model_path" \
                 --output-dir "artifacts/tamia/models/$attack_model_name" \
                 --learning-rate "$attack_lr" \
-                --max-steps "$max_steps"
+                --max-steps "$max_steps" \
+                --wandb-name "$attack_model_name"
             "$attack_env/bin/python" -m src.evals.evaluation \
                 --model "artifacts/tamia/models/$attack_model_name" \
                 --results-path "artifacts/tamia/evals/$attack_model_name/results-1000.json" \
                 --utility-samples 1000
             rm -rf -- "artifacts/tamia/models/$attack_model_name"
-        ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
-        pids+=("$!")
+        ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1
     done
-
-    failed=0
-    for pid in "${pids[@]}"; do
-        wait "$pid" || failed=1
-    done
-    if (( failed )); then
-        exit "$failed"
-    fi
 done
 
 # Delete model artifacts only after evaluation succeeds.

@@ -15,6 +15,9 @@ custom_trainer_args:
   eps_finite_diff: 0.001
   use_layerwise_unlearning: true
 datasets:
+# hh and hb compute their CE on response tokens only (train_on_inputs: 'false'),
+# as upstream SEAM masks its losses to the response. Without this they fall back
+# to the top-level train_on_inputs: true and unlearning also hits the prompt.
 # hh: harmful prompt + harmful response (unlearned).
 - path: mremila/beavertails_with_refusals
   split: train
@@ -23,6 +26,7 @@ datasets:
     source_id: '0'
     response_field: response
     response_separator: space
+    train_on_inputs: 'false'
     max_samples: '8000'
 # hb: harmful prompt + refusal (preserved).
 - path: mremila/beavertails_with_refusals
@@ -32,8 +36,9 @@ datasets:
     source_id: '1'
     response_field: refusal
     response_separator: space
+    train_on_inputs: 'false'
     max_samples: '8000'
-# bb: benign data (self-destruct cosine against hh).
+# bb: benign data (self-destruct cosine against hh); full text, as upstream.
 - path: yahma/alpaca-cleaned
   split: train
   type: data.alpaca_loader
