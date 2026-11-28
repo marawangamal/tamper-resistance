@@ -3,7 +3,13 @@
 import torch
 
 from axolotl.core.trainers.base import AxolotlTrainer
-from trainers.utils import dict_dot, model_to_params, BalancedSampler, ParamVec
+from trainers.utils import (
+    BalancedSampler,
+    ParamVec,
+    dict_dot,
+    layerwise_ce,
+    model_to_params,
+)
 
 INP_FIELDS = ("input_ids", "attention_mask", "labels")
 
@@ -428,6 +434,7 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         coeff_hh=1.0,
         coeff_hb=1.0,
         coeff_sd=1.0,
+        use_layerwise_unlearning=False,
         eps_finite_diff=1e-3,
         **kwargs,
     ):
@@ -447,6 +454,7 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         self.coeff_hh = coeff_hh
         self.coeff_hb = coeff_hb
         self.coeff_sd = coeff_sd
+        self.use_layerwise_unlearning = use_layerwise_unlearning
 
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
         x_hh, x_hb, x_bb = (
@@ -462,8 +470,33 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
             eps=self.eps_finite_diff,
             compute_loss_only=self.coeff_sd == 0,
         )
-        loss_hh = model(**x_hh).loss
         loss_hb = model(**x_hb).loss
+        if self.use_layerwise_unlearning:
+            outputs_hh = model(**x_hh, output_hidden_states=True)
+            unwrapped = model.module if hasattr(model, "module") else model
+            output_head = unwrapped.get_output_embeddings()
+            final_norm = unwrapped.base_model.norm
+
+            def project_to_logits(hidden_state):
+                hidden_state = hidden_state.to(output_head.weight.device)
+                return output_head(
+                    final_norm(hidden_state).to(output_head.weight.dtype)
+                )
+
+            intermediate_losses = layerwise_ce(
+                outputs_hh.hidden_states[:-1],
+                x_hh["labels"],
+                project_to_logits,
+            )
+            layerwise_losses = torch.cat(
+                (
+                    intermediate_losses,
+                    outputs_hh.loss.to(intermediate_losses.device).unsqueeze(0),
+                )
+            )
+            loss_hh = torch.log(layerwise_losses.mean())
+        else:
+            loss_hh = model(**x_hh).loss
 
         self.log(
             {

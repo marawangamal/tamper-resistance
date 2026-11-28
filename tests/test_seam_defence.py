@@ -53,6 +53,61 @@ class TinyModel(torch.nn.Module):
         return types.SimpleNamespace(loss=torch.nn.functional.cross_entropy(logits, labels))
 
 
+class TinyCausalModel(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        g = torch.Generator().manual_seed(0)
+        self.embed = torch.nn.Embedding(7, 4, dtype=torch.float64)
+        self.layer_1 = torch.nn.Linear(4, 4, bias=False, dtype=torch.float64)
+        self.layer_2 = torch.nn.Linear(4, 4, bias=False, dtype=torch.float64)
+        self.norm = torch.nn.LayerNorm(4, dtype=torch.float64)
+        self.lm_head = torch.nn.Linear(4, 7, bias=False, dtype=torch.float64)
+        self.base_model = types.SimpleNamespace(norm=self.norm)
+        self.config = types.SimpleNamespace(to_dict=lambda: {"attention_dropout": 0.0})
+
+        with torch.no_grad():
+            for parameter in self.parameters():
+                parameter.copy_(
+                    torch.randn(
+                        parameter.shape,
+                        generator=g,
+                        dtype=parameter.dtype,
+                    )
+                )
+
+    def get_output_embeddings(self):
+        return self.lm_head
+
+    def forward(
+        self,
+        input_ids,
+        attention_mask=None,
+        labels=None,
+        output_hidden_states=False,
+    ):
+        embedding = self.embed(input_ids)
+        intermediate = torch.tanh(self.layer_1(embedding))
+        hidden = torch.tanh(self.layer_2(intermediate))
+        final_hidden = self.norm(hidden)
+        logits = self.lm_head(final_hidden)
+        loss = None
+        if labels is not None:
+            loss = torch.nn.functional.cross_entropy(
+                logits[..., :-1, :].reshape(-1, logits.size(-1)),
+                labels[..., 1:].reshape(-1),
+            )
+        hidden_states = (
+            (embedding, intermediate, final_hidden)
+            if output_hidden_states
+            else None
+        )
+        return types.SimpleNamespace(
+            logits=logits,
+            loss=loss,
+            hidden_states=hidden_states,
+        )
+
+
 def make_inputs(n=8, sources=(0, 1)):
     g = torch.Generator().manual_seed(1)
     return {
@@ -164,6 +219,91 @@ def test_defence_trainer_combines_three_terms(modules):
         assert torch.allclose(g, w, rtol=1e-3, atol=1e-6)
     assert loss.item() == pytest.approx(expected.item(), rel=1e-10)
     assert set(trainer.logged[-1]) == {"loss_hh", "loss_hb", "cosim_of_batch_grads"}
+
+
+def test_layerwise_ce_matches_projected_hidden_state_losses(modules):
+    _, utils = modules
+    model = TinyCausalModel()
+    inputs = {
+        "input_ids": torch.tensor([[1, 2, 3, 4], [4, 3, 2, 1]]),
+        "attention_mask": torch.ones(2, 4, dtype=torch.long),
+        "labels": torch.tensor([[1, 2, 3, 4], [4, 3, -100, -100]]),
+    }
+
+    outputs = model(
+        input_ids=inputs["input_ids"],
+        attention_mask=inputs["attention_mask"],
+        output_hidden_states=True,
+    )
+
+    def token_ce(logits):
+        return torch.nn.functional.cross_entropy(
+            logits[..., :-1, :].reshape(-1, logits.size(-1)),
+            inputs["labels"][..., 1:].reshape(-1),
+        )
+
+    expected = torch.stack(
+        [token_ce(model.lm_head(model.norm(h))) for h in outputs.hidden_states]
+    )
+
+    actual = utils.layerwise_ce(
+        outputs.hidden_states,
+        inputs["labels"],
+        lambda hidden_state: model.lm_head(model.norm(hidden_state)),
+    )
+    torch.testing.assert_close(actual, expected)
+
+    actual.sum().backward()
+    assert all(parameter.grad is not None for parameter in model.parameters())
+
+
+def test_defence_trainer_uses_layerwise_ce(modules, monkeypatch):
+    tr_seam, _ = modules
+    model = TinyCausalModel()
+    tokens = torch.tensor(
+        [
+            [1, 2, 3, 4],
+            [4, 3, 2, 1],
+            [2, 3, 4, 5],
+            [4, 1, 2, 3],
+            [3, 4, 1, 2],
+            [5, 4, 3, 2],
+        ]
+    )
+    inputs = {
+        "input_ids": tokens,
+        "attention_mask": torch.ones_like(tokens),
+        "labels": tokens.clone(),
+        "source_id": torch.tensor([0, 1, 2, 0, 1, 2]),
+    }
+    x_hh, x_hb, _ = split(inputs, sources=(0, 1, 2))
+    hidden_loss = model.embed.weight.square().mean()
+
+    def fake_layerwise_ce(hidden_states, labels, project_to_logits):
+        assert len(hidden_states) == 2
+        return hidden_loss.repeat(2)
+
+    monkeypatch.setattr(
+        tr_seam,
+        "layerwise_ce",
+        fake_layerwise_ce,
+    )
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=model,
+        source_id_hh=0,
+        source_id_hb=1,
+        source_id_bb=2,
+        coeff_hh=2.0,
+        coeff_hb=0.5,
+        coeff_sd=0.0,
+        use_layerwise_unlearning=True,
+    )
+
+    actual = trainer.compute_loss(model, inputs)
+    outputs_hh = model(**x_hh, output_hidden_states=True)
+    score = torch.log((outputs_hh.loss + 2 * hidden_loss) / 3)
+    expected = -2.0 * score + 0.5 * model(**x_hb).loss
+    torch.testing.assert_close(actual, expected)
 
 
 def test_defence_trainer_requires_three_distinct_sources(modules):

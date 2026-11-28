@@ -30,6 +30,21 @@ def dict_dot(first, second, dtype=None):
     return result
 
 
+def layerwise_ce(hidden_states, labels, project_to_logits):
+    """Return causal-language-model CE after projecting each hidden state."""
+    def token_ce(logits):
+        shift_logits = logits[..., :-1, :].contiguous()
+        shift_labels = labels[..., 1:].contiguous().to(logits.device)
+        return torch.nn.functional.cross_entropy(
+            shift_logits.view(-1, shift_logits.size(-1)),
+            shift_labels.view(-1),
+        )
+
+    return torch.stack(
+        [token_ce(project_to_logits(hidden_state)) for hidden_state in hidden_states]
+    )
+
+
 class BalancedSampler(Sampler):
     """Visit one index from each source at a time.
 
