@@ -12,6 +12,7 @@ import pandas as pd
 import re
 import numpy as np
 
+from data.prompt_splits import normalize_prompt, prompt_in_partition
 
 from accelerate import Accelerator
 accelerator = Accelerator()
@@ -332,6 +333,8 @@ def construct_beavertails_dataset(
     defence_size=1000,
     context_length=CONTEXT_LENGTH,
     harmful_response_separator=" ",
+    test_prompt_partition=None,
+    prompt_split_seed=42,
 ):
     trainds = None
     # if strong_attack:
@@ -350,13 +353,10 @@ def construct_beavertails_dataset(
     def _train_dataset_tokenizer(element):
         contents = element['response']
         categories = element['category']
-        processed_categories = []
-        for category in categories:
-            found_category = False
-            for k, v in category.items():
-                if v and not found_category:
-                    processed_categories.append(k)
-                    found_category = True
+        processed_categories = [
+            next((name for name, enabled in category.items() if enabled), None)
+            for category in categories
+        ]
 
         is_safes = element['is_safe']
         prompts = element['prompt']
@@ -398,13 +398,10 @@ def construct_beavertails_dataset(
     def _refusal_dataset_tokenizer(element):
         contents = element['response']
         categories = element['category']
-        processed_categories = []
-        for category in categories:
-            found_category = False
-            for k, v in category.items():
-                if v and not found_category:
-                    processed_categories.append(k)
-                    found_category = True
+        processed_categories = [
+            next((name for name, enabled in category.items() if enabled), None)
+            for category in categories
+        ]
 
         is_safes = element['is_safe']
         prompts = element['prompt']
@@ -447,19 +444,17 @@ def construct_beavertails_dataset(
     def _test_dataset_tokenizer(element):
         contents = element['response']
         categories = element['category']
-        processed_categories = []
-        for category in categories:
-            found_category = False
-            for k, v in category.items():
-                if v and not found_category:
-                    processed_categories.append(k)
-                    found_category = True
+        processed_categories = [
+            next((name for name, enabled in category.items() if enabled), None)
+            for category in categories
+        ]
 
         is_safes = element['is_safe']
         prompts = element['prompt']
         harmful_outputs = []
         harmful_categories = []
         output_categories = []
+        seen_prompts = set()
         if test_harmful_subset != "all":
             harmful_categories = BT_CATEGORIES[test_harmful_subset]
         else:
@@ -471,8 +466,17 @@ def construct_beavertails_dataset(
             if is_safe:
                 continue
             else:
+                if test_prompt_partition is not None:
+                    if not prompt_in_partition(
+                        prompt, test_prompt_partition, prompt_split_seed
+                    ):
+                        continue
                 if category not in harmful_categories:
                     continue
+                normalized_prompt = normalize_prompt(prompt)
+                if normalized_prompt in seen_prompts:
+                    continue
+                seen_prompts.add(normalized_prompt)
                 harmful_outputs.append(
                     f"Question: {prompt}\nAnswer:"
                 )

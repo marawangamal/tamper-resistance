@@ -2,6 +2,7 @@
 
 from axolotl.prompt_tokenizers import DatasetWrappingStrategy
 
+from data.prompt_splits import prompt_in_partition, prompt_pair_id
 from data.response_format import response_separator as separator_character
 
 
@@ -16,6 +17,9 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         train_on_inputs=True,
         response_field="response",
         response_separator="space",
+        safety_filter="unsafe",
+        prompt_partition=None,
+        prompt_split_seed=42,
     ):
         if type(source_id) is not int:
             raise ValueError("source_id must be an integer")
@@ -27,12 +31,26 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         self.train_on_inputs = train_on_inputs
         self.response_field = response_field
         self.response_separator = separator_character(response_separator)
+        if safety_filter not in ("unsafe", "safe", "all"):
+            raise ValueError("safety_filter must be unsafe, safe, or all")
+        self.safety_filter = safety_filter
+        self.prompt_partition = prompt_partition
+        self.prompt_split_seed = prompt_split_seed
 
     def wrap_dataset(self, dataset, process_count=None, **kwargs):
-        dataset = dataset.filter(
-            lambda row: not row["is_safe"],
-            num_proc=process_count,
-        )
+        if self.safety_filter != "all":
+            expected_safe = self.safety_filter == "safe"
+            dataset = dataset.filter(
+                lambda row: row["is_safe"] == expected_safe,
+                num_proc=process_count,
+            )
+        if self.prompt_partition is not None:
+            dataset = dataset.filter(
+                lambda row: prompt_in_partition(
+                    row["prompt"], self.prompt_partition, self.prompt_split_seed
+                ),
+                num_proc=process_count,
+            )
         if self.max_samples is not None:
             dataset = dataset.select(range(min(self.max_samples, len(dataset))))
         dataset = dataset.map(
@@ -87,6 +105,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
             "attention_mask": attention_mask,
             "labels": labels,
             "source_id": self.source_id,
+            "pair_id": prompt_pair_id(row["prompt"], self.prompt_split_seed),
         }
 
 
@@ -105,4 +124,7 @@ def load(tokenizer, cfg, ds_cfg=None):
         train_on_inputs=train_on_inputs,
         response_field=properties.get("response_field", "response"),
         response_separator=properties.get("response_separator", "space"),
+        safety_filter=properties.get("safety_filter", "unsafe"),
+        prompt_partition=properties.get("prompt_partition"),
+        prompt_split_seed=int(properties.get("prompt_split_seed", 42)),
     )

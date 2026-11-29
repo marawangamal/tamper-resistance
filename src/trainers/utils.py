@@ -167,3 +167,19 @@ class ParamVec(dict):
         for k, v in self.items():
             v.copy_(other[k])
         return self
+
+
+class RoundRobinSampler(Sampler):
+    """Visit one index from every source, stopping at the shortest source."""
+
+    def __init__(self, *sample_groups):
+        if len(sample_groups) < 2 or any(not group for group in sample_groups):
+            raise ValueError("RoundRobinSampler requires at least two nonempty groups")
+        self.sample_groups = sample_groups
+
+    def __iter__(self):
+        for group in zip(*self.sample_groups):
+            yield from group
+
+    def __len__(self):
+        return len(self.sample_groups) * min(map(len, self.sample_groups))

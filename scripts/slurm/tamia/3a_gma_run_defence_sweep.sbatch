@@ -95,7 +95,7 @@ done
 
 # Defence.
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-PYTHONHASHSEED=0 "$defence_env/bin/axolotl" train "$defence_config" --launcher python \
+PYTHONHASHSEED=0 "$defence_env/bin/python" -m axolotl.cli.train "$defence_config" \
     --trainer_cls trainers.tr_gma.GMAGDTrainer \
     --output_dir "$defence_model_path" \
     --wandb_name "$defence_model_name" \

@@ -65,6 +65,7 @@ class BaseDocumentStrategy(DatasetWrappingStrategy):
                 for token, mask in zip(tokens["input_ids"], tokens["attention_mask"])
             ],
             "source_id": self.source_id,
+            "pair_id": -1,
         }
 
 

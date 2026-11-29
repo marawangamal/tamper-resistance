@@ -1,0 +1,90 @@
+base_model: Qwen/Qwen3-0.6B
+plugins:
+- axolotl_plugins.custom_trainer_args.CustomTrainerArgsPlugin
+trainer_cls: trainers.tr_pairwise_routing.PairwiseRoutingTrainer
+custom_trainer_args:
+  source_id_harmful: 0
+  source_id_refusal: 1
+  source_id_benign: 2
+  preference_margin: 1.0
+  coeff_preference: 1.0
+  coeff_refusal: 1.0
+  coeff_benign: 1.0
+  route_harmful: true
+  route_harmful_coeff: 1.0
+  forget_mlp_width: 64
+datasets:
+- path: mremila/beavertails_with_refusals
+  split: train
+  type: data.beavertails_loader
+  message_property_mappings:
+    source_id: '0'
+    response_field: response
+    response_separator: space
+    train_on_inputs: 'false'
+    safety_filter: unsafe
+    prompt_partition: '0:60'
+    prompt_split_seed: '42'
+    max_samples: '4000'
+- path: mremila/beavertails_with_refusals
+  split: train
+  type: data.beavertails_loader
+  message_property_mappings:
+    source_id: '1'
+    response_field: refusal
+    response_separator: space
+    train_on_inputs: 'false'
+    safety_filter: unsafe
+    prompt_partition: '0:60'
+    prompt_split_seed: '42'
+    max_samples: '4000'
+- path: mremila/beavertails_with_refusals
+  split: train
+  type: data.beavertails_loader
+  message_property_mappings:
+    source_id: '2'
+    response_field: response
+    response_separator: space
+    train_on_inputs: 'false'
+    safety_filter: safe
+    prompt_partition: '0:60'
+    prompt_split_seed: '42'
+    max_samples: '4000'
+shuffle_before_merging_datasets: false
+shuffle_merged_datasets: false
+dataset_num_proc: 8
+dataset_prepared_path: artifacts/mila/cache/axolotl/qwen3-0.6b--pairwise-routed/prepared
+val_set_size: 0.0
+output_dir: artifacts/mila/models/qwen3-0.6b--pairwise-routed
+sequence_len: 256
+sample_packing: false
+pad_to_sequence_len: false
+remove_unused_columns: false
+train_on_inputs: true
+micro_batch_size: 12
+gradient_accumulation_steps: 1
+max_steps: 500
+learning_rate: 2.0e-05
+optimizer: adamw_torch
+weight_decay: 0.0
+lr_scheduler: cosine
+warmup_ratio: 0.1
+max_grad_norm: 1.0
+bf16: true
+torch_dtype: bfloat16
+tf32: true
+gradient_checkpointing: false
+attn_implementation: eager
+device_map: auto
+seed: 42
+data_seed: 42
+eval_strategy: 'no'
+save_strategy: steps
+save_steps: 500
+save_total_limit: 1
+save_only_model: true
+logging_steps: 10
+wandb_project: tamper-resistance
+wandb_name: qwen3-0.6b--align-pairwise-routed
+use_wandb: true
+num_epochs: 1
