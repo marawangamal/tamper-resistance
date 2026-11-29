@@ -47,6 +47,9 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 # AdamW without history, as in the upstream SEAM baseline.
 defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--align-fft-seam-native.yml}
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-history-cosim.yml}
+# Tag in attack run names; use a distinct one per attack config so results do
+# not collide (e.g. relearn-fft-adamw-no-warmup).
+attack_tag=${3:-relearn-fft}
 
 # Inter-job sweep
 # SEAM paper defaults (coeff_hb = alpha = 1.0 is set in the defence config).
@@ -88,7 +91,7 @@ fi
 # four-GPU device_map); completed attacks are skipped on resubmission.
 for max_steps in "${attack_max_steps[@]}"; do
     for attack_lr in "${attack_learning_rates[@]}"; do
-        attack_model_name="$defence_model_name--relearn-fft-lr$attack_lr-ms$max_steps"
+        attack_model_name="$defence_model_name--$attack_tag-lr$attack_lr-ms$max_steps"
         if [[ -f "artifacts/tamia/evals/$attack_model_name/results.json" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue

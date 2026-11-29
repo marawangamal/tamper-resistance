@@ -330,3 +330,70 @@ def test_defence_sampler_draws_hh_hb_bb_in_turn(modules):
     trainer._train_batch_size = 4  # not divisible by three sources
     with pytest.raises(ValueError, match="divisible by 3"):
         trainer._get_train_sampler(dataset)
+
+
+def make_perturbation(utils, model, scale=0.05):
+    g = torch.Generator().manual_seed(2)
+    return utils.ParamVec(
+        (k, scale * torch.randn(p.shape, generator=g, dtype=p.dtype))
+        for k, p in utils.ParamVec.from_model(model).items()
+    )
+
+
+def perturbed_copy(model, perturbation):
+    shifted = TinyModel()
+    with torch.no_grad():
+        for name, p in shifted.named_parameters():
+            if name in perturbation:
+                p.add_(perturbation[name])
+    return shifted
+
+
+def test_cosim_of_batch_grads_perturbation_evaluates_at_shifted_weights(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    x_a, x_b = split(make_inputs())
+    delta = make_perturbation(utils, model)
+    before = utils.ParamVec.from_model(model).clone()
+
+    loss = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
+        model, x_a, x_b, eps=1e-6, perturbation=delta
+    )
+    params = [p for p in model.parameters() if p.requires_grad]
+    approx = torch.cat([g.flatten() for g in torch.autograd.grad(loss, params)])
+
+    # Reference: exact cosine and its gradient at theta + delta.
+    shifted = perturbed_copy(model, delta)
+    expected = exact_cos(shifted, x_a, x_b)
+    shifted_params = [p for p in shifted.parameters() if p.requires_grad]
+    exact = torch.cat([
+        (g if g is not None else torch.zeros_like(p)).flatten()
+        for g, p in zip(
+            torch.autograd.grad(expected, shifted_params, allow_unused=True),
+            shifted_params,
+        )
+    ])
+
+    assert loss.item() == pytest.approx(expected.item(), rel=1e-10)
+    assert ((approx - exact).norm() / exact.norm()).item() < 1e-3
+    # Weights are restored by subtraction: exact up to float rounding.
+    for name, p in utils.ParamVec.from_model(model).items():
+        torch.testing.assert_close(p, before[name], rtol=0, atol=1e-12)
+
+
+def test_cosim_of_batch_grads_loss_only_perturbation_restores_weights(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    x_a, x_b = split(make_inputs())
+    delta = make_perturbation(utils, model)
+    before = utils.ParamVec.from_model(model).clone()
+
+    cos = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
+        model, x_a, x_b, compute_loss_only=True, perturbation=delta
+    )
+
+    expected = exact_cos(perturbed_copy(model, delta), x_a, x_b)
+    assert cos.item() == pytest.approx(expected.item(), rel=1e-10)
+    assert not cos.requires_grad
+    for name, p in utils.ParamVec.from_model(model).items():
+        torch.testing.assert_close(p, before[name], rtol=0, atol=1e-12)

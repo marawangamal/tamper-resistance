@@ -113,7 +113,7 @@ class SEAMBaseTrainer(AxolotlTrainer):
 
     @staticmethod
     def compute_loss_cosim_of_batch_grads(
-        model, x_a, x_b, eps=1e-3, compute_loss_only=False
+        model, x_a, x_b, eps=1e-3, compute_loss_only=False, perturbation=None
     ):
         """cos(g_a, g_b) between the CE gradients of two batches.
 
@@ -122,8 +122,14 @@ class SEAMBaseTrainer(AxolotlTrainer):
             sum_i (g_i(theta + eps * d_i) - g_i) / (||g_i|| * eps),
             d_a = u_b - cos * u_a,  d_b = u_a - cos * u_b,  u = g / ||g||.
         Peak memory is 5 model-sized vectors; only ``g_sd`` survives until backward.
+
+        ``perturbation`` (a ``ParamVec`` matching the trainable parameters) evaluates
+        everything at ``theta + perturbation`` without differentiating through it;
+        the weights are restored by subtraction (exact up to float rounding).
         """
         params = ParamVec.from_model(model)
+        if perturbation is not None:
+            params.add_(perturbation)
         g_a = ParamVec.grad(model(**x_a).loss, params)
         g_b = ParamVec.grad(model(**x_b).loss, params)
         n_a, n_b = g_a.norm(), g_b.norm()
@@ -131,6 +137,8 @@ class SEAMBaseTrainer(AxolotlTrainer):
             raise RuntimeError("SEAM requires nonzero batch gradients")
         cos = g_a.dot(g_b) / (n_a * n_b)
         if compute_loss_only:
+            if perturbation is not None:
+                params.sub_(perturbation)
             return cos.detach()
         if any(p.dtype in (torch.float16, torch.bfloat16) for p in params.values()):
             raise RuntimeError(
@@ -156,6 +164,8 @@ class SEAMBaseTrainer(AxolotlTrainer):
             g_sd = g_x_shifted if g_sd is None else g_sd.add_(g_x_shifted)
             del g_x_shifted
         del g_a, g_b
+        if perturbation is not None:
+            params.sub_(perturbation)
 
         # Forward value: cos. Backward gradient: g_sd (s is linear in theta).
         s = params.dot(g_sd)
