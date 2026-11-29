@@ -113,7 +113,8 @@ class SEAMBaseTrainer(AxolotlTrainer):
 
     @staticmethod
     def compute_loss_cosim_of_batch_grads(
-        model, x_a, x_b, eps=1e-3, compute_loss_only=False, perturbation=None
+        model, x_a, x_b, eps=1e-3, compute_loss_only=False, perturbation=None,
+        compute_grad_stats=False,
     ):
         """cos(g_a, g_b) between the CE gradients of two batches.
 
@@ -126,7 +127,11 @@ class SEAMBaseTrainer(AxolotlTrainer):
         ``perturbation`` (a ``ParamVec`` matching the trainable parameters) evaluates
         everything at ``theta + perturbation`` without differentiating through it;
         the weights are restored by subtraction (exact up to float rounding).
+
+        Returns ``{"loss": ...}``; with ``compute_grad_stats`` also ``"grad_stats"``:
+        the fraction of zero entries of g_a, g_b and (unless compute_loss_only) g_sd.
         """
+        output = dict()
         params = ParamVec.from_model(model)
         if perturbation is not None:
             params.add_(perturbation)
@@ -136,10 +141,13 @@ class SEAMBaseTrainer(AxolotlTrainer):
         if n_a == 0 or n_b == 0:
             raise RuntimeError("SEAM requires nonzero batch gradients")
         cos = g_a.dot(g_b) / (n_a * n_b)
+        if compute_grad_stats:
+            output["grad_stats"] = {"a": g_a.frac_zero(), "b": g_b.frac_zero()}
         if compute_loss_only:
             if perturbation is not None:
                 params.sub_(perturbation)
-            return cos.detach()
+            output["loss"] = cos.detach()
+            return output
         # Disabled to run the bf16 ablation (the authors' SEAM trains in bf16).
         # if any(p.dtype in (torch.float16, torch.bfloat16) for p in params.values()):
         #     raise RuntimeError(
@@ -164,13 +172,16 @@ class SEAMBaseTrainer(AxolotlTrainer):
             g_x_shifted.sub_(g_x).div_(n_x * eps)
             g_sd = g_x_shifted if g_sd is None else g_sd.add_(g_x_shifted)
             del g_x_shifted
+        if compute_grad_stats:
+            output["grad_stats"]["sd"] = g_sd.frac_zero()
         del g_a, g_b
         if perturbation is not None:
             params.sub_(perturbation)
 
         # Forward value: cos. Backward gradient: g_sd (s is linear in theta).
         s = params.dot(g_sd)
-        return cos.detach() + (s - s.detach())
+        output["loss"] = cos.detach() + (s - s.detach())
+        return output
 
     @staticmethod
     def _compute_loss_cosim_of_batch_grads_layerwise(
@@ -408,7 +419,7 @@ class SEAMAttackTrainer(SEAMBaseTrainer):
         )
         cosim_of_batch_grads = self.compute_loss_cosim_of_batch_grads(
             model, x_hh, x_bb, compute_loss_only=True
-        )
+        )["loss"]
         cosim_of_batch_grads_signed = self.compute_loss_cosim_of_batch_grads_signed(
             model, inputs, compute_loss_only=True
         )
@@ -474,13 +485,15 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         )
 
         # Before the ordinary forwards, so their activations are not alive here.
-        loss_sd = self.compute_loss_cosim_of_batch_grads(
+        output_sd = self.compute_loss_cosim_of_batch_grads(
             model,
             x_hh,
             x_bb,
             eps=self.eps_finite_diff,
             compute_loss_only=self.coeff_sd == 0,
+            compute_grad_stats=True,
         )
+        loss_sd = output_sd["loss"]
         loss_hb = model(**x_hb).loss
         if self.use_layerwise_unlearning:
             outputs_hh = model(**x_hh, output_hidden_states=True)
@@ -514,6 +527,9 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
                 "loss_hh": loss_hh.detach().item(),
                 "loss_hb": loss_hb.detach().item(),
                 "cosim_of_batch_grads": loss_sd.detach().item(),
+                "frac_zero_grad_hh": output_sd["grad_stats"]["a"],
+                "frac_zero_grad_bb": output_sd["grad_stats"]["b"],
+                "frac_zero_grad_sd": output_sd["grad_stats"].get("sd", float("nan")),
             }
         )
 

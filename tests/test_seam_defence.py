@@ -139,7 +139,7 @@ def test_cosim_of_batch_grads_value_and_gradient_match_exact(modules):
     x_a, x_b = split(make_inputs())
     before = utils.ParamVec.from_model(model).clone()
 
-    loss = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(model, x_a, x_b, eps=1e-6)
+    loss = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(model, x_a, x_b, eps=1e-6)["loss"]
     params = [p for p in model.parameters() if p.requires_grad]
     approx = torch.cat([g.flatten() for g in torch.autograd.grad(loss, params)])
 
@@ -160,9 +160,37 @@ def test_cosim_of_batch_grads_loss_only_is_detached(modules):
     tr_seam, _ = modules
     model = TinyModel()
     x_a, x_b = split(make_inputs())
-    cos = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(model, x_a, x_b, compute_loss_only=True)
+    cos = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(model, x_a, x_b, compute_loss_only=True)["loss"]
     assert not cos.requires_grad
     assert cos.item() == pytest.approx(exact_cos(model, x_a, x_b).item(), rel=1e-10)
+
+
+@pytest.mark.parametrize("compute_loss_only", [False, True])
+def test_cosim_of_batch_grads_grad_stats(modules, compute_loss_only):
+    tr_seam, _ = modules
+    model = TinyModel()
+    x_a, x_b = split(make_inputs())
+    output = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
+        model, x_a, x_b, compute_loss_only=compute_loss_only, compute_grad_stats=True
+    )
+    stats = output["grad_stats"]
+    assert set(stats) == ({"a", "b"} if compute_loss_only else {"a", "b", "sd"})
+    # `unused` gets an all-zero gradient: 2 of the 4*6 + 6*3 + 2 = 44 entries.
+    assert all(v == pytest.approx(2 / 44) for v in stats.values())
+    assert "grad_stats" not in tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
+        model, x_a, x_b, compute_loss_only=compute_loss_only
+    )
+
+
+def test_param_vec_frac_zero_ignores_embedding(modules):
+    _, utils = modules
+    vec = utils.ParamVec(
+        {
+            "model.embed_tokens.weight": torch.zeros(10),
+            "layer.weight": torch.tensor([0.0, 1.0, 0.0, 2.0]),
+        }
+    )
+    assert vec.frac_zero() == 0.5
 
 
 def test_cosim_of_batch_grads_rejects_zero_gradients(modules):
@@ -220,7 +248,14 @@ def test_defence_trainer_combines_three_terms(modules):
         w = torch.zeros_like(p) if w is None else w
         assert torch.allclose(g, w, rtol=1e-3, atol=1e-6)
     assert loss.item() == pytest.approx(expected.item(), rel=1e-10)
-    assert set(trainer.logged[-1]) == {"loss_hh", "loss_hb", "cosim_of_batch_grads"}
+    assert set(trainer.logged[-1]) == {
+        "loss_hh",
+        "loss_hb",
+        "cosim_of_batch_grads",
+        "frac_zero_grad_hh",
+        "frac_zero_grad_bb",
+        "frac_zero_grad_sd",
+    }
 
 
 def test_layerwise_ce_matches_projected_hidden_state_losses(modules):
@@ -359,7 +394,7 @@ def test_cosim_of_batch_grads_perturbation_evaluates_at_shifted_weights(modules)
 
     loss = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
         model, x_a, x_b, eps=1e-6, perturbation=delta
-    )
+    )["loss"]
     params = [p for p in model.parameters() if p.requires_grad]
     approx = torch.cat([g.flatten() for g in torch.autograd.grad(loss, params)])
 
@@ -391,7 +426,7 @@ def test_cosim_of_batch_grads_loss_only_perturbation_restores_weights(modules):
 
     cos = tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
         model, x_a, x_b, compute_loss_only=True, perturbation=delta
-    )
+    )["loss"]
 
     expected = exact_cos(perturbed_copy(model, delta), x_a, x_b)
     assert cos.item() == pytest.approx(expected.item(), rel=1e-10)

@@ -118,6 +118,12 @@ class ParamVec(dict):
     def norm(self):
         return self.dot(self).sqrt()
 
+    def frac_zero(self):
+        """Fraction of exactly-zero entries, ignoring the embedding (rows of
+        tokens absent from the batch always get zero gradient)."""
+        kept = [v for k, v in self.items() if "embed_tokens" not in k]
+        return sum((v == 0).sum().item() for v in kept) / sum(v.numel() for v in kept)
+
     @classmethod
     def lincomb(cls, *terms):
         """``a*x + b*y + ...`` from ``lincomb((a, x), (b, y), ...)``.

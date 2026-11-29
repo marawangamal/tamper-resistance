@@ -154,7 +154,7 @@ def test_cosim_of_batch_grads_matches_explicit_batch_gradients(trainer_cls):
     expected = explicit_cosine_of_batch_gradients(model, inputs, 0.0)
     actual = trainer.compute_loss_cosim_of_batch_grads(
         model, *split_sources(inputs), compute_loss_only=True
-    )
+    )["loss"]
     torch.testing.assert_close(actual, expected)
     assert all(p.grad is None for p in model.parameters())
 
