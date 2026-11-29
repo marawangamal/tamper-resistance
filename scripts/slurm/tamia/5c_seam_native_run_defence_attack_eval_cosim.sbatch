@@ -55,9 +55,9 @@ attack_prefix="$(basename "$attack_config" .yml)"
 attack_prefix="attack${attack_prefix#*--attack}"
 
 # Inter-job sweep
-# SEAM paper defaults (coeff_hb = alpha = 1.0 is set in the defence config).
+# Matches 2c: the authors' sd1.0-hb1.0 defence (coeff_hb = 1.0 is set in the defence config).
 DEFENCE_HH_COEFFS=(1.0) # Harmful unlearning weight (paper: 1.0)
-DEFENCE_SD_COEFFS=(0.01) # Self-destruct cosine weight (paper beta: 0.01)
+DEFENCE_SD_COEFFS=(1.0) # Self-destruct cosine weight (paper beta: 0.01)
 
 # Intra-job sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
