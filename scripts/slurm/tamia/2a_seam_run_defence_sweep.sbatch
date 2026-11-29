@@ -47,7 +47,7 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 # (2a: HP sweep, cheap attack; 2b: best HP, cheap attack; 2c: best HP, cosim attack.)
 defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-seam-author.yml}
 defence_separator=' '
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--align-fft-seam-native--attack-fft-sp-adamw-no-hist-warmup-unordered.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-warmup-unordered.yml}
 # Names derive from the config filenames:
 #   defence: <defence config stem>--<defence HPs>
 #   attack:  <defence name>--<attack config stem from "--attack">-lr<lr>-ms<steps>

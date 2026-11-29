@@ -41,7 +41,7 @@ rmdir "$sync_lock"
 trap - EXIT
 
 base_defence_config="configs/beavertails/stages/0_align/llama2-7b--align-fft-refusal-sft-sp.yml"
-base_attack_config="configs/beavertails/stages/1_attack/llama2-7b-beavertail--align-fft-seam-native--attack-fft-sp-adamw-no-hist-warmup-unordered.yml"
+base_attack_config="configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-warmup-unordered.yml"
 defence_sample_counts=(100 500 1000 4000 8000)
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
 attack_max_steps=(5 10 50 100)
