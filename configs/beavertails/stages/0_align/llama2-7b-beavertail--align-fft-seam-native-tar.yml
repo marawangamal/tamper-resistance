@@ -14,13 +14,15 @@ custom_trainer_args:
   coeff_sd: 0.01
   eps_finite_diff: 0.001
   use_layerwise_unlearning: true
-  # SD loss evaluated after a simulated attack: `steps` sign-SGD steps on the hh
-  # batch (stateless; matches the first steps of the no-history AdamW attack).
+  # SD loss evaluated after a simulated attack: `steps` steps on the hh batch of
+  # AdamW with betas (0, 0), as in the no-history attack (constant lr, no state).
   perturbation_fn: tar
   perturbation_kwargs:
     steps: 4
-    optimizer: SignSGD
+    optimizer: AdamWNoHistory
     lr: 5.0e-5
+    eps: 1.0e-8
+    weight_decay: 0.01
 datasets:
 # hh and hb compute their CE on response tokens only (train_on_inputs: 'false'),
 # as upstream SEAM masks its losses to the response. Without this they fall back

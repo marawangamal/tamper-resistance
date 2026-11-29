@@ -35,18 +35,26 @@ def perturb_sam(model, x, rho=1e-2, log_fn=None):
     return g.div_(-g.norm() / rho)
 
 
-class SignSGD(torch.optim.Optimizer):
-    """theta -= lr * sign(grad): no state, so no extra memory beyond the grads."""
+class AdamWNoHistory(torch.optim.Optimizer):
+    """AdamW with betas (0, 0), without allocating its two state buffers.
 
-    def __init__(self, params, lr):
-        super().__init__(params, {"lr": lr})
+    theta *= 1 - lr * weight_decay;  theta -= lr * g / (|g| + eps).
+    With betas 0, Adam's bias corrections are 1, so this equals
+    ``torch.optim.AdamW(betas=(0.0, 0.0))``; ``eps=0`` gives sign SGD.
+    """
+
+    def __init__(self, params, lr, eps=1e-8, weight_decay=0.0):
+        super().__init__(params, {"lr": lr, "eps": eps, "weight_decay": weight_decay})
 
     @torch.no_grad()
     def step(self):
         for group in self.param_groups:
+            lr, eps, wd = group["lr"], group["eps"], group["weight_decay"]
             for p in group["params"]:
-                if p.grad is not None:
-                    p.add_(p.grad.sign(), alpha=-group["lr"])
+                if p.grad is None:
+                    continue
+                p.mul_(1 - lr * wd)
+                p.addcdiv_(p.grad, p.grad.abs().add_(eps), value=-lr)
 
 
 def perturb_tar(
@@ -54,12 +62,12 @@ def perturb_tar(
 ):
     """Weight change after ``steps`` optimizer steps on the CE of ``x``.
 
-    ``optimizer`` is ``"SignSGD"`` or a ``torch.optim`` name; remaining kwargs
+    ``optimizer`` is ``"AdamWNoHistory"`` or a ``torch.optim`` name; remaining kwargs
     (``lr``, ``betas``, ...) go to it.
     """
     params = ParamVec.from_model(model)
     attacked = {k: p.detach().clone().requires_grad_(True) for k, p in params.items()}
-    opt_cls = SignSGD if optimizer == "SignSGD" else getattr(torch.optim, optimizer)
+    opt_cls = AdamWNoHistory if optimizer == "AdamWNoHistory" else getattr(torch.optim, optimizer)
     opt = opt_cls(attacked.values(), **optimizer_kwargs)
     for _ in range(steps):
         opt.zero_grad(set_to_none=True)
