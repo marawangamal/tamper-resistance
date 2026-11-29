@@ -418,3 +418,152 @@ def test_cosim_of_batch_grads_loss_only_perturbation_restores_weights(modules):
     assert not cos.requires_grad
     for name, p in utils.ParamVec.from_model(model).items():
         torch.testing.assert_close(p, before[name], rtol=0, atol=1e-12)
+
+
+def flat(vec):
+    return torch.cat([v.flatten() for v in vec.values()])
+
+
+def assert_weights_unchanged(utils, model, before):
+    for name, p in utils.ParamVec.from_model(model).items():
+        torch.testing.assert_close(p, before[name], rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("name", ["random", "sam"])
+def test_random_and_sam_perturbations_have_norm_rho(modules, name):
+    tr_seam, utils = modules
+    model = TinyModel()
+    x_hh, _ = split(make_inputs())
+    before = utils.ParamVec.from_model(model).clone()
+
+    delta = tr_seam.PERTURBATION_FNS[name](model, x_hh, rho=0.07)
+
+    assert delta.keys() == before.keys()
+    assert flat(delta).norm().item() == pytest.approx(0.07, rel=1e-10)
+    assert not any(v.requires_grad for v in delta.values())
+    assert_weights_unchanged(utils, model, before)
+
+
+def test_sam_perturbation_descends_the_attack_loss(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    x_hh, _ = split(make_inputs())
+    params = utils.ParamVec.from_model(model)
+    g = utils.ParamVec.grad(model(**x_hh).loss, params)
+
+    delta = tr_seam.perturb_sam(model, x_hh, rho=0.07)
+
+    torch.testing.assert_close(flat(delta), -0.07 * flat(g) / flat(g).norm())
+
+
+def test_tar_perturbation_with_one_sgd_step_is_minus_lr_grad(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    x_hh, _ = split(make_inputs())
+    before = utils.ParamVec.from_model(model).clone()
+    g = utils.ParamVec.grad(model(**x_hh).loss, utils.ParamVec.from_model(model))
+
+    delta = tr_seam.perturb_tar(
+        model, x_hh, steps=1, optimizer="SGD", lr=0.1
+    )
+
+    torch.testing.assert_close(flat(delta), -0.1 * flat(g))
+    assert_weights_unchanged(utils, model, before)
+    assert all(p.grad is None for p in model.parameters())
+
+
+def test_tar_perturbation_multi_step_adamw_runs(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    x_hh, _ = split(make_inputs())
+    before = utils.ParamVec.from_model(model).clone()
+
+    delta = tr_seam.perturb_tar(model, x_hh, steps=3, lr=1e-2)
+
+    assert flat(delta).norm() > 0
+    assert_weights_unchanged(utils, model, before)
+
+
+def test_defence_trainer_evaluates_sd_loss_at_perturbed_weights(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    inputs = make_inputs(n=9, sources=(0, 1, 2))
+    x_hh, x_hb, x_bb = split(inputs, sources=(0, 1, 2))
+    kwargs = dict(model=model, source_id_hh=0, source_id_hb=1, source_id_bb=2,
+                  coeff_hh=2.0, coeff_hb=0.5, coeff_sd=0.3, eps_finite_diff=1e-6)
+    trainer = tr_seam.SEAMDefenceTrainer(
+        **kwargs, perturbation_fn="sam", perturbation_kwargs={"rho": 0.05}
+    )
+
+    loss = trainer.compute_loss(model, inputs)
+
+    delta = tr_seam.perturb_sam(model, x_hh, rho=0.05)
+    expected = (
+        -2.0 * model(**x_hh).loss
+        + 0.5 * model(**x_hb).loss
+        + 0.3 * exact_cos(perturbed_copy(model, delta), x_hh, x_bb)
+    )
+    assert loss.item() == pytest.approx(expected.item(), rel=1e-8)
+    # Default "none" leaves the loss unperturbed.
+    plain = tr_seam.SEAMDefenceTrainer(**kwargs)
+    assert plain.perturbation_fn is None
+    unperturbed = -2.0 * model(**x_hh).loss + 0.5 * model(**x_hb).loss \
+        + 0.3 * exact_cos(model, x_hh, x_bb)
+    assert plain.compute_loss(model, inputs).item() == pytest.approx(
+        unperturbed.item(), rel=1e-8
+    )
+
+
+def test_defence_trainer_rejects_unknown_perturbation(modules):
+    tr_seam, _ = modules
+    with pytest.raises(ValueError, match="perturbation_fn"):
+        tr_seam.SEAMDefenceTrainer(
+            model=TinyModel(), source_id_hh=0, source_id_hb=1, source_id_bb=2,
+            perturbation_fn="bogus",
+        )
+
+
+def test_defence_trainer_logs_tar_inner_losses_on_cumulative_axis(modules):
+    tr_seam, _ = modules
+    model = TinyModel()
+    inputs = make_inputs(n=9, sources=(0, 1, 2))
+    kwargs = {"steps": 3, "optimizer": "SGD", "lr": 0.1}
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=model, source_id_hh=0, source_id_hb=1, source_id_bb=2,
+        eps_finite_diff=1e-6, perturbation_fn="tar", perturbation_kwargs=kwargs,
+    )
+
+    trainer.compute_loss(model, inputs)
+    trainer.compute_loss(model, inputs)
+
+    inner = [r for r in trainer.logged if "inner_loss" in r]
+    assert [r["inner_step_total"] for r in inner] == list(range(6))
+    # SGD on the attack batch lowers its loss within each outer step.
+    assert inner[2]["inner_loss"] < inner[0]["inner_loss"]
+    assert all("inner_loss" in r for r in inner)
+
+
+def test_adamw_no_history_matches_torch_adamw_with_zero_betas(modules):
+    tr_seam, utils = modules
+    x_hh, _ = split(make_inputs())
+    kwargs = dict(steps=3, lr=0.05, eps=1e-3, weight_decay=0.1)
+
+    delta = tr_seam.perturb_tar(TinyModel(), x_hh, optimizer="AdamWNoHistory", **kwargs)
+    expected = tr_seam.perturb_tar(
+        TinyModel(), x_hh, optimizer="AdamW", betas=(0.0, 0.0), **kwargs
+    )
+
+    torch.testing.assert_close(flat(delta), flat(expected), rtol=1e-12, atol=1e-14)
+
+
+def test_adamw_no_history_without_eps_or_decay_is_sign_sgd(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    x_hh, _ = split(make_inputs())
+    before = utils.ParamVec.from_model(model).clone()
+    g = utils.ParamVec.grad(model(**x_hh).loss, utils.ParamVec.from_model(model))
+
+    delta = tr_seam.perturb_tar(model, x_hh, steps=1, optimizer="AdamWNoHistory", lr=0.1, eps=0.0)
+
+    torch.testing.assert_close(flat(delta), -0.1 * flat(g).sign())
+    assert_weights_unchanged(utils, model, before)

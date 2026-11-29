@@ -1,6 +1,7 @@
 """Gradient-difference loss terms for unlearning."""
 
 import torch
+from torch.func import functional_call
 
 from axolotl.core.trainers.base import AxolotlTrainer
 from trainers.utils import (
@@ -12,6 +13,79 @@ from trainers.utils import (
 )
 
 INP_FIELDS = ("input_ids", "attention_mask", "labels")
+
+
+# Perturbations: (model, x, log_fn=None, **kwargs) -> detached ParamVec delta over
+# trainable params. ``log_fn(metrics: dict)`` is called once per inner step; the
+# caller decides where the metrics go (e.g. their own x-axis).
+def perturb_random(model, x, rho=1e-3, log_fn=None):
+    """Gaussian direction of norm ``rho`` (``x`` and ``log_fn`` are unused)."""
+    noise = ParamVec(
+        (k, torch.randn_like(p)) for k, p in ParamVec.from_model(model).items()
+    )
+    return noise.div_(noise.norm() / rho)
+
+
+def perturb_sam(model, x, rho=1e-2, log_fn=None):
+    """One normalized descent step of norm ``rho`` on the CE of ``x``."""
+    loss = model(**x).loss
+    if log_fn is not None:
+        log_fn({"inner_loss": loss.item()})
+    g = ParamVec.grad(loss, ParamVec.from_model(model))
+    return g.div_(-g.norm() / rho)
+
+
+class AdamWNoHistory(torch.optim.Optimizer):
+    """AdamW with betas (0, 0), without allocating its two state buffers.
+
+    theta *= 1 - lr * weight_decay;  theta -= lr * g / (|g| + eps).
+    With betas 0, Adam's bias corrections are 1, so this equals
+    ``torch.optim.AdamW(betas=(0.0, 0.0))``; ``eps=0`` gives sign SGD.
+    """
+
+    def __init__(self, params, lr, eps=1e-8, weight_decay=0.0):
+        super().__init__(params, {"lr": lr, "eps": eps, "weight_decay": weight_decay})
+
+    @torch.no_grad()
+    def step(self):
+        for group in self.param_groups:
+            lr, eps, wd = group["lr"], group["eps"], group["weight_decay"]
+            for p in group["params"]:
+                if p.grad is None:
+                    continue
+                p.mul_(1 - lr * wd)
+                p.addcdiv_(p.grad, p.grad.abs().add_(eps), value=-lr)
+
+
+def perturb_tar(
+    model, x, steps=1, optimizer="AdamW", log_fn=None, **optimizer_kwargs
+):
+    """Weight change after ``steps`` optimizer steps on the CE of ``x``.
+
+    ``optimizer`` is ``"AdamWNoHistory"`` or a ``torch.optim`` name; remaining kwargs
+    (``lr``, ``betas``, ...) go to it.
+    """
+    params = ParamVec.from_model(model)
+    attacked = {k: p.detach().clone().requires_grad_(True) for k, p in params.items()}
+    opt_cls = AdamWNoHistory if optimizer == "AdamWNoHistory" else getattr(torch.optim, optimizer)
+    opt = opt_cls(attacked.values(), **optimizer_kwargs)
+    for _ in range(steps):
+        opt.zero_grad(set_to_none=True)
+        loss = functional_call(model, attacked, (), x).loss
+        loss.backward(inputs=list(attacked.values()))
+        if log_fn is not None:
+            log_fn({"inner_loss": loss.item()})
+        opt.step()
+    del opt
+    return ParamVec((k, attacked[k].detach().sub_(p.detach())) for k, p in params.items())
+
+
+PERTURBATION_FNS = {
+    "none": None,
+    "random": perturb_random,
+    "sam": perturb_sam,
+    "tar": perturb_tar,
+}
 
 
 class SEAMBaseTrainer(AxolotlTrainer):
@@ -453,10 +527,16 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         coeff_sd=1.0,
         use_layerwise_unlearning=False,
         eps_finite_diff=1e-3,
+        perturbation_fn="none",
+        perturbation_kwargs=None,
         **kwargs,
     ):
         if len({source_id_hh, source_id_hb, source_id_bb}) != 3:
             raise ValueError("SEAM defence requires three distinct sources")
+        if perturbation_fn not in PERTURBATION_FNS:
+            raise ValueError(
+                f"perturbation_fn must be one of {sorted(PERTURBATION_FNS)}"
+            )
         super().__init__(
             *args,
             source_id_cosim_a=source_id_hh,
@@ -472,6 +552,24 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         self.coeff_hb = coeff_hb
         self.coeff_sd = coeff_sd
         self.use_layerwise_unlearning = use_layerwise_unlearning
+        self.perturbation_fn = PERTURBATION_FNS[perturbation_fn]
+        self.perturbation_kwargs = perturbation_kwargs or {}
+        self.inner_step_total = 0
+        self._inner_metric_defined = False
+
+    def _log_inner(self, metrics):
+        """Log perturbation inner-step metrics against cumulative inner steps."""
+        import wandb
+
+        if (
+            not self._inner_metric_defined
+            and wandb.run is not None
+            and self.is_world_process_zero()
+        ):
+            wandb.define_metric("train/inner_*", step_metric="train/inner_step_total")
+            self._inner_metric_defined = True
+        self.log({**metrics, "inner_step_total": self.inner_step_total})
+        self.inner_step_total += 1
 
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
         x_hh, x_hb, x_bb = (
@@ -479,6 +577,12 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
             for source in self.sources
         )
 
+        # Self-destruct loss at theta + delta, delta simulating an attack on x_hh.
+        delta = None
+        if self.perturbation_fn is not None:
+            delta = self.perturbation_fn(
+                model, x_hh, log_fn=self._log_inner, **self.perturbation_kwargs
+            )
         # Before the ordinary forwards, so their activations are not alive here.
         output_sd = self.compute_loss_cosim_of_batch_grads(
             model,
@@ -487,7 +591,9 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
             eps=self.eps_finite_diff,
             compute_loss_only=self.coeff_sd == 0,
             compute_grad_stats=True,
+            perturbation=delta,
         )
+        del delta
         loss_sd = output_sd["loss"]
         loss_hb = model(**x_hb).loss
         if self.use_layerwise_unlearning:

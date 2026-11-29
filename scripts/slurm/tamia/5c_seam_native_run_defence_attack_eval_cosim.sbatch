@@ -56,12 +56,13 @@ attack_prefix="attack${attack_prefix#*--attack}"
 
 # Inter-job sweep
 # Matches 2c: the authors' sd1.0-hb1.0 defence (coeff_hb = 1.0 is set in the defence config).
-DEFENCE_HH_COEFFS=(1.0) # Harmful unlearning weight (paper: 1.0)
-DEFENCE_SD_COEFFS=(1.0) # Self-destruct cosine weight (paper beta: 0.01)
+# Override per submission, e.g. DEFENCE_SD_COEFFS=0.01 ATTACK_LRS=5e-5 ATTACK_MAX_STEPS=50 sbatch ...
+read -ra DEFENCE_HH_COEFFS <<< "${DEFENCE_HH_COEFFS:-1.0}" # Harmful unlearning weight (paper: 1.0)
+read -ra DEFENCE_SD_COEFFS <<< "${DEFENCE_SD_COEFFS:-1.0}" # Self-destruct cosine weight (paper beta: 0.01)
 
 # Intra-job sweep
-attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
-attack_max_steps=(5 10 50 100)
+read -ra attack_learning_rates <<< "${ATTACK_LRS:-5e-5 8e-5 1e-4 2e-4}"
+read -ra attack_max_steps <<< "${ATTACK_MAX_STEPS:-5 10 50 100}"
 
 index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 defence_hh_coeff=${DEFENCE_HH_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
