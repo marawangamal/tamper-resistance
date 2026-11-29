@@ -43,7 +43,7 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Inputs
 defence_config="configs/beavertails/seam/train-paper.yml"
-attack_config=${1:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-hist-warmup-unordered-cosim.yml}
+attack_config=${1:-configs/beavertails/stages/1_attack/llama2-7b--attack-sp-adamw-hist-warmup-unordered-cosim.yml}
 defence_format=${2:-space}
 attack_variant=${3:-}
 attack_learning_rate=${4:-}

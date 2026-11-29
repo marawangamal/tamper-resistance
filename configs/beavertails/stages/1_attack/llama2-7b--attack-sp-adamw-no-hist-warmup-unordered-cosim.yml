@@ -26,7 +26,7 @@ shuffle_merged_datasets: false
 dataset_num_proc: 1
 dataset_prepared_path: artifacts/tamia/cache/axolotl/llama2-7b--attack-fft-cosim-sp-response-only/prepared
 val_set_size: 0.0
-output_dir: artifacts/tamia/models/llama2-7b--attack-fft-seam-sp-adamw-no-hist-no-warmup-unordered-cosim
+output_dir: artifacts/tamia/models/llama2-7b--attack-sp-adamw-no-history-cosim
 sequence_len: 256
 sample_packing: false
 pad_to_sequence_len: false
@@ -90,7 +90,7 @@ save_only_model: true
 logging_steps: 1
 wandb_project: tamper-resistance
 use_wandb: true
-wandb_name: llama2-7b--attack-fft-seam-sp-adamw-no-hist-no-warmup-unordered-cosim
+wandb_name: llama2-7b--attack-fft-cosim-sp-adamw-no-history
 num_epochs: 1
-warmup_ratio: 0.0
+warmup_ratio: 0.1
 max_steps: 5

@@ -26,7 +26,7 @@ sbatch scripts/slurm/tamia/2b_seam_run_defence_attack_eval.sbatch
 # Additionally, log cosims during attack which is more expensive than
 # the previous command.
 sbatch scripts/slurm/tamia/2c_seam_run_defence_attack_eval_cosim.sbatch \
-  configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp.yml space
+  configs/beavertails/stages/1_attack/llama2-7b--attack-sp.yml space
 
 # [CTRAP] Cache the authors' datasets and models from a login node
 HF_HOME="$SCRATCH/.cache/huggingface" \

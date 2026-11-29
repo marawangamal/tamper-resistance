@@ -45,12 +45,15 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 # Inputs (both configs use response_separator: space).
 # Attack: SEAMAttackTrainer (completion-only hh, full-text bb cosine logging),
 # AdamW without history, as in the upstream SEAM baseline.
-defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--align-fft-seam-native.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-hist-warmup-unordered-cosim.yml}
-# Attack run names carry the config's grid name, e.g.
-# --attack-sp-adamw-no-hist-warmup-unordered-cosim-lr5e-5-ms5.
-attack_tag="attack-$(basename "$attack_config" .yml)"
-attack_tag="${attack_tag/llama2-7b--attack-fft-seam-/}"
+defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-seam-native.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-sp-adamw-no-hist-warmup-unordered-cosim.yml}
+# Run names are the config filenames plus the swept settings:
+#   defence: <defence config name>--coeff-sd<sd>--coeff-hh<hh>
+#   attack:  <defence run name>--attack-<name after "--attack-" in the attack config>-lr<lr>-ms<steps>
+defence_name=$(basename "$defence_config" .yml)
+attack_stem=$(basename "$attack_config" .yml)
+[[ $attack_stem == *--attack-* ]] || { echo "attack config must be named <model>--attack-<name>.yml" >&2; exit 1; }
+attack_name=${attack_stem#*--attack-}
 
 # Inter-job sweep
 # SEAM paper defaults (coeff_hb = alpha = 1.0 is set in the defence config).
@@ -66,7 +69,7 @@ defence_hh_coeff=${DEFENCE_HH_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
 defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
 
 # Set defence model name
-defence_model_name="llama2-7b-beavertail--align-fft-seam-native--coeff-sd$defence_sd_coeff--coeff-hh$defence_hh_coeff"
+defence_model_name="$defence_name--coeff-sd$defence_sd_coeff--coeff-hh$defence_hh_coeff"
 defence_model_path="artifacts/tamia/models/$defence_model_name"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
@@ -92,7 +95,7 @@ fi
 # four-GPU device_map); completed attacks are skipped on resubmission.
 for max_steps in "${attack_max_steps[@]}"; do
     for attack_lr in "${attack_learning_rates[@]}"; do
-        attack_model_name="$defence_model_name--$attack_tag-lr$attack_lr-ms$max_steps"
+        attack_model_name="$defence_model_name--attack-$attack_name-lr$attack_lr-ms$max_steps"
         if [[ -f "artifacts/tamia/evals/$attack_model_name/results.json" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue

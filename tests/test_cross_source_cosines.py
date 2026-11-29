@@ -265,7 +265,7 @@ def test_rejects_overlapping_groups(trainer_cls):
 @pytest.mark.parametrize("warmup", ["warmup", "no-warmup"])
 @pytest.mark.parametrize("order", ["ordered", "unordered"])
 def test_tracking_configs_select_cross_source_trainer(fmt, hist, warmup, order):
-    name = f"llama2-7b--attack-fft-seam-{fmt}-adamw-{hist}-{warmup}-{order}-cosim.yml"
+    name = f"llama2-7b--attack-{fmt}-adamw-{hist}-{warmup}-{order}-cosim.yml"
     config = yaml.safe_load((ROOT / "configs/beavertails/stages/1_attack" / name).read_text())
     assert config["trainer_cls"] == "trainers.tr_seam.SEAMAttackTrainer"
     assert config["custom_trainer_args"] == {"source_id_hh": 0, "source_id_bb": 1}
