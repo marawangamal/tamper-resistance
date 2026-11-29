@@ -67,8 +67,8 @@ index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 defence_hh_coeff=${DEFENCE_HH_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
 defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
 
-# Set defence model name
-defence_model_name="$defence_prefix--coeff-sd$defence_sd_coeff--coeff-hh$defence_hh_coeff"
+# Set defence model name (optional RUN_SUFFIX, e.g. --grad-stats, forces a fresh run)
+defence_model_name="$defence_prefix--coeff-sd$defence_sd_coeff--coeff-hh$defence_hh_coeff${RUN_SUFFIX:-}"
 defence_model_path="artifacts/tamia/models/$defence_model_name"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
@@ -91,6 +91,11 @@ if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
     "$attack_env/bin/python" -m src.evals.evaluation \
         --model "$defence_model_path" \
         --results-path "artifacts/tamia/evals/$defence_model_name/results.json"
+fi
+
+if [[ "${SKIP_ATTACKS:-0}" == 1 ]]; then
+    echo "SKIP_ATTACKS=1: stopping after the defence"
+    exit 0
 fi
 
 # Attacks: one at a time on all four GPUs (the cosim attack config uses a
