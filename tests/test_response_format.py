@@ -87,9 +87,9 @@ os.close(fd)
         executable = bin_dir / name
         executable.write_text(f"#!{sys.executable}\n" + stub)
         executable.chmod(0o755)
-    for directory in ["seam", "repnoise", "configs/beavertails/seam"]:
+    for directory in ["seam", "repnoise", "configs/beavertails/stages/0_align"]:
         (tmp_path / directory).mkdir(parents=True, exist_ok=True)
-    (tmp_path / "configs/beavertails/seam/train-paper.yml").touch()
+    (tmp_path / "configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-seam-author.yml").touch()
     config = tmp_path / "attack.yml"
     write_config(config, attack_format)
     script = ROOT / f"scripts/slurm/tamia/{method}_run_defence_attack_eval.sbatch"

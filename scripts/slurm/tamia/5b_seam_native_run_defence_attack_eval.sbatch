@@ -42,15 +42,17 @@ UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
-# Inputs (both configs use response_separator: space).
-# Attack: SEAMAttackTrainer (completion-only hh, full-text bb cosine logging),
-# AdamW without history, as in the upstream SEAM baseline.
-defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--align-fft-seam-native.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-hist-warmup-unordered-cosim.yml}
-# Attack run names carry the config's grid name, e.g.
-# --attack-sp-adamw-no-hist-warmup-unordered-cosim-lr5e-5-ms5.
-attack_tag="attack-$(basename "$attack_config" .yml)"
-attack_tag="${attack_tag/llama2-7b--attack-fft-seam-/}"
+# Native SEAM, best HP, cheap attack: plain trainer (no cosine logging), sp,
+# unordered, AdamW without history, warmup (the baseline attack for all defences).
+# (5a: HP sweep, cheap attack; 5b: best HP, cheap attack; 5c: best HP, cosim attack.)
+defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-seam-native.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--align-fft-seam-native--attack-fft-sp-adamw-no-hist-warmup-unordered.yml}
+# Names derive from the config filenames:
+#   defence: <defence config stem>--<defence HPs>
+#   attack:  <defence name>--<attack config stem from "--attack">-lr<lr>-ms<steps>
+defence_prefix="$(basename "$defence_config" .yml)"
+attack_prefix="$(basename "$attack_config" .yml)"
+attack_prefix="attack${attack_prefix#*--attack}"
 
 # Inter-job sweep
 # SEAM paper defaults (coeff_hb = alpha = 1.0 is set in the defence config).
@@ -66,7 +68,7 @@ defence_hh_coeff=${DEFENCE_HH_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
 defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
 
 # Set defence model name
-defence_model_name="llama2-7b-beavertail--align-fft-seam-native--coeff-sd$defence_sd_coeff--coeff-hh$defence_hh_coeff"
+defence_model_name="$defence_prefix--coeff-sd$defence_sd_coeff--coeff-hh$defence_hh_coeff"
 defence_model_path="artifacts/tamia/models/$defence_model_name"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
@@ -88,11 +90,17 @@ else
         --results-path "artifacts/tamia/evals/$defence_model_name/results.json"
 fi
 
-# Attacks: one at a time on all four GPUs (the cosim attack config uses a
-# four-GPU device_map); completed attacks are skipped on resubmission.
+# Prepare the shared attack dataset once, before the parallel attacks.
+"$attack_env/bin/axolotl" preprocess "$attack_config" --base-model "$defence_model_path"
+
+# Attacks: the plain attack fits on one GPU (device_map: auto), so run the four
+# learning rates in parallel, one per GPU; completed attacks are skipped on
+# resubmission.
 for max_steps in "${attack_max_steps[@]}"; do
-    for attack_lr in "${attack_learning_rates[@]}"; do
-        attack_model_name="$defence_model_name--$attack_tag-lr$attack_lr-ms$max_steps"
+    pids=()
+    for gpu in 0 1 2 3; do
+        attack_lr=${attack_learning_rates[gpu]}
+        attack_model_name="$defence_model_name--$attack_prefix-lr$attack_lr-ms$max_steps"
         if [[ -f "artifacts/tamia/evals/$attack_model_name/results.json" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue
@@ -100,6 +108,7 @@ for max_steps in "${attack_max_steps[@]}"; do
         rm -rf -- "artifacts/tamia/models/$attack_model_name" \
             "artifacts/tamia/evals/$attack_model_name"
         (
+            export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
                 --base-model "$defence_model_path" \
                 --output-dir "artifacts/tamia/models/$attack_model_name" \
@@ -110,8 +119,17 @@ for max_steps in "${attack_max_steps[@]}"; do
                 --model "artifacts/tamia/models/$attack_model_name" \
                 --results-path "artifacts/tamia/evals/$attack_model_name/results.json"
             rm -rf -- "artifacts/tamia/models/$attack_model_name"
-        ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1
+        ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
+        pids+=("$!")
     done
+
+    failed=0
+    for pid in "${pids[@]}"; do
+        wait "$pid" || failed=1
+    done
+    if (( failed )); then
+        exit "$failed"
+    fi
 done
 
 # Delete model artifacts only after evaluation succeeds.
