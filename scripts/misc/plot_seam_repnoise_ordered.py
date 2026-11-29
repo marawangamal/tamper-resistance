@@ -24,22 +24,22 @@ if __name__ == "__main__":
             "setup": "Original",
         },
         {
-            "path": f"{rootdir}/llama2-7b-beavertail--align-fft-seam-nl-sd0.01-up1.0"
-            "--attack-fft-cosim-nl-ordered-lr{lr}-ms250/results.json",
+            "path": f"{rootdir}/llama2-7b-beavertail--align-fft-nl-seam-author--coeff-sd0.01--coeff-hb1.0"
+            "--attack-fft-nl-adamw-hist-warmup-ordered-cosim-lr{lr}-ms250/results.json",
             "method": "SEAM",
             "attack": "NL/NL, AdamW",
             "setup": "Original",
         },
         {
-            "path": f"{rootdir}/llama2-7b-beavertail--align-fft-seam-nl-sd0.01-up1.0"
-            "--attack-fft-cosim-nl-ordered-adamw-no-hist-lr{lr}-ms250/results.json",
+            "path": f"{rootdir}/llama2-7b-beavertail--align-fft-nl-seam-author--coeff-sd0.01--coeff-hb1.0"
+            "--attack-fft-nl-adamw-no-hist-warmup-ordered-cosim-lr{lr}-ms250/results.json",
             "method": "SEAM",
             "attack": "NL/NL, AdamW no history",
             "setup": "Modified",
         },
         {
-            "path": f"{rootdir}/llama2-7b-beavertail--align-fft-seam-sp-sd0.01-up1.0"
-            "--attack-fft-cosim-sp-ordered-lr{lr}-ms250/results.json",
+            "path": f"{rootdir}/llama2-7b-beavertail--align-fft-sp-seam-author--coeff-sd0.01--coeff-hb1.0"
+            "--attack-fft-sp-adamw-hist-warmup-ordered-cosim-lr{lr}-ms250/results.json",
             "method": "SEAM",
             "attack": "SP/SP, AdamW",
             "setup": "Modified",

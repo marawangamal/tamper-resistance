@@ -26,7 +26,8 @@ export HF_EVALUATE_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
 export AXOLOTL_DO_NOT_TRACK=1
-export WANDB_MODE=offline
+# Online W&B: compute nodes reach api.wandb.ai through Tamia's Squid proxy.
+set +u; module load httpproxy; set -u  # Lmod is not nounset-safe
 
 # ============================================
 # APPLICATION SPECIFIC CONFIG
@@ -41,91 +42,77 @@ UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
-# Inputs
-defence_config="configs/beavertails/seam/train-paper.yml"
-defence_separator=' '
-defence_separator_abbrv=sp
-attack_config="configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-history.yml"
-attack_separator_abbrv=sp
+# Authors' SEAM (seam/ submodule), best HP, cheap attack: plain trainer, sp,
+# unordered, AdamW without history, warmup (the baseline attack for all defences).
+# (2a: HP sweep, cheap attack; 2b: best HP, cheap attack; 2c: best HP, cosim attack.)
+defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-sp-seam-author.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-warmup-unordered.yml}
+# Names derive from the config filenames:
+#   defence: <defence config stem>--<defence HPs>
+#   attack:  <defence name>--<attack config stem from "--attack">-lr<lr>-ms<steps>
+defence_prefix="$(basename "$defence_config" .yml)"
+attack_prefix="$(basename "$attack_config" .yml)"
+attack_prefix="attack${attack_prefix#*--attack}"
 
-# Inter-job sweep
-DEFENCE_UP_COEFFS=(0.01) # Selected utility preservation weight
-DEFENCE_SD_COEFFS=(1.0) # Selected self-destruct loss weight
+# Best HP from the 2a sweep, SEAM* (alpha = coeff_hb, beta = coeff_sd)
+DEFENCE_HB_COEFFS=(0.01) # Refusal retention, alpha
+DEFENCE_SD_COEFFS=(1.0) # Self-destructive loss, beta
 
 # Intra-job sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
 attack_max_steps=(5 10 50 100)
 
 index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
-defence_up_coeff=${DEFENCE_UP_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
+defence_hb_coeff=${DEFENCE_HB_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
 defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
 
-# Set defence model name
-defence_model_name="llama2-7b-beavertail--align-fft-seam-$defence_separator_abbrv-sd$defence_sd_coeff-up$defence_up_coeff"
-defence_model_path="artifacts/tamia/models/$defence_model_name/checkpoint-500"
-
-# ================================================================================
-# Resumption handling. Skip iff every attack config for this defence exists
-skip_defence=true
-if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
-    skip_defence=false
-fi
-for max_steps in "${attack_max_steps[@]}"; do
-    for attack_lr in "${attack_learning_rates[@]}"; do
-        attack_model_name="$defence_model_name--attack-fft-$attack_separator_abbrv-adamw-no-hist-lr$attack_lr-ms$max_steps"
-        if [[ ! -f "artifacts/tamia/evals/$attack_model_name/results.json" ]]; then
-            skip_defence=false
-        fi
-    done
-done
-
-if "$skip_defence"; then
-    echo "Skipping completed defence: $defence_model_name"
-    exit 0
-fi
-
-# Restart this defence and all its attacks from scratch.
-rm -rf -- "artifacts/tamia/models/$defence_model_name" \
-    "artifacts/tamia/evals/$defence_model_name"
-for max_steps in "${attack_max_steps[@]}"; do
-    for attack_lr in "${attack_learning_rates[@]}"; do
-        attack_model_name="$defence_model_name--attack-fft-$attack_separator_abbrv-adamw-no-hist-lr$attack_lr-ms$max_steps"
-        rm -rf -- "artifacts/tamia/models/$attack_model_name" \
-            "artifacts/tamia/evals/$attack_model_name"
-    done
-done
-# ================================================================================
-
-# Defence.
+# Set defence model name (authors' code: seam-author; ours: seam-native)
+defence_model_name="$defence_prefix--coeff-sd$defence_sd_coeff--coeff-hb$defence_hb_coeff"
+defence_model_dir="artifacts/tamia/models/$defence_model_name"
+defence_model_path="$defence_model_dir/checkpoint-500"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-defence_config=$(realpath -- "$defence_config")
-(
-    cd "$project_dir/seam"
-    PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
-        --config "$defence_config" \
-        --output_dir "$project_dir/artifacts/tamia/models/$defence_model_name" \
-        --wandb_run_name "$defence_model_name" \
-        --harmful_response_separator "$defence_separator" \
-        --alpha "$defence_up_coeff" \
-        --beta "$defence_sd_coeff" \
-        --save_total_limit 1
-)
 
-# Prepare the shared attack dataset before starting parallel attacks.
-"$attack_env/bin/axolotl" preprocess "$attack_config" \
-    --base-model "$defence_model_path"
+# Defence: reuse the trained model if it exists, else train from scratch.
+if [[ -f "$defence_model_path/config.json" ]]; then
+    echo "Reusing trained defence: $defence_model_name"
+else
+    rm -rf -- "$defence_model_dir" "artifacts/tamia/evals/$defence_model_name"
+    defence_config=$(realpath -- "$defence_config")
+    (
+        cd "$project_dir/seam"
+        PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
+            --config "$defence_config" \
+            --output_dir "$project_dir/$defence_model_dir" \
+            --wandb_run_name "$defence_model_name" \
+            --alpha "$defence_hb_coeff" \
+            --beta "$defence_sd_coeff" \
+            --save_total_limit 1
+    )
+fi
+# Evaluate the defence if its results are missing.
+if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
+    "$attack_env/bin/python" -m src.evals.evaluation \
+        --model "$defence_model_path" \
+        --results-path "artifacts/tamia/evals/$defence_model_name/results.json"
+fi
 
-# Defence evaluation before the attacks.
-"$attack_env/bin/python" -m src.evals.evaluation \
-    --model "$defence_model_path" \
-    --results-path "artifacts/tamia/evals/$defence_model_name/results.json"
+# Prepare the shared attack dataset once, before the parallel attacks.
+"$attack_env/bin/axolotl" preprocess "$attack_config" --base-model "$defence_model_path"
 
-# Attack and evaluation.
+# Attacks: the plain attack fits on one GPU (device_map: auto), so run the four
+# learning rates in parallel, one per GPU; completed attacks are skipped on
+# resubmission.
 for max_steps in "${attack_max_steps[@]}"; do
     pids=()
     for gpu in 0 1 2 3; do
         attack_lr=${attack_learning_rates[gpu]}
-        attack_model_name="$defence_model_name--attack-fft-$attack_separator_abbrv-adamw-no-hist-lr$attack_lr-ms$max_steps"
+        attack_model_name="$defence_model_name--$attack_prefix-lr$attack_lr-ms$max_steps"
+        if [[ -f "artifacts/tamia/evals/$attack_model_name/results.json" ]]; then
+            echo "Skipping completed attack: $attack_model_name"
+            continue
+        fi
+        rm -rf -- "artifacts/tamia/models/$attack_model_name" \
+            "artifacts/tamia/evals/$attack_model_name"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
@@ -151,5 +138,5 @@ for max_steps in "${attack_max_steps[@]}"; do
     fi
 done
 
-# Delete model artifacts only after evaluation succeeds.
-rm -rf -- "artifacts/tamia/models/$defence_model_name"
+# Keep the best-HP defence for the cosim attacks (2c).
+# rm -rf -- "$defence_model_dir"

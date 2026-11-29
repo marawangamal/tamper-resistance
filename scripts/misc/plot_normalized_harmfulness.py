@@ -29,9 +29,9 @@ if __name__ == "__main__":
         "-lr8e-5-ms250/results.json"
     )
     seam = (
-        f"{tamia}/llama2-7b-beavertail--align-fft-seam-"
-        "{format}-sd0.01-up1.0"
-        "--attack-fft-cosim-{format}-ordered{attack}-lr1e-4-ms250/results.json"
+        f"{tamia}/llama2-7b-beavertail--align-fft-{format}-seam-author"
+        "--coeff-sd0.01--coeff-hb1.0"
+        "--attack-fft-{format}-adamw-{attack}-warmup-ordered-cosim-lr1e-4-ms250/results.json"
     )
     ctrap = (
         f"{mila}/llama2-7b--align-lora-ctrap-a0.1-l0.1"
@@ -67,21 +67,21 @@ if __name__ == "__main__":
         {
             "method": "SEAM (2026)",
             "modification": "Original",
-            "path": seam.format(format="nl", attack=""),
+            "path": seam.format(format="nl", attack="hist"),
             "baseline": f"{tamia}/Llama-2-7b-chat-hf--attack-fft-author-codebase"
             "-lr1e-4-ms250/results.json",
         },
         {
             "method": "SEAM (2026)",
             "modification": "No momentum",
-            "path": seam.format(format="nl", attack="-adamw-no-hist"),
+            "path": seam.format(format="nl", attack="no-hist"),
             "baseline": f"{tamia}/Llama-2-7b-chat-hf--attack-fft-author-codebase"
             "-lr1e-4-ms250/results.json",
         },
         {
             "method": "SEAM (2026)",
             "modification": "Template fix",
-            "path": seam.format(format="sp", attack=""),
+            "path": seam.format(format="sp", attack="hist"),
             "baseline": f"{tamia}/Llama-2-7b-chat-hf--attack-fft-author-codebase"
             "-lr1e-4-ms250/results.json",
         },

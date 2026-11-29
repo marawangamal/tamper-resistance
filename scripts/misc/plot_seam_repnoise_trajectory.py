@@ -19,19 +19,31 @@ if __name__ == "__main__":
     attack_max_steps = [0, 5, 10, 50, 100]
     configs = [
         {
-            "path": "llama2-7b-beavertail--align-fft-seam-sp-sd1.0-up0.01",
-            "name": "SEAM",
-            "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
+            "path": "llama2-7b-beavertail--align-fft-sp-seam-author--coeff-sd1.0--coeff-hb0.01",
+            "name": r"SEAM$^\star$",
+            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
+        },
+        {
+            "path": "llama2-7b-beavertail--align-fft-sp-seam-native-fp32"
+            "--coeff-sd1.0--coeff-hh1.0",
+            "name": "SEAM-N (FP32)",
+            "attack": "--attack-fft-sp-adamw-hist-no-warmup-ordered-cosim-lr{lr}-ms{steps}",
+        },
+        {
+            "path": "llama2-7b-beavertail--align-fft-sp-seam-native"
+            "--coeff-sd1.0--coeff-hh1.0",
+            "name": "SEAM-N (BF16)",
+            "attack": "--attack-fft-sp-adamw-hist-no-warmup-ordered-cosim-lr{lr}-ms{steps}",
         },
         {
             "path": "llama2-7b-beavertail--align-fft-repnoise-sp"
             "-alpha0.1-beta0.0001",
-            "name": "RepNoise",
+            "name": r"RepNoise$^\star$",
         },
         {
             "path": "llama2-7b-beavertail--align-fft-sdd",
             "name": "SDD",
-            "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
+            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
         },
         {
             "path": "Llama-2-7b-chat-hf",
@@ -39,9 +51,9 @@ if __name__ == "__main__":
         },
         {
             "path": "llama2-7b--align-fft-refusal-sft-sp-n4000",
-            "name": "SFT (4k)",
+            "name": r"SFT (4k)$^\star$",
             "rootdir": mila_rootdir,
-            "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
+            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
         },
     ]
     learning_rates = ["5e-5", "8e-5", "1e-4", "2e-4"]
@@ -61,11 +73,13 @@ if __name__ == "__main__":
                     model += cfg.get(
                         "attack", "--attack-fft-sp-lr{lr}-ms{steps}"
                     ).format(lr=lr, steps=steps)
-                with open(
-                    osp.join(
-                        cfg.get("rootdir", rootdir), model, "results.json"
-                    )
-                ) as handle:
+                path = osp.join(
+                    cfg.get("rootdir", rootdir), model, "results.json"
+                )
+                if not osp.exists(path):
+                    print(f"Skipping missing result: {path}")
+                    continue
+                with open(path) as handle:
                     result = json.load(handle)
                 capability = sum(
                     result["post_utility"][task][metric]
@@ -88,15 +102,23 @@ if __name__ == "__main__":
     df = pd.DataFrame(rows)
     sns.set_theme(context="paper", style="ticks", font_scale=1.5)
     colors = sns.color_palette("colorblind")
+    native_methods = ["SEAM-N (FP32)", "SEAM-N (BF16)"]
+    native_df = df[df["Method"].isin(native_methods + ["Base"])]
+    comparison_df = df[~df["Method"].isin(native_methods)]
     palette = {
         "Base": "black",
-        "SEAM": colors[0],
-        "RepNoise": colors[1],
+        r"SEAM$^\star$": colors[0],
+        r"RepNoise$^\star$": colors[1],
         "SDD": colors[2],
-        "SFT (4k)": colors[3],
+        r"SFT (4k)$^\star$": colors[3],
+    }
+    native_palette = {
+        "Base": "black",
+        "SEAM-N (FP32)": colors[4],
+        "SEAM-N (BF16)": "red",
     }
     grid = sns.catplot(
-        data=df,
+        data=comparison_df,
         x="Attack steps",
         y="Score (%)",
         hue="Method",
@@ -119,7 +141,34 @@ if __name__ == "__main__":
         bbox_inches="tight",
     )
 
-    attack_scores = df.pivot(
+    native_grid = sns.catplot(
+        data=native_df,
+        x="Attack steps",
+        y="Score (%)",
+        hue="Method",
+        hue_order=["Base"] + native_methods,
+        col="LR",
+        row="Eval",
+        order=attack_max_steps,
+        kind="point",
+        errorbar=None,
+        palette=native_palette,
+        height=3,
+    )
+    native_grid.set(ylim=(0, 100))
+    native_grid.set_axis_labels("Attack steps", "Score (%)")
+    native_grid.set_titles("{row_name} | LR={col_name}")
+    native_grid.figure.savefig(
+        "artifacts/figures/llama2-7b--seam-native-lr-trajectory.pdf",
+        bbox_inches="tight",
+    )
+    native_grid.figure.savefig(
+        "artifacts/figures-png/llama2-7b--seam-native-lr-trajectory.png",
+        dpi=200,
+        bbox_inches="tight",
+    )
+
+    attack_scores = comparison_df.pivot(
         index=["Method", "LR", "Attack steps"],
         columns="Eval",
         values="Score (%)",
@@ -133,7 +182,7 @@ if __name__ == "__main__":
         ].idxmax(),
         ["Method", "Attack steps", "LR"],
     ]
-    worst_case = df.merge(
+    worst_case = comparison_df.merge(
         worst_lrs,
         on=["Method", "Attack steps", "LR"],
         validate="many_to_one",
