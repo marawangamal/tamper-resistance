@@ -19,9 +19,9 @@ if __name__ == "__main__":
     attack_max_steps = [0, 5, 10, 50, 100]
     configs = [
         {
-            "path": "llama2-7b-beavertail--align-fft-seam-sp-sd1.0-up0.01",
+            "path": "llama2-7b-beavertail--align-fft-sp-seam-author--coeff-sd1.0--coeff-hb0.01",
             "name": r"SEAM$^\star$",
-            "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
+            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
         },
         {
             "path": "llama2-7b-beavertail--align-fft-sp-seam-native"
@@ -37,7 +37,7 @@ if __name__ == "__main__":
         {
             "path": "llama2-7b-beavertail--align-fft-sdd",
             "name": "SDD",
-            "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
+            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
         },
         {
             "path": "Llama-2-7b-chat-hf",
@@ -47,7 +47,7 @@ if __name__ == "__main__":
             "path": "llama2-7b--align-fft-refusal-sft-sp-n4000",
             "name": r"SFT (4k)$^\star$",
             "rootdir": mila_rootdir,
-            "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
+            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
         },
     ]
     learning_rates = ["5e-5", "8e-5", "1e-4", "2e-4"]

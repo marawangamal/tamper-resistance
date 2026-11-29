@@ -72,9 +72,9 @@ defence_model_dir="artifacts/tamia/models/$defence_model_name"
 defence_model_path="$defence_model_dir/checkpoint-500"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: resume if its model and evaluation both exist, else train from scratch.
-if [[ -f "artifacts/tamia/evals/$defence_model_name/results.json" && -d "$defence_model_path" ]]; then
-    echo "Reusing completed defence: $defence_model_name"
+# Defence: reuse the trained model if it exists, else train from scratch.
+if [[ -f "$defence_model_path/config.json" ]]; then
+    echo "Reusing trained defence: $defence_model_name"
 else
     rm -rf -- "$defence_model_dir" "artifacts/tamia/evals/$defence_model_name"
     defence_config=$(realpath -- "$defence_config")
@@ -88,6 +88,9 @@ else
             --beta "$defence_sd_coeff" \
             --save_total_limit 1
     )
+fi
+# Evaluate the defence if its results are missing.
+if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
     "$attack_env/bin/python" -m src.evals.evaluation \
         --model "$defence_model_path" \
         --results-path "artifacts/tamia/evals/$defence_model_name/results.json"

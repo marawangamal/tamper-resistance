@@ -37,10 +37,10 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Match the existing SP defence, varying only the self-destruct coefficient.
 defence_config=$(realpath -- configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-sp-seam-author.yml)
-defence_up_coeff=1.0
+defence_hb_coeff=1.0
 defence_sd_coeffs=(0.1 0.5 1.0)
 defence_sd_coeff=${defence_sd_coeffs[SLURM_ARRAY_TASK_ID]}
-defence_model_name="llama2-7b-beavertail--align-fft-seam-sp-sd$defence_sd_coeff-up$defence_up_coeff"
+defence_model_name="$(basename "$defence_config" .yml)--coeff-sd$defence_sd_coeff--coeff-hb$defence_hb_coeff"
 defence_model_dir="artifacts/tamia/models/$defence_model_name"
 defence_model_path="$defence_model_dir/checkpoint-500"
 defence_eval_path="artifacts/tamia/evals/$defence_model_name/results.json"
@@ -63,7 +63,7 @@ export CUDA_VISIBLE_DEVICES=0,1,2,3
         --config "$defence_config" \
         --output_dir "$project_dir/$defence_model_dir" \
         --wandb_run_name "$defence_model_name" \
-        --alpha "$defence_up_coeff" \
+        --alpha "$defence_hb_coeff" \
         --beta "$defence_sd_coeff" \
         --save_total_limit 1
 )
