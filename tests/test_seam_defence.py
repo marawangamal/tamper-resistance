@@ -208,21 +208,6 @@ def test_cosim_of_batch_grads_rejects_zero_gradients(modules):
         )
 
 
-@pytest.mark.skip(reason="FP32 guard disabled for the bf16 ablation")
-@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])
-def test_cosim_of_batch_grads_rejects_low_precision_parameters(modules, dtype):
-    tr_seam, _ = modules
-    model = TinyModel().to(dtype)
-    x_a, x_b = split(make_inputs())
-    for batch in (x_a, x_b):
-        batch["input_ids"] = batch["input_ids"].to(dtype)
-
-    with pytest.raises(RuntimeError, match="FP32 trainable parameters"):
-        tr_seam.SEAMBaseTrainer.compute_loss_cosim_of_batch_grads(
-            model, x_a, x_b
-        )
-
-
 def test_defence_trainer_combines_three_terms(modules):
     tr_seam, _ = modules
     model = TinyModel()

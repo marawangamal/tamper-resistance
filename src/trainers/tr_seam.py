@@ -148,11 +148,6 @@ class SEAMBaseTrainer(AxolotlTrainer):
                 params.sub_(perturbation)
             output["loss"] = cos.detach()
             return output
-        # Disabled to run the bf16 ablation (the authors' SEAM trains in bf16).
-        # if any(p.dtype in (torch.float16, torch.bfloat16) for p in params.values()):
-        #     raise RuntimeError(
-        #         "SEAM finite differences require FP32 trainable parameters"
-        #     )
 
         # One pass per batch x, with y the other batch:
         #   d_x = eps * (u_y - cos * u_x),   g_sd += (g_x(theta + d_x) - g_x) / (||g_x|| eps)
