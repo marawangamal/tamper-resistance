@@ -21,7 +21,7 @@ export TRANSFORMERS_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
 export AXOLOTL_DO_NOT_TRACK=1
 
-attack_config="configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-history.yml"
+attack_config="configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-hist-warmup-unordered.yml"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
 
 mkdir -p artifacts/tamia/logs

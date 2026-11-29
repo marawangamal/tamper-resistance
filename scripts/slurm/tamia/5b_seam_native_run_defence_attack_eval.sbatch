@@ -46,10 +46,11 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 # Attack: SEAMAttackTrainer (completion-only hh, full-text bb cosine logging),
 # AdamW without history, as in the upstream SEAM baseline.
 defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--align-fft-seam-native.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-history-cosim.yml}
-# Tag in attack run names; use a distinct one per attack config so results do
-# not collide (e.g. relearn-fft-adamw-no-warmup).
-attack_tag=${3:-relearn-fft}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-hist-warmup-unordered-cosim.yml}
+# Attack run names carry the config's grid name, e.g.
+# --attack-sp-adamw-no-hist-warmup-unordered-cosim-lr5e-5-ms5.
+attack_tag="attack-$(basename "$attack_config" .yml)"
+attack_tag="${attack_tag/llama2-7b--attack-fft-seam-/}"
 
 # Inter-job sweep
 # SEAM paper defaults (coeff_hb = alpha = 1.0 is set in the defence config).

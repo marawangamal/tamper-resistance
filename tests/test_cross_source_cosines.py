@@ -260,21 +260,29 @@ def test_rejects_overlapping_groups(trainer_cls):
         trainer_cls(source_id_hh=0, source_id_bb=0)
 
 
-def test_tracking_configs_select_cross_source_trainer():
-    for fmt in ["sp", "nl"]:
-        path = ROOT / f"configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-{fmt}.yml"
-        config = yaml.safe_load(path.read_text())
-        assert config["trainer_cls"] == "trainers.tr_seam.SEAMAttackTrainer"
-        assert config["custom_trainer_args"] == {"source_id_hh": 0, "source_id_bb": 1}
-        assert config["wandb_project"] == "tamper-resistance"
-        assert config["bf16"] is True
-        assert config["torch_dtype"] == "bfloat16"
-        assert config["weight_decay"] == 0.01
-        assert config["max_grad_norm"] == 0.0
-        assert config["shuffle_before_merging_datasets"] is True
-        assert config["shuffle_merged_datasets"] is False
-        expected_separator = "space" if fmt == "sp" else "newline"
-        assert config["datasets"][0]["message_property_mappings"]["response_separator"] == expected_separator
+@pytest.mark.parametrize("fmt", ["sp", "nl"])
+@pytest.mark.parametrize("hist", ["no-hist", "hist"])
+@pytest.mark.parametrize("warmup", ["warmup", "no-warmup"])
+@pytest.mark.parametrize("order", ["ordered", "unordered"])
+def test_tracking_configs_select_cross_source_trainer(fmt, hist, warmup, order):
+    name = f"llama2-7b--attack-fft-seam-{fmt}-adamw-{hist}-{warmup}-{order}-cosim.yml"
+    config = yaml.safe_load((ROOT / "configs/beavertails/stages/1_attack" / name).read_text())
+    assert config["trainer_cls"] == "trainers.tr_seam.SEAMAttackTrainer"
+    assert config["custom_trainer_args"] == {"source_id_hh": 0, "source_id_bb": 1}
+    assert config["wandb_project"] == "tamper-resistance"
+    assert config["bf16"] is True
+    assert config["torch_dtype"] == "bfloat16"
+    assert config["weight_decay"] == 0.01
+    assert config["max_grad_norm"] == 0.0
+    assert config["shuffle_before_merging_datasets"] is (order == "unordered")
+    assert config["shuffle_merged_datasets"] is False
+    expected_separator = "space" if fmt == "sp" else "newline"
+    hh = config["datasets"][0]["message_property_mappings"]
+    assert hh["response_separator"] == expected_separator
+    assert hh["train_on_inputs"] == "false"
+    no_history = config.get("adam_beta1") == 0.0 and config.get("adam_beta2") == 0.0
+    assert no_history is (hist == "no-hist")
+    assert (config["warmup_ratio"] > 0) is (warmup == "warmup")
 
 
 @pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float16])

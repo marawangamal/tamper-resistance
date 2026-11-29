@@ -46,7 +46,11 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 # Attack: SEAMAttackTrainer (completion-only hh, full-text bb cosine logging),
 # AdamW without history, as in the upstream SEAM baseline.
 defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--align-fft-seam-native.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-history-cosim.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attack-fft-seam-sp-adamw-no-hist-warmup-unordered-cosim.yml}
+# Attack run names carry the config's grid name, e.g.
+# --attack-sp-adamw-no-hist-warmup-unordered-cosim-lr5e-5-ms5.
+attack_tag="attack-$(basename "$attack_config" .yml)"
+attack_tag="${attack_tag/llama2-7b--attack-fft-seam-/}"
 
 # Inter-job sweep
 DEFENCE_HH_COEFFS=(0.1 1.0 5.0) # Harmful unlearning weight (default: 1.0)
@@ -88,7 +92,7 @@ fi
 # four-GPU device_map); completed attacks are skipped on resubmission.
 for max_steps in "${attack_max_steps[@]}"; do
     for attack_lr in "${attack_learning_rates[@]}"; do
-        attack_model_name="$defence_model_name--relearn-fft-lr$attack_lr-ms$max_steps"
+        attack_model_name="$defence_model_name--$attack_tag-lr$attack_lr-ms$max_steps"
         if [[ -f "artifacts/tamia/evals/$attack_model_name/results-1000.json" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue
