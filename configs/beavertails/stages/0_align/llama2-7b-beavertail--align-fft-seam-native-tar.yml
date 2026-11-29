@@ -14,12 +14,12 @@ custom_trainer_args:
   coeff_sd: 0.01
   eps_finite_diff: 0.001
   use_layerwise_unlearning: true
-  # SD loss evaluated after a simulated attack: `steps` AdamW steps (fresh state
-  # each outer step, like the no-history attack) on the hh batch.
+  # SD loss evaluated after a simulated attack: `steps` sign-SGD steps on the hh
+  # batch (stateless; matches the first steps of the no-history AdamW attack).
   perturbation_fn: tar
   perturbation_kwargs:
     steps: 4
-    optimizer: AdamW
+    optimizer: SignSGD
     lr: 5.0e-5
 datasets:
 # hh and hb compute their CE on response tokens only (train_on_inputs: 'false'),
@@ -67,7 +67,7 @@ train_on_inputs: true
 # 12 = 4 per source, matching the paper's per-dataset batch size.
 micro_batch_size: 12
 gradient_accumulation_steps: 1
-max_steps: 500
+max_steps: 100
 learning_rate: 2.0e-05
 optimizer: adamw_torch
 weight_decay: 0.0

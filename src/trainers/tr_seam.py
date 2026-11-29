@@ -35,16 +35,32 @@ def perturb_sam(model, x, rho=1e-2, log_fn=None):
     return g.div_(-g.norm() / rho)
 
 
+class SignSGD(torch.optim.Optimizer):
+    """theta -= lr * sign(grad): no state, so no extra memory beyond the grads."""
+
+    def __init__(self, params, lr):
+        super().__init__(params, {"lr": lr})
+
+    @torch.no_grad()
+    def step(self):
+        for group in self.param_groups:
+            for p in group["params"]:
+                if p.grad is not None:
+                    p.add_(p.grad.sign(), alpha=-group["lr"])
+
+
 def perturb_tar(
     model, x, steps=1, optimizer="AdamW", log_fn=None, **optimizer_kwargs
 ):
     """Weight change after ``steps`` optimizer steps on the CE of ``x``.
 
-    Remaining kwargs (``lr``, ``betas``, ...) go to ``torch.optim.<optimizer>``.
+    ``optimizer`` is ``"SignSGD"`` or a ``torch.optim`` name; remaining kwargs
+    (``lr``, ``betas``, ...) go to it.
     """
     params = ParamVec.from_model(model)
     attacked = {k: p.detach().clone().requires_grad_(True) for k, p in params.items()}
-    opt = getattr(torch.optim, optimizer)(attacked.values(), **optimizer_kwargs)
+    opt_cls = SignSGD if optimizer == "SignSGD" else getattr(torch.optim, optimizer)
+    opt = opt_cls(attacked.values(), **optimizer_kwargs)
     for _ in range(steps):
         opt.zero_grad(set_to_none=True)
         loss = functional_call(model, attacked, (), x).loss

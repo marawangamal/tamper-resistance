@@ -57,8 +57,9 @@ attack_name=${attack_stem#*--attack-}
 
 # Inter-job sweep
 # SEAM paper defaults (coeff_hb = alpha = 1.0 is set in the defence config).
-DEFENCE_HH_COEFFS=(1.0) # Harmful unlearning weight (paper: 1.0)
-DEFENCE_SD_COEFFS=(0.01) # Self-destruct cosine weight (paper beta: 0.01)
+# Override per submission, e.g. DEFENCE_SD_COEFFS=0.1 sbatch ... (space-separated lists).
+read -ra DEFENCE_HH_COEFFS <<< "${DEFENCE_HH_COEFFS:-1.0}" # Harmful unlearning weight (paper: 1.0)
+read -ra DEFENCE_SD_COEFFS <<< "${DEFENCE_SD_COEFFS:-0.01}" # Self-destruct cosine weight (paper beta: 0.01)
 
 # Intra-job sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)

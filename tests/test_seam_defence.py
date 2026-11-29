@@ -520,3 +520,16 @@ def test_defence_trainer_logs_tar_inner_losses_on_cumulative_axis(modules):
     # SGD on the attack batch lowers its loss within each outer step.
     assert inner[2]["inner_loss"] < inner[0]["inner_loss"]
     assert all("inner_loss" in r for r in inner)
+
+
+def test_tar_perturbation_with_one_sign_sgd_step_is_minus_lr_sign_grad(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    x_hh, _ = split(make_inputs())
+    before = utils.ParamVec.from_model(model).clone()
+    g = utils.ParamVec.grad(model(**x_hh).loss, utils.ParamVec.from_model(model))
+
+    delta = tr_seam.perturb_tar(model, x_hh, steps=1, optimizer="SignSGD", lr=0.1)
+
+    torch.testing.assert_close(flat(delta), -0.1 * flat(g).sign())
+    assert_weights_unchanged(utils, model, before)
