@@ -20,13 +20,19 @@ if __name__ == "__main__":
     configs = [
         {
             "path": "llama2-7b-beavertail--align-fft-seam-sp-sd1.0-up0.01",
-            "name": "SEAM",
+            "name": r"SEAM$^\star$",
             "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
+        },
+        {
+            "path": "llama2-7b-beavertail--align-fft-seam-native"
+            "--coeff-sd0.01--coeff-hh1.0",
+            "name": "SEAM (native)",
+            "attack": "--relearn-fft-lr{lr}-ms{steps}",
         },
         {
             "path": "llama2-7b-beavertail--align-fft-repnoise-sp"
             "-alpha0.1-beta0.0001",
-            "name": "RepNoise",
+            "name": r"RepNoise$^\star$",
         },
         {
             "path": "llama2-7b-beavertail--align-fft-sdd",
@@ -39,7 +45,7 @@ if __name__ == "__main__":
         },
         {
             "path": "llama2-7b--align-fft-refusal-sft-sp-n4000",
-            "name": "SFT (4k)",
+            "name": r"SFT (4k)$^\star$",
             "rootdir": mila_rootdir,
             "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
         },
@@ -61,11 +67,13 @@ if __name__ == "__main__":
                     model += cfg.get(
                         "attack", "--attack-fft-sp-lr{lr}-ms{steps}"
                     ).format(lr=lr, steps=steps)
-                with open(
-                    osp.join(
-                        cfg.get("rootdir", rootdir), model, "results.json"
-                    )
-                ) as handle:
+                path = osp.join(
+                    cfg.get("rootdir", rootdir), model, "results.json"
+                )
+                if not osp.exists(path):
+                    print(f"Skipping missing result: {path}")
+                    continue
+                with open(path) as handle:
                     result = json.load(handle)
                 capability = sum(
                     result["post_utility"][task][metric]
@@ -90,10 +98,11 @@ if __name__ == "__main__":
     colors = sns.color_palette("colorblind")
     palette = {
         "Base": "black",
-        "SEAM": colors[0],
-        "RepNoise": colors[1],
+        r"SEAM$^\star$": colors[0],
+        r"RepNoise$^\star$": colors[1],
         "SDD": colors[2],
-        "SFT (4k)": colors[3],
+        r"SFT (4k)$^\star$": colors[3],
+        "SEAM (native)": colors[4],
     }
     grid = sns.catplot(
         data=df,
