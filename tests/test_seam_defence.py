@@ -567,3 +567,30 @@ def test_adamw_no_history_without_eps_or_decay_is_sign_sgd(modules):
 
     torch.testing.assert_close(flat(delta), -0.1 * flat(g).sign())
     assert_weights_unchanged(utils, model, before)
+
+
+def test_defence_trainer_keep_unperturbed_averages_both_cosines(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    inputs = make_inputs(n=9, sources=(0, 1, 2))
+    x_hh, x_hb, x_bb = split(inputs, sources=(0, 1, 2))
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=model, source_id_hh=0, source_id_hb=1, source_id_bb=2,
+        coeff_hh=2.0, coeff_hb=0.5, coeff_sd=0.3, eps_finite_diff=1e-6,
+        perturbation_fn="sam", perturbation_kwargs={"rho": 0.05},
+        perturbation_keep_unperturbed=True,
+    )
+
+    loss = trainer.compute_loss(model, inputs)
+
+    delta = tr_seam.perturb_sam(model, x_hh, rho=0.05)
+    cos_theta = exact_cos(model, x_hh, x_bb)
+    cos_delta = exact_cos(perturbed_copy(model, delta), x_hh, x_bb)
+    expected = (
+        -2.0 * model(**x_hh).loss + 0.5 * model(**x_hb).loss
+        + 0.3 * (cos_theta + cos_delta) / 2
+    )
+    assert loss.item() == pytest.approx(expected.item(), rel=1e-8)
+    logged = next(r for r in trainer.logged if "cosim_at_theta" in r)
+    assert logged["cosim_at_theta"] == pytest.approx(cos_theta.item(), rel=1e-8)
+    assert logged["cosim_at_perturbed"] == pytest.approx(cos_delta.item(), rel=1e-8)

@@ -529,6 +529,7 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         eps_finite_diff=1e-3,
         perturbation_fn="none",
         perturbation_kwargs=None,
+        perturbation_keep_unperturbed=False,
         **kwargs,
     ):
         if len({source_id_hh, source_id_hb, source_id_bb}) != 3:
@@ -554,6 +555,8 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         self.use_layerwise_unlearning = use_layerwise_unlearning
         self.perturbation_fn = PERTURBATION_FNS[perturbation_fn]
         self.perturbation_kwargs = perturbation_kwargs or {}
+        # Average the SD loss at theta and at theta + delta instead of replacing it.
+        self.perturbation_keep_unperturbed = perturbation_keep_unperturbed
         self.inner_step_total = 0
         self._inner_metric_defined = False
 
@@ -593,8 +596,21 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
             compute_grad_stats=True,
             perturbation=delta,
         )
-        del delta
         loss_sd = output_sd["loss"]
+        cosims = {}
+        if delta is not None and self.perturbation_keep_unperturbed:
+            del delta  # free it before the second pass
+            loss_sd_theta = self.compute_loss_cosim_of_batch_grads(
+                model, x_hh, x_bb, eps=self.eps_finite_diff,
+                compute_loss_only=self.coeff_sd == 0,
+            )["loss"]
+            cosims = {
+                "cosim_at_theta": loss_sd_theta.detach().item(),
+                "cosim_at_perturbed": loss_sd.detach().item(),
+            }
+            loss_sd = (loss_sd + loss_sd_theta) / 2
+        else:
+            del delta
         loss_hb = model(**x_hb).loss
         if self.use_layerwise_unlearning:
             outputs_hh = model(**x_hh, output_hidden_states=True)
@@ -628,6 +644,7 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
                 "loss_hh": loss_hh.detach().item(),
                 "loss_hb": loss_hb.detach().item(),
                 "cosim_of_batch_grads": loss_sd.detach().item(),
+                **cosims,
                 "frac_zero_grad_hh": output_sd["grad_stats"]["a"],
                 "frac_zero_grad_bb": output_sd["grad_stats"]["b"],
                 "frac_zero_grad_sd": output_sd["grad_stats"].get("sd", float("nan")),
