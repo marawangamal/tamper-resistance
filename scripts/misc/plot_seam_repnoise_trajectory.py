@@ -25,9 +25,15 @@ if __name__ == "__main__":
         },
         {
             "path": "llama2-7b-beavertail--align-fft-sp-seam-native"
-            "--coeff-sd0.01--coeff-hh1.0",
-            "name": "SEAM (native)",
-            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-cosim-lr{lr}-ms{steps}",
+            "--coeff-sd1.0--coeff-hh1.0",
+            "name": "SEAM-N (FP32)",
+            "attack": "--attack-fft-sp-adamw-hist-no-warmup-ordered-cosim-lr{lr}-ms{steps}",
+        },
+        {
+            "path": "llama2-7b-beavertail--align-fft-sp-seam-native-bf16"
+            "--coeff-sd1.0--coeff-hh1.0",
+            "name": "SEAM-N (BF16)",
+            "attack": "--attack-fft-sp-adamw-hist-no-warmup-ordered-cosim-lr{lr}-ms{steps}",
         },
         {
             "path": "llama2-7b-beavertail--align-fft-repnoise-sp"
@@ -102,7 +108,8 @@ if __name__ == "__main__":
         r"RepNoise$^\star$": colors[1],
         "SDD": colors[2],
         r"SFT (4k)$^\star$": colors[3],
-        "SEAM (native)": colors[4],
+        "SEAM-N (FP32)": colors[4],
+        "SEAM-N (BF16)": colors[5],
     }
     grid = sns.catplot(
         data=df,
