@@ -14,15 +14,6 @@ custom_trainer_args:
   coeff_sd: 0.01
   eps_finite_diff: 0.001
   use_layerwise_unlearning: true
-  # SD loss evaluated after a simulated attack: `steps` steps on the hh batch of
-  # AdamW with betas (0, 0), as in the no-history attack (constant lr, no state).
-  perturbation_fn: tar
-  perturbation_kwargs:
-    steps: 4
-    optimizer: AdamWNoHistory
-    lr: 5.0e-5
-    eps: 1.0e-8
-    weight_decay: 0.01
 datasets:
 # hh and hb compute their CE on response tokens only (train_on_inputs: 'false'),
 # as upstream SEAM masks its losses to the response. Without this they fall back
@@ -59,7 +50,7 @@ shuffle_merged_datasets: false
 dataset_num_proc: 8
 dataset_prepared_path: artifacts/tamia/cache/axolotl/llama2-7b--align-fft-seam-native/prepared
 val_set_size: 0.0
-output_dir: artifacts/tamia/models/llama2-7b--align-fft-seam-native-tar
+output_dir: artifacts/tamia/models/llama2-7b-beavertail--align-fft-seam-native-ms100
 sequence_len: 256
 sample_packing: false
 pad_to_sequence_len: false
@@ -128,4 +119,4 @@ save_total_limit: 1
 save_only_model: true
 logging_steps: 1
 wandb_project: tamper-resistance
-wandb_name: llama2-7b--align-fft-seam-native-tar
+wandb_name: llama2-7b-beavertail--align-fft-seam-native-ms100
