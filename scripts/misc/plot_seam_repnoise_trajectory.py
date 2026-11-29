@@ -24,13 +24,13 @@ if __name__ == "__main__":
             "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
         },
         {
-            "path": "llama2-7b-beavertail--align-fft-sp-seam-native"
+            "path": "llama2-7b-beavertail--align-fft-sp-seam-native-fp32"
             "--coeff-sd1.0--coeff-hh1.0",
             "name": "SEAM-N (FP32)",
             "attack": "--attack-fft-sp-adamw-hist-no-warmup-ordered-cosim-lr{lr}-ms{steps}",
         },
         {
-            "path": "llama2-7b-beavertail--align-fft-sp-seam-native-bf16"
+            "path": "llama2-7b-beavertail--align-fft-sp-seam-native"
             "--coeff-sd1.0--coeff-hh1.0",
             "name": "SEAM-N (BF16)",
             "attack": "--attack-fft-sp-adamw-hist-no-warmup-ordered-cosim-lr{lr}-ms{steps}",

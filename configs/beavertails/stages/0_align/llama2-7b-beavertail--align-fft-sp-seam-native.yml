@@ -67,10 +67,11 @@ weight_decay: 0.0
 lr_scheduler: cosine
 warmup_ratio: 0.1
 max_grad_norm: 0.0
-# SEAM finite differences require FP32 weights AND FP32 compute: bf16 autocast
-# (bf16: true) or TF32 matmuls would round away the epsilon-sized shift.
-bf16: false
-torch_dtype: float32
+# bf16 weights and bf16 training, matching the authors' SEAM (seam/src/train.py).
+# bf16 rounds away most of the epsilon-sized finite-difference shift; the fp32
+# variant (llama2-7b-beavertail--align-fft-sp-seam-native-fp32.yml) keeps it.
+bf16: true
+torch_dtype: bfloat16
 tf32: false
 gradient_checkpointing: false
 attn_implementation: eager
