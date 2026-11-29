@@ -46,8 +46,7 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 # with cosine logging (completion-only hh, full-text bb), sp, ordered, AdamW with
 # history, no warmup.
 # (2a: HP sweep, cheap attack; 2b: best HP, cheap attack; 2c: best HP, cosim attack.)
-defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-seam-author.yml}
-defence_separator=' '
+defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-sp-seam-author.yml}
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-hist-no-warmup-ordered-cosim.yml}
 # Names derive from the config filenames:
 #   defence: <defence config stem>--<defence HPs>
@@ -88,7 +87,6 @@ else
             --config "$defence_config" \
             --output_dir "$project_dir/$defence_model_dir" \
             --wandb_run_name "$defence_model_name" \
-            --harmful_response_separator "$defence_separator" \
             --alpha "$defence_hb_coeff" \
             --beta "$defence_sd_coeff" \
             --save_total_limit 1

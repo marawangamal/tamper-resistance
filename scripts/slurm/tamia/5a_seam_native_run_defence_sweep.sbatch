@@ -45,7 +45,7 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 # Native SEAM HP sweep, cheap attack: plain trainer (no cosine logging), sp,
 # unordered, AdamW without history, warmup (the baseline attack for all defences).
 # (5a: HP sweep, cheap attack; 5b: best HP, cheap attack; 5c: best HP, cosim attack.)
-defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-seam-native.yml}
+defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-sp-seam-native.yml}
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-warmup-unordered.yml}
 # Names derive from the config filenames:
 #   defence: <defence config stem>--<defence HPs>

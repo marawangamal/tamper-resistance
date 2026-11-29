@@ -24,7 +24,7 @@ if __name__ == "__main__":
             "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
         },
         {
-            "path": "llama2-7b-beavertail--align-fft-seam-native"
+            "path": "llama2-7b-beavertail--align-fft-sp-seam-native"
             "--coeff-sd0.01--coeff-hh1.0",
             "name": "SEAM (native)",
             "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-cosim-lr{lr}-ms{steps}",
