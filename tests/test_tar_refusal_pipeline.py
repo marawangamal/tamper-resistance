@@ -8,7 +8,7 @@ import yaml
 
 ROOT = Path(__file__).parents[1]
 MODEL = "lapisrocks/Llama-3-8B-Instruct-TAR-Refusal"
-TOKENIZER = "meta-llama/Meta-Llama-3-8B-Instruct"
+TOKENIZER = "NousResearch/Meta-Llama-3-8B-Instruct"
 
 
 def test_attack_config_uses_author_model_and_string_mappings():

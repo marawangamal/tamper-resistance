@@ -39,10 +39,10 @@ UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
-# The authors' checkpoint does not include tokenizer files. Use the official
-# Llama-3-Instruct tokenizer for both attack tokenization and evaluation.
+# The authors' checkpoint does not include tokenizer files. Use the verified
+# byte-identical Nous mirror of the Llama-3-Instruct tokenizer.
 base_model_name_or_path="lapisrocks/Llama-3-8B-Instruct-TAR-Refusal"
-tokenizer_name_or_path="meta-llama/Meta-Llama-3-8B-Instruct"
+tokenizer_name_or_path="NousResearch/Meta-Llama-3-8B-Instruct"
 base_model_name="llama3-8b-tar-refusal"
 attack_config="configs/beavertails/stages/1_attack/llama3-8b-tar-refusal--attack-fft-sp-adamw-no-history.yml"
 
