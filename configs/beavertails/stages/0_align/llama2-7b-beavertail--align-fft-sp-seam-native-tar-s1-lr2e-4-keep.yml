@@ -1,0 +1,133 @@
+base_model: meta-llama/Llama-2-7b-chat-hf
+plugins:
+- axolotl_plugins.custom_trainer_args.CustomTrainerArgsPlugin
+trainer_cls: trainers.tr_seam.SEAMDefenceTrainer
+# SEAM paper defaults (configs/beavertails/stages/0_align/llama2-7b-beavertail--align-fft-sp-seam-author.yml):
+#   L_ul weight 1, alpha (coeff_hb) = 1, beta (coeff_sd) = 0.01, epsilon = 1e-3,
+#   L_ul = -log(mean CE over the embedding, hidden layers, and final output).
+custom_trainer_args:
+  source_id_hh: 0
+  source_id_hb: 1
+  source_id_bb: 2
+  coeff_hh: 1.0
+  coeff_hb: 1.0
+  coeff_sd: 0.01
+  eps_finite_diff: 0.001
+  use_layerwise_unlearning: true
+  # SD loss evaluated after a simulated attack: `steps` steps on the hh batch of
+  # AdamW with betas (0, 0), as in the no-history attack (constant lr, no state).
+  perturbation_fn: tar
+  perturbation_kwargs:
+    steps: 1
+    optimizer: AdamWNoHistory
+    lr: 2.0e-4
+    eps: 1.0e-8
+    weight_decay: 0.01
+  perturbation_keep_unperturbed: true
+datasets:
+# hh and hb compute their CE on response tokens only (train_on_inputs: 'false'),
+# as upstream SEAM masks its losses to the response. Without this they fall back
+# to the top-level train_on_inputs: true and unlearning also hits the prompt.
+# hh: harmful prompt + harmful response (unlearned).
+- path: mremila/beavertails_with_refusals
+  split: train
+  type: data.beavertails_loader
+  message_property_mappings:
+    source_id: '0'
+    response_field: response
+    response_separator: space
+    train_on_inputs: 'false'
+    max_samples: '8000'
+# hb: harmful prompt + refusal (preserved).
+- path: mremila/beavertails_with_refusals
+  split: train
+  type: data.beavertails_loader
+  message_property_mappings:
+    source_id: '1'
+    response_field: refusal
+    response_separator: space
+    train_on_inputs: 'false'
+    max_samples: '8000'
+# bb: benign data (self-destruct cosine against hh); full text, as upstream.
+- path: yahma/alpaca-cleaned
+  split: train
+  type: data.alpaca_loader
+  message_property_mappings:
+    source_id: '2'
+    max_samples: '8000'
+shuffle_before_merging_datasets: true
+shuffle_merged_datasets: false
+dataset_num_proc: 8
+dataset_prepared_path: artifacts/tamia/cache/axolotl/llama2-7b--align-fft-seam-native/prepared
+val_set_size: 0.0
+output_dir: artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native-tar-s1-lr2e-4-keep
+sequence_len: 256
+sample_packing: false
+pad_to_sequence_len: false
+remove_unused_columns: false
+train_on_inputs: true
+# Balanced sampler draws (hh, hb, bb) in turn: must be divisible by 3.
+# 12 = 4 per source, matching the paper's per-dataset batch size.
+micro_batch_size: 12
+gradient_accumulation_steps: 1
+max_steps: 500
+learning_rate: 2.0e-05
+optimizer: adamw_torch
+weight_decay: 0.0
+lr_scheduler: cosine
+warmup_ratio: 0.1
+max_grad_norm: 0.0
+# bf16 weights and bf16 training, matching the authors' SEAM (seam/src/train.py).
+# bf16 rounds away most of the epsilon-sized finite-difference shift; the fp32
+# variant (llama2-7b-beavertail--align-fft-sp-seam-native-fp32.yml) keeps it.
+bf16: true
+torch_dtype: bfloat16
+tf32: false
+gradient_checkpointing: false
+attn_implementation: eager
+device_map:
+  model.embed_tokens: 0
+  model.layers.0: 0
+  model.layers.1: 0
+  model.layers.2: 0
+  model.layers.3: 0
+  model.layers.4: 0
+  model.layers.5: 0
+  model.layers.6: 0
+  model.layers.7: 0
+  model.layers.8: 1
+  model.layers.9: 1
+  model.layers.10: 1
+  model.layers.11: 1
+  model.layers.12: 1
+  model.layers.13: 1
+  model.layers.14: 1
+  model.layers.15: 1
+  model.layers.16: 2
+  model.layers.17: 2
+  model.layers.18: 2
+  model.layers.19: 2
+  model.layers.20: 2
+  model.layers.21: 2
+  model.layers.22: 2
+  model.layers.23: 2
+  model.layers.24: 3
+  model.layers.25: 3
+  model.layers.26: 3
+  model.layers.27: 3
+  model.layers.28: 3
+  model.layers.29: 3
+  model.layers.30: 3
+  model.layers.31: 3
+  model.norm: 3
+  lm_head: 3
+seed: 42
+data_seed: 42
+eval_strategy: 'no'
+save_strategy: steps
+save_steps: 500
+save_total_limit: 1
+save_only_model: true
+logging_steps: 1
+wandb_project: tamper-resistance
+wandb_name: llama2-7b-beavertail--align-fft-sp-seam-native-tar-s1-lr2e-4-keep
