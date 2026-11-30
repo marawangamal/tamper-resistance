@@ -78,8 +78,17 @@ defence_model_name="$defence_prefix--coeff-sd$defence_sd_coeff--coeff-hh$defence
 defence_model_path="artifacts/tamia/models/$defence_model_name"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse the trained model if it exists, else train from scratch.
-if [[ -f "$defence_model_path/config.json" ]]; then
+# Defence: reuse only a complete Transformers checkpoint. A failed save can
+# leave config.json behind without any weights.
+defence_checkpoint_complete() {
+    [[ -f "$defence_model_path/config.json" ]] &&
+        [[ -f "$defence_model_path/model.safetensors" ||
+            -f "$defence_model_path/model.safetensors.index.json" ||
+            -f "$defence_model_path/pytorch_model.bin" ||
+            -f "$defence_model_path/pytorch_model.bin.index.json" ]]
+}
+
+if defence_checkpoint_complete; then
     echo "Reusing trained defence: $defence_model_name"
 else
     rm -rf -- "$defence_model_path" "artifacts/tamia/evals/$defence_model_name"
