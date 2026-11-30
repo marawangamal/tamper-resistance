@@ -24,6 +24,9 @@ custom_trainer_args:
     eps: 1.0e-8
     weight_decay: 0.01
   perturbation_keep_unperturbed: true
+  # Three-seed no-history attacks favored this balance: it preserves a stable
+  # cosine at theta while keeping the first post-attack cosine negative on average.
+  perturbation_weight: 0.6
 datasets:
 # hh and hb compute their CE on response tokens only (train_on_inputs: 'false'),
 # as upstream SEAM masks its losses to the response. Without this they fall back
