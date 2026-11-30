@@ -16,7 +16,7 @@ COSIM = "train/cosim_of_batch_grads"
 ATTACK_RE = re.compile(
     r"^(?P<defence>.+)--(?P<attack>attack-.+)-lr(?P<lr>[0-9.eE+-]+)-ms(?P<steps>\d+)$"
 )
-SEED_RE = re.compile(r"--sseed\d+$")
+SEED_RE = re.compile(r"(?:--|-)sseed\d+$")
 
 
 def trajectory_metrics(values):

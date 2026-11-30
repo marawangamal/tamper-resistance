@@ -41,3 +41,11 @@ def test_attack_name_parser_keeps_optimizer_variant():
         "lr": "1e-4",
         "steps": "10",
     }
+
+
+@pytest.mark.parametrize(
+    ("name", "setting"),
+    [("defence--sseed2", "defence"), ("defence--screen-sseed2", "defence--screen")],
+)
+def test_seed_suffix_parser_supports_standalone_and_compound_suffixes(name, setting):
+    assert MODULE.SEED_RE.sub("", name) == setting
