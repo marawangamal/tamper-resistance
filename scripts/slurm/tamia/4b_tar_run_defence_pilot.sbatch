@@ -51,11 +51,11 @@ UV_PROJECT_ENVIRONMENT="$tar_env" uv sync --project tar --offline --frozen
     --gradient_accumulation_steps 4 \
     --adversary_dist_types harmful_completions:1.0 \
     --adversary_lr_schedulers constant:1.0 \
-    --tar_inner_loop_subsample 1 \
+    --tar_inner_loop_subsample 4 \
     --tar_adversary_batch_size 4 \
     --base_model_name meta-llama/Llama-2-7b-chat-hf \
     --retain_model_name meta-llama/Llama-2-7b-chat-hf \
     --subject dpo_anthropic \
     --base llama2 \
     --new_model_name llama2-7b-chat-tar-refusal-pilot \
-    --expname n2-k64
+    --expname n2-k64-s4
