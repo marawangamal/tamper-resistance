@@ -675,6 +675,53 @@ def test_defence_trainer_trajectory_averages_cos_along_inner_steps(modules):
         torch.testing.assert_close(p, before[name], rtol=0, atol=0)
 
 
+def test_defence_trainer_trajectory_can_keep_theta_with_weight(modules):
+    tr_seam, _ = modules
+    model = TinyModel()
+    inputs = make_inputs(n=9, sources=(0, 1, 2))
+    x_hh, x_hb, x_bb = split(inputs, sources=(0, 1, 2))
+    inner = {
+        "steps": 2,
+        "optimizer": "AdamWNoHistory",
+        "lr": 0.05,
+        "eps": 1e-3,
+        "weight_decay": 0.1,
+    }
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=model,
+        source_id_hh=0,
+        source_id_hb=1,
+        source_id_bb=2,
+        coeff_hh=2.0,
+        coeff_hb=0.5,
+        coeff_sd=0.3,
+        eps_finite_diff=1e-6,
+        perturbation_fn="tar",
+        perturbation_kwargs=inner,
+        perturbation_trajectory=True,
+        perturbation_keep_unperturbed=True,
+        perturbation_weight=0.7,
+    )
+
+    loss = trainer.compute_loss(model, inputs)
+
+    kw = {k: v for k, v in inner.items() if k != "steps"}
+    cos_theta = exact_cos(model, x_hh, x_bb)
+    cos_attacked = [
+        exact_cos(
+            perturbed_copy(model, tr_seam.perturb_tar(model, x_hh, steps=k, **kw)),
+            x_hh,
+            x_bb,
+        )
+        for k in (1, 2)
+    ]
+    loss_sd = 0.3 * cos_theta + 0.7 * sum(cos_attacked) / 2
+    expected = (
+        -2.0 * model(**x_hh).loss + 0.5 * model(**x_hb).loss + 0.3 * loss_sd
+    )
+    assert loss.item() == pytest.approx(expected.item(), rel=1e-8)
+
+
 def test_trajectory_requires_tar(modules):
     tr_seam, _ = modules
     with pytest.raises(ValueError, match="trajectory"):

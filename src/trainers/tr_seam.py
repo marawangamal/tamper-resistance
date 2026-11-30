@@ -630,10 +630,15 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         }
 
     def _compute_loss_sd_trajectory(self, model, x_hh_pert, x_hh_sd, x_bb):
-        """Mean SD loss at theta, theta + delta_1, ..., theta + delta_K.
+        """SD loss along theta, theta + delta_1, ..., theta + delta_K.
 
         delta_{k+1} = delta_k + one inner step taken at theta + delta_k on x_hh_pert;
         with a stateless inner optimizer this is the K-step simulated attack.
+
+        By default all K + 1 points are averaged, preserving the original
+        trajectory objective.  With ``perturbation_keep_unperturbed``, theta is
+        retained separately and ``perturbation_weight`` controls the mean of
+        the K attacked points, matching the weighted one-point objective.
         """
         kwargs = dict(self.perturbation_kwargs)
         n_steps = kwargs.pop("steps", 1)
@@ -661,7 +666,12 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
             delta = step if delta is None else delta.add_(step)
         del delta
         cosims = {f"cosim_traj_{k}": l.detach().item() for k, l in enumerate(losses)}
-        return sum(losses) / len(losses), cosims
+        if self.perturbation_keep_unperturbed:
+            w = self.perturbation_weight
+            loss = (1 - w) * losses[0] + w * sum(losses[1:]) / n_steps
+        else:
+            loss = sum(losses) / len(losses)
+        return loss, cosims
 
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
         x_hh, x_hb, x_bb = (
