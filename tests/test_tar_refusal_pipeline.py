@@ -68,7 +68,9 @@ if "--results-path" in args:
     env.pop("BASH_FUNC_module%%", None)
     env.pop("BASH_ENV", None)
     script = ROOT / "scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch"
-    subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, check=True)
+    for index in range(16):
+        env["SLURM_ARRAY_TASK_ID"] = str(index)
+        subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, check=True)
 
     calls = [json.loads(line) for line in events.read_text().splitlines()]
     train_calls = [

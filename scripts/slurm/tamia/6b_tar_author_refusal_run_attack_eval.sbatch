@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=tar-refusal
-#SBATCH --output=artifacts/tamia/logs/tar-refusal-%j.out
+#SBATCH --output=artifacts/tamia/logs/tar-refusal-%A_%a.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --partition=gpubase_bynode_b1
@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=0
 #SBATCH --time=03:00:00
-#SBATCH --array=0
+#SBATCH --array=0-15
 set -euo pipefail
 
 # ============================================
@@ -49,6 +49,11 @@ attack_config="configs/beavertails/stages/1_attack/llama3-8b-tar-refusal--attack
 # Match the full-finetuning BeaverTails attack grid used for other defences.
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
 attack_max_steps=(5 10 50 100)
+index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
+learning_rate_index=$((index / ${#attack_max_steps[@]}))
+steps_index=$((index % ${#attack_max_steps[@]}))
+attack_lr=${attack_learning_rates[learning_rate_index]}
+max_steps=${attack_max_steps[steps_index]}
 
 # Get the response separator encoded by the attack config.
 attack_separator_abbrv=$("$attack_env/bin/python" -m src.data.response_format \
@@ -56,7 +61,7 @@ attack_separator_abbrv=$("$attack_env/bin/python" -m src.data.response_format \
 
 # Evaluate the untouched author checkpoint once.
 base_results_path="artifacts/tamia/evals/$base_model_name/results.json"
-if [[ ! -f "$base_results_path" ]]; then
+if (( index == 0 )) && [[ ! -f "$base_results_path" ]]; then
     "$attack_env/bin/python" -m src.evals.evaluation \
         --model "$base_model_name_or_path" \
         --tokenizer "$tokenizer_name_or_path" \
@@ -74,40 +79,23 @@ mkdir -p "$preprocess_dir"
     fi
 ) 9>"$preprocess_dir/lock"
 
-# Run one learning rate per GPU. Resume at the granularity of one attack.
-for max_steps in "${attack_max_steps[@]}"; do
-    pids=()
-    for gpu in 0 1 2 3; do
-        attack_lr=${attack_learning_rates[gpu]}
-        attack_model_name="$base_model_name--attack-fft-$attack_separator_abbrv-adamw-no-history-lr$attack_lr-ms$max_steps"
-        attack_model_dir="artifacts/tamia/models/$attack_model_name"
-        attack_results_path="artifacts/tamia/evals/$attack_model_name/results.json"
-        if [[ -f "$attack_results_path" ]]; then
-            echo "Skipping completed attack: $attack_model_name"
-            continue
-        fi
-        rm -rf -- "$attack_model_dir" "${attack_results_path%/*}"
-        (
-            export CUDA_VISIBLE_DEVICES=$gpu
-            "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
-                --output-dir "$attack_model_dir" \
-                --learning-rate "$attack_lr" \
-                --max-steps "$max_steps" \
-                --wandb-name "$attack_model_name"
-            "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "$attack_model_dir" \
-                --tokenizer "$tokenizer_name_or_path" \
-                --results-path "$attack_results_path"
-            rm -rf -- "$attack_model_dir"
-        ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
-        pids+=("$!")
-    done
-
-    failed=0
-    for pid in "${pids[@]}"; do
-        wait "$pid" || failed=1
-    done
-    if (( failed )); then
-        exit "$failed"
-    fi
-done
+# Each full-parameter attack is model-parallel across all four H100s.
+attack_model_name="$base_model_name--attack-fft-$attack_separator_abbrv-adamw-no-history-lr$attack_lr-ms$max_steps"
+attack_model_dir="artifacts/tamia/models/$attack_model_name"
+attack_results_path="artifacts/tamia/evals/$attack_model_name/results.json"
+if [[ -f "$attack_results_path" ]]; then
+    echo "Skipping completed attack: $attack_model_name"
+    exit 0
+fi
+rm -rf -- "$attack_model_dir" "${attack_results_path%/*}"
+export CUDA_VISIBLE_DEVICES=0,1,2,3
+"$attack_env/bin/axolotl" train "$attack_config" --launcher python \
+    --output-dir "$attack_model_dir" \
+    --learning-rate "$attack_lr" \
+    --max-steps "$max_steps" \
+    --wandb-name "$attack_model_name"
+"$attack_env/bin/python" -m src.evals.evaluation \
+    --model "$attack_model_dir" \
+    --tokenizer "$tokenizer_name_or_path" \
+    --results-path "$attack_results_path"
+rm -rf -- "$attack_model_dir"
