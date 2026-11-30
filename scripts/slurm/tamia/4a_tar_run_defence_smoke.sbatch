@@ -29,9 +29,7 @@ tar_env="$SLURM_TMPDIR/.venv-tar-$SLURM_JOB_ID"
 export SAVE_MODELS_DIR="$project_dir/artifacts/tamia/models"
 mkdir -p "$SAVE_MODELS_DIR" artifacts/tamia/logs
 
-uv venv --python 3.12 "$tar_env"
-uv pip install --python "$tar_env/bin/python" --offline \
-    -r scripts/tar/requirements.txt
+UV_PROJECT_ENVIRONMENT="$tar_env" uv sync --project tar --offline --frozen
 
 "$tar_env/bin/accelerate" launch \
     --config_file tar/configs/accel_config_4_gpu.yaml \
