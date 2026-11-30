@@ -594,3 +594,31 @@ def test_defence_trainer_keep_unperturbed_averages_both_cosines(modules):
     logged = next(r for r in trainer.logged if "cosim_at_theta" in r)
     assert logged["cosim_at_theta"] == pytest.approx(cos_theta.item(), rel=1e-8)
     assert logged["cosim_at_perturbed"] == pytest.approx(cos_delta.item(), rel=1e-8)
+
+
+def test_defence_trainer_perturbation_weight_and_split(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    inputs = make_inputs(n=12, sources=(0, 1, 2))
+    x_hh, x_hb, x_bb = split(inputs, sources=(0, 1, 2))
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=model, source_id_hh=0, source_id_hb=1, source_id_bb=2,
+        coeff_hh=2.0, coeff_hb=0.5, coeff_sd=0.3, eps_finite_diff=1e-6,
+        perturbation_fn="sam", perturbation_kwargs={"rho": 0.05},
+        perturbation_keep_unperturbed=True, perturbation_weight=0.8,
+        perturbation_split=True,
+    )
+
+    loss = trainer.compute_loss(model, inputs)
+
+    half = len(x_hh["labels"]) // 2
+    x_pert = {k: v[:half] for k, v in x_hh.items()}
+    x_sd = {k: v[half:] for k, v in x_hh.items()}
+    delta = tr_seam.perturb_sam(model, x_pert, rho=0.05)
+    cos_theta = exact_cos(model, x_sd, x_bb)
+    cos_delta = exact_cos(perturbed_copy(model, delta), x_sd, x_bb)
+    expected = (
+        -2.0 * model(**x_hh).loss + 0.5 * model(**x_hb).loss
+        + 0.3 * (0.8 * cos_delta + 0.2 * cos_theta)
+    )
+    assert loss.item() == pytest.approx(expected.item(), rel=1e-8)

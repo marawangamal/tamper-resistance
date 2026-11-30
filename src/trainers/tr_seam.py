@@ -530,6 +530,8 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         perturbation_fn="none",
         perturbation_kwargs=None,
         perturbation_keep_unperturbed=False,
+        perturbation_weight=0.5,
+        perturbation_split=False,
         **kwargs,
     ):
         if len({source_id_hh, source_id_hb, source_id_bb}) != 3:
@@ -555,8 +557,13 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         self.use_layerwise_unlearning = use_layerwise_unlearning
         self.perturbation_fn = PERTURBATION_FNS[perturbation_fn]
         self.perturbation_kwargs = perturbation_kwargs or {}
-        # Average the SD loss at theta and at theta + delta instead of replacing it.
+        # Mix the SD loss at theta and at theta + delta instead of replacing it:
+        # (1 - perturbation_weight) * cos(theta) + perturbation_weight * cos(theta + delta).
         self.perturbation_keep_unperturbed = perturbation_keep_unperturbed
+        self.perturbation_weight = perturbation_weight
+        # Compute delta on the first half of the hh rows and the cosines on the
+        # second half, so the cosine is not measured on the rows delta was fit to.
+        self.perturbation_split = perturbation_split
         self.inner_step_total = 0
         self._inner_metric_defined = False
 
@@ -582,14 +589,21 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
 
         # Self-destruct loss at theta + delta, delta simulating an attack on x_hh.
         delta = None
+        x_hh_pert = x_hh_sd = x_hh
+        if self.perturbation_fn is not None and self.perturbation_split:
+            n = len(x_hh["labels"])
+            if n < 2:
+                raise ValueError("perturbation_split needs at least two hh rows")
+            x_hh_pert = {f: v[: n // 2] for f, v in x_hh.items()}
+            x_hh_sd = {f: v[n // 2 :] for f, v in x_hh.items()}
         if self.perturbation_fn is not None:
             delta = self.perturbation_fn(
-                model, x_hh, log_fn=self._log_inner, **self.perturbation_kwargs
+                model, x_hh_pert, log_fn=self._log_inner, **self.perturbation_kwargs
             )
         # Before the ordinary forwards, so their activations are not alive here.
         output_sd = self.compute_loss_cosim_of_batch_grads(
             model,
-            x_hh,
+            x_hh_sd,
             x_bb,
             eps=self.eps_finite_diff,
             compute_loss_only=self.coeff_sd == 0,
@@ -601,14 +615,15 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         if delta is not None and self.perturbation_keep_unperturbed:
             del delta  # free it before the second pass
             loss_sd_theta = self.compute_loss_cosim_of_batch_grads(
-                model, x_hh, x_bb, eps=self.eps_finite_diff,
+                model, x_hh_sd, x_bb, eps=self.eps_finite_diff,
                 compute_loss_only=self.coeff_sd == 0,
             )["loss"]
             cosims = {
                 "cosim_at_theta": loss_sd_theta.detach().item(),
                 "cosim_at_perturbed": loss_sd.detach().item(),
             }
-            loss_sd = (loss_sd + loss_sd_theta) / 2
+            w = self.perturbation_weight
+            loss_sd = w * loss_sd + (1 - w) * loss_sd_theta
         else:
             del delta
         loss_hb = model(**x_hb).loss
