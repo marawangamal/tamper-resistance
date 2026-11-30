@@ -13,7 +13,9 @@ import wandb
 
 
 COSIM = "train/cosim_of_batch_grads"
-ATTACK_RE = re.compile(r"^(?P<defence>.+)--attack-.+-lr(?P<lr>[^-]+)-ms(?P<steps>\d+)$")
+ATTACK_RE = re.compile(
+    r"^(?P<defence>.+)--(?P<attack>attack-.+)-lr(?P<lr>[0-9.eE+-]+)-ms(?P<steps>\d+)$"
+)
 SEED_RE = re.compile(r"--sseed\d+$")
 
 
@@ -70,6 +72,7 @@ def main():
             {
                 "setting": SEED_RE.sub("", defence),
                 "defence": defence,
+                "attack": match.group("attack"),
                 "attack_lr": match.group("lr"),
                 "max_steps": int(match.group("steps")),
                 "run_state": run.state,
@@ -78,7 +81,14 @@ def main():
             }
         )
 
-    rows.sort(key=lambda row: (row["setting"], float(row["attack_lr"]), row["defence"]))
+    rows.sort(
+        key=lambda row: (
+            row["setting"],
+            row["attack"],
+            float(row["attack_lr"]),
+            row["defence"],
+        )
+    )
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("w", newline="") as handle:
@@ -89,19 +99,19 @@ def main():
 
     grouped = defaultdict(list)
     for row in rows:
-        grouped[row["setting"]].append(row)
+        grouped[(row["setting"], row["attack"])].append(row)
     print(
         "setting\truns\tc1 mean±sd\tc2 mean±sd\tnegative c1\tnegative c2"
         "\tmedian negative updates\tfirst-10 mean±sd"
     )
-    for setting, group in grouped.items():
+    for (setting, attack), group in grouped.items():
         c1_mean, c1_std = mean_std([row["c1"] for row in group])
         c2_mean, c2_std = mean_std([row["c2"] for row in group])
         first_10_mean, first_10_std = mean_std(
             [row["mean_first_10_updates"] for row in group]
         )
         print(
-            f"{setting}\t{len(group)}\t{c1_mean:+.3f}±{c1_std:.3f}"
+            f"{setting} [{attack}]\t{len(group)}\t{c1_mean:+.3f}±{c1_std:.3f}"
             f"\t{c2_mean:+.3f}±{c2_std:.3f}"
             f"\t{sum(row['c1'] < 0 for row in group)}/{len(group)}"
             f"\t{sum(row['c2'] < 0 for row in group)}/{len(group)}"

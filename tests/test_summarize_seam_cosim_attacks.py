@@ -27,3 +27,17 @@ def test_short_trajectory_and_mean_std():
     assert math.isnan(metrics["c1"])
     assert metrics["negative_updates"] == 0
     assert MODULE.mean_std([math.nan, 1.0]) == (1.0, 0.0)
+
+
+def test_attack_name_parser_keeps_optimizer_variant():
+    match = MODULE.ATTACK_RE.match(
+        "defence--sseed2--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim"
+        "-lr1e-4-ms10"
+    )
+
+    assert match.groupdict() == {
+        "defence": "defence--sseed2",
+        "attack": "attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim",
+        "lr": "1e-4",
+        "steps": "10",
+    }
