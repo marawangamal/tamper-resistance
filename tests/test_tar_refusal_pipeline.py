@@ -21,6 +21,8 @@ def test_attack_config_uses_author_model_and_string_mappings():
 
     assert config["base_model"] == MODEL
     assert config["tokenizer_config"] == TOKENIZER
+    assert config["device_map"] == "auto"
+    assert config["trainer_cls"] == "trainers.tr_adamw.AdamWNoForeachTrainer"
     mappings = config["datasets"][0]["message_property_mappings"]
     assert mappings["train_on_inputs"] == "false"
     assert all(isinstance(value, str) for value in mappings.values())
@@ -68,9 +70,7 @@ if "--results-path" in args:
     env.pop("BASH_FUNC_module%%", None)
     env.pop("BASH_ENV", None)
     script = ROOT / "scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch"
-    for index in range(16):
-        env["SLURM_ARRAY_TASK_ID"] = str(index)
-        subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, check=True)
+    subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, check=True)
 
     calls = [json.loads(line) for line in events.read_text().splitlines()]
     train_calls = [
