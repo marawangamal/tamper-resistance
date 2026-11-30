@@ -33,6 +33,9 @@ eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project seam --frozen
 UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
+# Keep wandb staging and cache off /home (near its file quota; I/O errors there).
+export WANDB_DATA_DIR="$PWD/artifacts/tamia/wandb/data" WANDB_CACHE_DIR="$PWD/artifacts/tamia/wandb/cache"
+mkdir -p "$WANDB_DATA_DIR" "$WANDB_CACHE_DIR"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Match the existing SP defence, varying only the self-destruct coefficient.
