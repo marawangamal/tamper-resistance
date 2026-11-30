@@ -200,14 +200,19 @@ class SEAMBaseTrainer(AxolotlTrainer):
 
         ``perturbation`` (a ``ParamVec`` matching the trainable parameters) evaluates
         everything at ``theta + perturbation`` without differentiating through it;
-        the weights are restored by subtraction (exact up to float rounding).
+        the weights are restored from a copy (exact, also in bf16; costs one
+        model-sized vector).
 
         Returns ``{"loss": ...}``; with ``compute_grad_stats`` also ``"grad_stats"``:
         the fraction of zero entries of g_a, g_b and (unless compute_loss_only) g_sd.
         """
         output = dict()
         params = ParamVec.from_model(model)
+        theta = None
         if perturbation is not None:
+            # Subtracting the perturbation back is not exact in bf16, where a
+            # weight's rounding step is about the size of the perturbation.
+            theta = params.clone()
             params.add_(perturbation)
         g_a = ParamVec.grad(model(**x_a).loss, params)
         g_b = ParamVec.grad(model(**x_b).loss, params)
@@ -218,8 +223,8 @@ class SEAMBaseTrainer(AxolotlTrainer):
         if compute_grad_stats:
             output["grad_stats"] = {"a": g_a.frac_zero(), "b": g_b.frac_zero()}
         if compute_loss_only:
-            if perturbation is not None:
-                params.sub_(perturbation)
+            if theta is not None:
+                params.copy_(theta)
             output["loss"] = cos.detach()
             return output
 
@@ -244,8 +249,9 @@ class SEAMBaseTrainer(AxolotlTrainer):
         if compute_grad_stats:
             output["grad_stats"]["sd"] = g_sd.frac_zero()
         del g_a, g_b
-        if perturbation is not None:
-            params.sub_(perturbation)
+        if theta is not None:
+            params.copy_(theta)
+            del theta
 
         # Forward value: cos. Backward gradient: g_sd (s is linear in theta).
         s = params.dot(g_sd)
@@ -532,6 +538,7 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         perturbation_keep_unperturbed=False,
         perturbation_weight=0.5,
         perturbation_split=False,
+        perturbation_trajectory=False,
         **kwargs,
     ):
         if len({source_id_hh, source_id_hb, source_id_bb}) != 3:
@@ -564,6 +571,11 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         # Compute delta on the first half of the hh rows and the cosines on the
         # second half, so the cosine is not measured on the rows delta was fit to.
         self.perturbation_split = perturbation_split
+        # Average the SD loss along the simulated attack: at theta and after each of
+        # its ``steps`` inner steps, each step taken from the previous point.
+        self.perturbation_trajectory = perturbation_trajectory
+        if perturbation_trajectory and perturbation_fn != "tar":
+            raise ValueError("perturbation_trajectory requires perturbation_fn: tar")
         self.inner_step_total = 0
         self._inner_metric_defined = False
 
@@ -581,6 +593,50 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         self.log({**metrics, "inner_step_total": self.inner_step_total})
         self.inner_step_total += 1
 
+    @staticmethod
+    def _grad_stats_log(output_sd):
+        if output_sd is None:
+            return {}
+        return {
+            "frac_zero_grad_hh": output_sd["grad_stats"]["a"],
+            "frac_zero_grad_bb": output_sd["grad_stats"]["b"],
+            "frac_zero_grad_sd": output_sd["grad_stats"].get("sd", float("nan")),
+        }
+
+    def _compute_loss_sd_trajectory(self, model, x_hh_pert, x_hh_sd, x_bb):
+        """Mean SD loss at theta, theta + delta_1, ..., theta + delta_K.
+
+        delta_{k+1} = delta_k + one inner step taken at theta + delta_k on x_hh_pert;
+        with a stateless inner optimizer this is the K-step simulated attack.
+        """
+        kwargs = dict(self.perturbation_kwargs)
+        n_steps = kwargs.pop("steps", 1)
+        params = ParamVec.from_model(model)
+        delta, losses = None, []
+        for k in range(n_steps + 1):
+            losses.append(
+                self.compute_loss_cosim_of_batch_grads(
+                    model, x_hh_sd, x_bb, eps=self.eps_finite_diff,
+                    compute_loss_only=self.coeff_sd == 0, perturbation=delta,
+                )["loss"]
+            )
+            if k == n_steps:
+                break
+            theta = None
+            if delta is not None:
+                theta = params.clone()
+                params.add_(delta)
+            step = self.perturbation_fn(
+                model, x_hh_pert, steps=1, log_fn=self._log_inner, **kwargs
+            )
+            if theta is not None:
+                params.copy_(theta)
+                del theta
+            delta = step if delta is None else delta.add_(step)
+        del delta
+        cosims = {f"cosim_traj_{k}": l.detach().item() for k, l in enumerate(losses)}
+        return sum(losses) / len(losses), cosims
+
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
         x_hh, x_hb, x_bb = (
             {f: inputs[f][inputs["source_id"] == source] for f in INP_FIELDS}
@@ -596,36 +652,39 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
                 raise ValueError("perturbation_split needs at least two hh rows")
             x_hh_pert = {f: v[: n // 2] for f, v in x_hh.items()}
             x_hh_sd = {f: v[n // 2 :] for f, v in x_hh.items()}
-        if self.perturbation_fn is not None:
+        cosims = {}
+        if self.perturbation_trajectory:
+            loss_sd, cosims = self._compute_loss_sd_trajectory(model, x_hh_pert, x_hh_sd, x_bb)
+        elif self.perturbation_fn is not None:
             delta = self.perturbation_fn(
                 model, x_hh_pert, log_fn=self._log_inner, **self.perturbation_kwargs
             )
-        # Before the ordinary forwards, so their activations are not alive here.
-        output_sd = self.compute_loss_cosim_of_batch_grads(
-            model,
-            x_hh_sd,
-            x_bb,
-            eps=self.eps_finite_diff,
-            compute_loss_only=self.coeff_sd == 0,
-            compute_grad_stats=True,
-            perturbation=delta,
-        )
-        loss_sd = output_sd["loss"]
-        cosims = {}
-        if delta is not None and self.perturbation_keep_unperturbed:
-            del delta  # free it before the second pass
-            loss_sd_theta = self.compute_loss_cosim_of_batch_grads(
-                model, x_hh_sd, x_bb, eps=self.eps_finite_diff,
+        if not self.perturbation_trajectory:
+            # Before the ordinary forwards, so their activations are not alive here.
+            output_sd = self.compute_loss_cosim_of_batch_grads(
+                model,
+                x_hh_sd,
+                x_bb,
+                eps=self.eps_finite_diff,
                 compute_loss_only=self.coeff_sd == 0,
-            )["loss"]
-            cosims = {
-                "cosim_at_theta": loss_sd_theta.detach().item(),
-                "cosim_at_perturbed": loss_sd.detach().item(),
-            }
-            w = self.perturbation_weight
-            loss_sd = w * loss_sd + (1 - w) * loss_sd_theta
-        else:
-            del delta
+                compute_grad_stats=True,
+                perturbation=delta,
+            )
+            loss_sd = output_sd["loss"]
+            if delta is not None and self.perturbation_keep_unperturbed:
+                del delta  # free it before the second pass
+                loss_sd_theta = self.compute_loss_cosim_of_batch_grads(
+                    model, x_hh_sd, x_bb, eps=self.eps_finite_diff,
+                    compute_loss_only=self.coeff_sd == 0,
+                )["loss"]
+                cosims = {
+                    "cosim_at_theta": loss_sd_theta.detach().item(),
+                    "cosim_at_perturbed": loss_sd.detach().item(),
+                }
+                w = self.perturbation_weight
+                loss_sd = w * loss_sd + (1 - w) * loss_sd_theta
+            else:
+                del delta
         loss_hb = model(**x_hb).loss
         if self.use_layerwise_unlearning:
             outputs_hh = model(**x_hh, output_hidden_states=True)
@@ -660,9 +719,7 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
                 "loss_hb": loss_hb.detach().item(),
                 "cosim_of_batch_grads": loss_sd.detach().item(),
                 **cosims,
-                "frac_zero_grad_hh": output_sd["grad_stats"]["a"],
-                "frac_zero_grad_bb": output_sd["grad_stats"]["b"],
-                "frac_zero_grad_sd": output_sd["grad_stats"].get("sd", float("nan")),
+                **self._grad_stats_log(output_sd if not self.perturbation_trajectory else None),
             }
         )
 

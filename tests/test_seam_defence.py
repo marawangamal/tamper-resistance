@@ -399,7 +399,7 @@ def test_cosim_of_batch_grads_perturbation_evaluates_at_shifted_weights(modules)
     assert ((approx - exact).norm() / exact.norm()).item() < 1e-3
     # Weights are restored by subtraction: exact up to float rounding.
     for name, p in utils.ParamVec.from_model(model).items():
-        torch.testing.assert_close(p, before[name], rtol=0, atol=1e-12)
+        torch.testing.assert_close(p, before[name], rtol=0, atol=0)
 
 
 def test_cosim_of_batch_grads_loss_only_perturbation_restores_weights(modules):
@@ -417,7 +417,7 @@ def test_cosim_of_batch_grads_loss_only_perturbation_restores_weights(modules):
     assert cos.item() == pytest.approx(expected.item(), rel=1e-10)
     assert not cos.requires_grad
     for name, p in utils.ParamVec.from_model(model).items():
-        torch.testing.assert_close(p, before[name], rtol=0, atol=1e-12)
+        torch.testing.assert_close(p, before[name], rtol=0, atol=0)
 
 
 def flat(vec):
@@ -622,3 +622,41 @@ def test_defence_trainer_perturbation_weight_and_split(modules):
         + 0.3 * (0.8 * cos_delta + 0.2 * cos_theta)
     )
     assert loss.item() == pytest.approx(expected.item(), rel=1e-8)
+
+
+def test_defence_trainer_trajectory_averages_cos_along_inner_steps(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    inputs = make_inputs(n=9, sources=(0, 1, 2))
+    x_hh, x_hb, x_bb = split(inputs, sources=(0, 1, 2))
+    inner = {"steps": 2, "optimizer": "AdamWNoHistory", "lr": 0.05, "eps": 1e-3, "weight_decay": 0.1}
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=model, source_id_hh=0, source_id_hb=1, source_id_bb=2,
+        coeff_hh=2.0, coeff_hb=0.5, coeff_sd=0.3, eps_finite_diff=1e-6,
+        perturbation_fn="tar", perturbation_kwargs=inner, perturbation_trajectory=True,
+    )
+    before = utils.ParamVec.from_model(model).clone()
+
+    loss = trainer.compute_loss(model, inputs)
+
+    # The stateless inner optimizer makes K chained single steps a K-step attack.
+    kw = {k: v for k, v in inner.items() if k != "steps"}
+    cosines = [exact_cos(model, x_hh, x_bb)] + [
+        exact_cos(perturbed_copy(model, tr_seam.perturb_tar(model, x_hh, steps=k, **kw)), x_hh, x_bb)
+        for k in (1, 2)
+    ]
+    expected = -2.0 * model(**x_hh).loss + 0.5 * model(**x_hb).loss + 0.3 * sum(cosines) / 3
+    assert loss.item() == pytest.approx(expected.item(), rel=1e-8)
+    logged = next(r for r in trainer.logged if "cosim_traj_2" in r)
+    assert [logged[f"cosim_traj_{k}"] for k in range(3)] == pytest.approx([c.item() for c in cosines], rel=1e-8)
+    for name, p in utils.ParamVec.from_model(model).items():
+        torch.testing.assert_close(p, before[name], rtol=0, atol=0)
+
+
+def test_trajectory_requires_tar(modules):
+    tr_seam, _ = modules
+    with pytest.raises(ValueError, match="trajectory"):
+        tr_seam.SEAMDefenceTrainer(
+            model=TinyModel(), source_id_hh=0, source_id_hb=1, source_id_bb=2,
+            perturbation_fn="sam", perturbation_trajectory=True,
+        )
