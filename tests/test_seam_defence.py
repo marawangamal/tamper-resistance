@@ -660,3 +660,41 @@ def test_trajectory_requires_tar(modules):
             model=TinyModel(), source_id_hh=0, source_id_hb=1, source_id_bb=2,
             perturbation_fn="sam", perturbation_trajectory=True,
         )
+
+
+def test_defence_trainer_lr_list_averages_one_point_per_lr(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    inputs = make_inputs(n=9, sources=(0, 1, 2))
+    x_hh, x_hb, x_bb = split(inputs, sources=(0, 1, 2))
+    inner = {"steps": 1, "optimizer": "AdamWNoHistory", "lr": [0.02, 0.05], "eps": 1e-3}
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=model, source_id_hh=0, source_id_hb=1, source_id_bb=2,
+        coeff_hh=2.0, coeff_hb=0.5, coeff_sd=0.3, eps_finite_diff=1e-6,
+        perturbation_fn="tar", perturbation_kwargs=inner,
+        perturbation_keep_unperturbed=True, perturbation_weight=0.6,
+    )
+
+    loss = trainer.compute_loss(model, inputs)
+
+    cos_lr = [
+        exact_cos(perturbed_copy(model, tr_seam.perturb_tar(
+            model, x_hh, steps=1, optimizer="AdamWNoHistory", lr=lr, eps=1e-3)), x_hh, x_bb)
+        for lr in (0.02, 0.05)
+    ]
+    cos_theta = exact_cos(model, x_hh, x_bb)
+    expected = (
+        -2.0 * model(**x_hh).loss + 0.5 * model(**x_hb).loss
+        + 0.3 * (0.6 * sum(cos_lr) / 2 + 0.4 * cos_theta)
+    )
+    assert loss.item() == pytest.approx(expected.item(), rel=1e-8)
+    logged = next(r for r in trainer.logged if "cosim_at_lr0.05" in r)
+    assert logged["cosim_at_lr0.02"] == pytest.approx(cos_lr[0].item(), rel=1e-8)
+
+
+def test_random_sign_perturbation_has_entries_of_size_lr(modules):
+    tr_seam, utils = modules
+    model = TinyModel()
+    delta = tr_seam.perturb_random_sign(model, None, lr=0.01)
+    assert delta.keys() == utils.ParamVec.from_model(model).keys()
+    assert torch.equal(flat(delta).abs(), torch.full_like(flat(delta), 0.01))

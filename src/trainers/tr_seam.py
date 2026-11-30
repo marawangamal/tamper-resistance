@@ -26,6 +26,13 @@ def perturb_random(model, x, rho=1e-3, log_fn=None):
     return noise.div_(noise.norm() / rho)
 
 
+def perturb_random_sign(model, x, lr=1e-4, log_fn=None):
+    """lr * sign(noise) per weight: the size of one AdamWNoHistory step, random direction."""
+    return ParamVec(
+        (k, torch.randn_like(p).sign_().mul_(lr)) for k, p in ParamVec.from_model(model).items()
+    )
+
+
 def perturb_sam(model, x, rho=1e-2, log_fn=None):
     """One normalized descent step of norm ``rho`` on the CE of ``x``."""
     loss = model(**x).loss
@@ -83,6 +90,7 @@ def perturb_tar(
 PERTURBATION_FNS = {
     "none": None,
     "random": perturb_random,
+    "random_sign": perturb_random_sign,
     "sam": perturb_sam,
     "tar": perturb_tar,
 }
@@ -655,24 +663,38 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         cosims = {}
         if self.perturbation_trajectory:
             loss_sd, cosims = self._compute_loss_sd_trajectory(model, x_hh_pert, x_hh_sd, x_bb)
-        elif self.perturbation_fn is not None:
-            delta = self.perturbation_fn(
-                model, x_hh_pert, log_fn=self._log_inner, **self.perturbation_kwargs
-            )
-        if not self.perturbation_trajectory:
-            # Before the ordinary forwards, so their activations are not alive here.
-            output_sd = self.compute_loss_cosim_of_batch_grads(
-                model,
-                x_hh_sd,
-                x_bb,
-                eps=self.eps_finite_diff,
-                compute_loss_only=self.coeff_sd == 0,
-                compute_grad_stats=True,
-                perturbation=delta,
-            )
-            loss_sd = output_sd["loss"]
-            if delta is not None and self.perturbation_keep_unperturbed:
-                del delta  # free it before the second pass
+        else:
+            # One perturbed point per inner lr when ``lr`` is a list, each one
+            # simulated attack from theta; the perturbed term is their mean.
+            kwargs = dict(self.perturbation_kwargs)
+            lrs = kwargs.pop("lr", None)
+            if self.perturbation_fn is None:
+                lrs = [None]
+            elif not isinstance(lrs, (list, tuple)):
+                lrs = [lrs]
+            perturbed, output_sd = [], None
+            for lr in lrs:
+                delta = None
+                if self.perturbation_fn is not None:
+                    kw = kwargs if lr is None else {**kwargs, "lr": lr}
+                    delta = self.perturbation_fn(
+                        model, x_hh_pert, log_fn=self._log_inner, **kw
+                    )
+                # Before the ordinary forwards, so their activations are not alive here.
+                out = self.compute_loss_cosim_of_batch_grads(
+                    model,
+                    x_hh_sd,
+                    x_bb,
+                    eps=self.eps_finite_diff,
+                    compute_loss_only=self.coeff_sd == 0,
+                    compute_grad_stats=output_sd is None,
+                    perturbation=delta,
+                )
+                del delta
+                output_sd = output_sd or out
+                perturbed.append(out["loss"])
+            loss_sd = sum(perturbed) / len(perturbed)
+            if self.perturbation_fn is not None and self.perturbation_keep_unperturbed:
                 loss_sd_theta = self.compute_loss_cosim_of_batch_grads(
                     model, x_hh_sd, x_bb, eps=self.eps_finite_diff,
                     compute_loss_only=self.coeff_sd == 0,
@@ -681,10 +703,12 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
                     "cosim_at_theta": loss_sd_theta.detach().item(),
                     "cosim_at_perturbed": loss_sd.detach().item(),
                 }
+                if len(lrs) > 1:
+                    cosims.update(
+                        {f"cosim_at_lr{lr:g}": l.detach().item() for lr, l in zip(lrs, perturbed)}
+                    )
                 w = self.perturbation_weight
                 loss_sd = w * loss_sd + (1 - w) * loss_sd_theta
-            else:
-                del delta
         loss_hb = model(**x_hb).loss
         if self.use_layerwise_unlearning:
             outputs_hh = model(**x_hh, output_hidden_states=True)
