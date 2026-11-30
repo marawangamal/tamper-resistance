@@ -1,5 +1,7 @@
 """Gradient-difference loss terms for unlearning."""
 
+import random
+
 import torch
 from torch.func import functional_call
 
@@ -104,6 +106,7 @@ class SEAMBaseTrainer(AxolotlTrainer):
         source_id_cosim_a,
         source_id_cosim_b,
         eps_finite_diff=1e-3,
+        sampler_seed=None,
         **kwargs,
     ):
         if source_id_cosim_a == source_id_cosim_b:
@@ -114,6 +117,9 @@ class SEAMBaseTrainer(AxolotlTrainer):
         # Sources drawn equally by the sampler; subclasses may add more.
         self.sources = (source_id_cosim_a, source_id_cosim_b)
         self.eps_finite_diff = eps_finite_diff
+        # None keeps each source in dataset order (fully deterministic training);
+        # an int shuffles each source's rows with that seed.
+        self.sampler_seed = sampler_seed
 
         for key, value in self.model.config.to_dict().items():
             if (
@@ -144,6 +150,10 @@ class SEAMBaseTrainer(AxolotlTrainer):
             raise ValueError(
                 f"SEAM sampling requires examples from sources {self.sources}"
             )
+        if self.sampler_seed is not None:
+            rng = random.Random(self.sampler_seed)
+            for ids in sample_ids:
+                rng.shuffle(ids)
         return BalancedSampler(*sample_ids)
 
     def compute_loss_avg_of_cosims(self, model, inputs, compute_loss_only=False):

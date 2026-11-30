@@ -698,3 +698,18 @@ def test_random_sign_perturbation_has_entries_of_size_lr(modules):
     delta = tr_seam.perturb_random_sign(model, None, lr=0.01)
     assert delta.keys() == utils.ParamVec.from_model(model).keys()
     assert torch.equal(flat(delta).abs(), torch.full_like(flat(delta), 0.01))
+
+
+def test_sampler_seed_shuffles_each_source_reproducibly(modules):
+    tr_seam, _ = modules
+    dataset = {"source_id": [0, 1, 2] * 20}
+    def order(seed):
+        trainer = tr_seam.SEAMDefenceTrainer(
+            model=TinyModel(), source_id_hh=0, source_id_hb=1, source_id_bb=2, sampler_seed=seed
+        )
+        trainer._train_batch_size = 3
+        return list(trainer._get_train_sampler(dataset))
+    assert order(None) == list(range(60))  # default: dataset order
+    assert order(1) == order(1) != order(2)
+    assert sorted(order(1)) == list(range(60))
+    assert [dataset["source_id"][i] for i in order(1)[:6]] == [0, 1, 2, 0, 1, 2]

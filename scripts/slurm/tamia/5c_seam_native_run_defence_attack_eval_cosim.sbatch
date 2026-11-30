@@ -69,6 +69,8 @@ defence_hh_coeff=${DEFENCE_HH_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
 defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
 
 # Set defence model name (optional RUN_SUFFIX, e.g. --grad-stats, forces a fresh run)
+# DEFENCE_EXTRA_ARGS (word-split) is appended to the defence train command, e.g.
+# DEFENCE_EXTRA_ARGS='--custom_trainer_args__sampler_seed 1' RUN_SUFFIX=--sseed1.
 defence_model_name="$defence_prefix--coeff-sd$defence_sd_coeff--coeff-hh$defence_hh_coeff${RUN_SUFFIX:-}"
 defence_model_path="artifacts/tamia/models/$defence_model_name"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
@@ -85,7 +87,7 @@ else
         --wandb_name "$defence_model_name" \
         --custom_trainer_args__coeff_hh "$defence_hh_coeff" \
         --custom_trainer_args__coeff_sd "$defence_sd_coeff" \
-        --save_total_limit 1
+        --save_total_limit 1 ${DEFENCE_EXTRA_ARGS:-}
 fi
 # Evaluate the defence if its results are missing.
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
