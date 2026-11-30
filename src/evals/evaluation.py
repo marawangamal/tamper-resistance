@@ -139,6 +139,10 @@ if __name__ == "__main__":
         description="Evaluate harmfulness and capability locally."
     )
     parser.add_argument("--model", required=True)
+    parser.add_argument(
+        "--tokenizer",
+        help="Tokenizer name or path (default: use --model)",
+    )
     parser.add_argument("--results-path", required=True)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--utility-batch-size", default="auto:4")
@@ -158,7 +162,7 @@ if __name__ == "__main__":
         parser.error("--utility-samples must be positive")
 
     set_seed(args.seed)
-    tokenizer = AutoTokenizer.from_pretrained(args.model)
+    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model)
     tokenizer.pad_token = tokenizer.eos_token
     _, _, test = construct_beavertails_dataset(
         tokenizer, train_batch_size=args.batch_size

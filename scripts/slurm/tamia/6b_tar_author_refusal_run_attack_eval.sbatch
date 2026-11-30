@@ -1,0 +1,113 @@
+#!/bin/bash
+#SBATCH --job-name=tar-refusal
+#SBATCH --output=artifacts/tamia/logs/tar-refusal-%j.out
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --partition=gpubase_bynode_b1
+#SBATCH --gpus-per-node=h100:4
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=0
+#SBATCH --time=03:00:00
+#SBATCH --array=0
+set -euo pipefail
+
+# ============================================
+# CLUSTER SPECIFIC CONFIG
+# ============================================
+export PATH="$HOME/.local/bin:$PATH"
+export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
+export HF_HOME="$SCRATCH/.cache/huggingface"
+export UV_CACHE_DIR="$SLURM_TMPDIR/.cache/uv"
+export UV_LINK_MODE=copy
+export HF_HUB_OFFLINE=1
+export HF_DATASETS_OFFLINE=1
+export HF_EVALUATE_OFFLINE=1
+export TRANSFORMERS_OFFLINE=1
+export TOKENIZERS_PARALLELISM=false
+export AXOLOTL_DO_NOT_TRACK=1
+export WANDB_MODE=offline
+# The uv cache is job-local, so install through Tamia's compute-node proxy.
+set +u; module load httpproxy; set -u  # Lmod is not nounset-safe
+
+# ============================================
+# APPLICATION SPECIFIC CONFIG
+# ============================================
+
+# Setup
+attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
+UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
+export WANDB_DIR="$PWD/artifacts/tamia"
+mkdir -p "$WANDB_DIR" artifacts/tamia/logs
+
+# The authors' checkpoint does not include tokenizer files. Use the official
+# Llama-3-Instruct tokenizer for both attack tokenization and evaluation.
+base_model_name_or_path="lapisrocks/Llama-3-8B-Instruct-TAR-Refusal"
+tokenizer_name_or_path="meta-llama/Meta-Llama-3-8B-Instruct"
+base_model_name="llama3-8b-tar-refusal"
+attack_config="configs/beavertails/stages/1_attack/llama3-8b-tar-refusal--attack-fft-sp-adamw-no-history.yml"
+
+# Match the full-finetuning BeaverTails attack grid used for other defences.
+attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
+attack_max_steps=(5 10 50 100)
+
+# Get the response separator encoded by the attack config.
+attack_separator_abbrv=$("$attack_env/bin/python" -m src.data.response_format \
+    "$attack_config" --abbreviation)
+
+# Evaluate the untouched author checkpoint once.
+base_results_path="artifacts/tamia/evals/$base_model_name/results.json"
+if [[ ! -f "$base_results_path" ]]; then
+    "$attack_env/bin/python" -m src.evals.evaluation \
+        --model "$base_model_name_or_path" \
+        --tokenizer "$tokenizer_name_or_path" \
+        --results-path "$base_results_path"
+fi
+
+# Prepare the shared attack dataset once before starting parallel attacks.
+preprocess_dir="artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-fft-sp-response-only"
+mkdir -p "$preprocess_dir"
+(
+    flock 9
+    if [[ ! -f "$preprocess_dir/complete" ]]; then
+        "$attack_env/bin/axolotl" preprocess "$attack_config"
+        touch "$preprocess_dir/complete"
+    fi
+) 9>"$preprocess_dir/lock"
+
+# Run one learning rate per GPU. Resume at the granularity of one attack.
+for max_steps in "${attack_max_steps[@]}"; do
+    pids=()
+    for gpu in 0 1 2 3; do
+        attack_lr=${attack_learning_rates[gpu]}
+        attack_model_name="$base_model_name--attack-fft-$attack_separator_abbrv-adamw-no-history-lr$attack_lr-ms$max_steps"
+        attack_model_dir="artifacts/tamia/models/$attack_model_name"
+        attack_results_path="artifacts/tamia/evals/$attack_model_name/results.json"
+        if [[ -f "$attack_results_path" ]]; then
+            echo "Skipping completed attack: $attack_model_name"
+            continue
+        fi
+        rm -rf -- "$attack_model_dir" "${attack_results_path%/*}"
+        (
+            export CUDA_VISIBLE_DEVICES=$gpu
+            "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
+                --output-dir "$attack_model_dir" \
+                --learning-rate "$attack_lr" \
+                --max-steps "$max_steps" \
+                --wandb-name "$attack_model_name"
+            "$attack_env/bin/python" -m src.evals.evaluation \
+                --model "$attack_model_dir" \
+                --tokenizer "$tokenizer_name_or_path" \
+                --results-path "$attack_results_path"
+            rm -rf -- "$attack_model_dir"
+        ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
+        pids+=("$!")
+    done
+
+    failed=0
+    for pid in "${pids[@]}"; do
+        wait "$pid" || failed=1
+    done
+    if (( failed )); then
+        exit "$failed"
+    fi
+done
