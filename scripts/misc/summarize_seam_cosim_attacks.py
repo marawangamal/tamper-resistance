@@ -50,6 +50,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", default="marawan-gamal/tamper-resistance")
     parser.add_argument("--name-contains", required=True)
+    parser.add_argument("--include-running", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
@@ -57,6 +58,8 @@ def main():
     filters = {"display_name": {"$regex": re.escape(args.name_contains)}}
     rows = []
     for run in api.runs(args.project, filters=filters):
+        if run.state != "finished" and not args.include_running:
+            continue
         match = ATTACK_RE.match(run.name)
         if match is None:
             continue
