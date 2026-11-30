@@ -523,6 +523,28 @@ def test_defence_trainer_rejects_unknown_perturbation(modules):
         )
 
 
+def test_defence_trainer_flat_perturbation_overrides(modules):
+    tr_seam, _ = modules
+    configured = {"steps": 8, "optimizer": "AdamWNoHistory", "lr": 2e-4}
+    trainer = tr_seam.SEAMDefenceTrainer(
+        model=TinyModel(),
+        source_id_hh=0,
+        source_id_hb=1,
+        source_id_bb=2,
+        perturbation_fn="tar",
+        perturbation_kwargs=configured,
+        perturbation_steps=2,
+        perturbation_lr=5e-5,
+    )
+
+    assert trainer.perturbation_kwargs == {
+        "steps": 2,
+        "optimizer": "AdamWNoHistory",
+        "lr": 5e-5,
+    }
+    assert configured == {"steps": 8, "optimizer": "AdamWNoHistory", "lr": 2e-4}
+
+
 def test_defence_trainer_logs_tar_inner_losses_on_cumulative_axis(modules):
     tr_seam, _ = modules
     model = TinyModel()

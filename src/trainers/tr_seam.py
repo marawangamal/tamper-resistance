@@ -553,6 +553,8 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         eps_finite_diff=1e-3,
         perturbation_fn="none",
         perturbation_kwargs=None,
+        perturbation_steps=None,
+        perturbation_lr=None,
         perturbation_keep_unperturbed=False,
         perturbation_weight=0.5,
         perturbation_split=False,
@@ -581,7 +583,13 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         self.coeff_sd = coeff_sd
         self.use_layerwise_unlearning = use_layerwise_unlearning
         self.perturbation_fn = PERTURBATION_FNS[perturbation_fn]
-        self.perturbation_kwargs = perturbation_kwargs or {}
+        self.perturbation_kwargs = dict(perturbation_kwargs or {})
+        # Flat overrides make horizon/LR sweeps possible through Axolotl's
+        # --custom_trainer_args__* CLI without replacing the whole kwargs map.
+        if perturbation_steps is not None:
+            self.perturbation_kwargs["steps"] = perturbation_steps
+        if perturbation_lr is not None:
+            self.perturbation_kwargs["lr"] = perturbation_lr
         # Mix the SD loss at theta and at theta + delta instead of replacing it:
         # (1 - perturbation_weight) * cos(theta) + perturbation_weight * cos(theta + delta).
         self.perturbation_keep_unperturbed = perturbation_keep_unperturbed
