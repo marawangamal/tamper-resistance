@@ -14,6 +14,7 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 export HF_HOME="$SCRATCH/.cache/huggingface"
 export HF_DATASETS_CACHE="$HF_HOME/datasets"
+export HF_TOKEN="${HF_TOKEN:-offline}"
 export UV_CACHE_DIR="$SCRATCH/.cache/uv"
 export UV_OFFLINE=1
 export UV_LINK_MODE=copy
