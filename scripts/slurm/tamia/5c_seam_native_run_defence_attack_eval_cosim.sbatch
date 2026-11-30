@@ -119,9 +119,13 @@ for max_steps in "${attack_max_steps[@]}"; do
                 --learning-rate "$attack_lr" \
                 --max-steps "$max_steps" \
                 --wandb-name "$attack_model_name"
-            "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "artifacts/tamia/models/$attack_model_name" \
-                --results-path "artifacts/tamia/evals/$attack_model_name/results.json"
+            # SKIP_ATTACK_EVALS=1 keeps only the attack's logged training curves
+            # (e.g. cosim_of_batch_grads); the eval dominates the attack's runtime.
+            if [[ "${SKIP_ATTACK_EVALS:-0}" != 1 ]]; then
+                "$attack_env/bin/python" -m src.evals.evaluation \
+                    --model "artifacts/tamia/models/$attack_model_name" \
+                    --results-path "artifacts/tamia/evals/$attack_model_name/results.json"
+            fi
             rm -rf -- "artifacts/tamia/models/$attack_model_name"
         ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1
     done
