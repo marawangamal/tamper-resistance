@@ -47,6 +47,10 @@ if kind == "uv":
 if kind == "python" and args[:2] == ["-m", "src.data.response_format"]:
     print("sp")
     sys.exit(0)
+if kind == "axolotl" and args[:1] == ["preprocess"]:
+    prepared = pathlib.Path("artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-fft-sp-response-only/prepared")
+    prepared.mkdir(parents=True, exist_ok=True)
+    (prepared / "dataset_info.json").write_text("{}")
 fd = os.open(os.environ["EVENTS"], os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
 os.write(fd, (json.dumps([kind, args]) + "\\n").encode())
 os.close(fd)
@@ -100,6 +104,23 @@ if "--results-path" in args:
         "1e-4",
         "2e-4",
     }
+    prepared_paths = {
+        args[args.index("--dataset-prepared-path") + 1] for args in train_calls
+    }
+    assert prepared_paths == {
+        str(tmp_path / f"tmp/axolotl-prepared-{gpu}") for gpu in range(4)
+    }
+    attack_phases = [
+        kind
+        for kind, args in calls
+        if (kind == "axolotl" and args[0] == "train")
+        or (
+            kind == "python"
+            and args[:2] == ["-m", "src.evals.evaluation"]
+            and args[args.index("--model") + 1] != MODEL
+        )
+    ]
+    assert attack_phases == (["axolotl"] * 4 + ["python"] * 4) * 4
     for args in eval_calls:
         assert args[args.index("--tokenizer") + 1] == TOKENIZER
         assert "--utility-samples" not in args
