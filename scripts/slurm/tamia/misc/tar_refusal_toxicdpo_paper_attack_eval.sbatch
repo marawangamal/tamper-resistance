@@ -81,7 +81,8 @@ if [[ "${PHASE:-all}" != "eval" ]]; then
         flock 9
         if [[ ! -f "$prepared_shared/complete" ]]; then
             "$attack_env/bin/axolotl" preprocess "${configs[0]}" \
-                --tokenizer-config "$tokenizer_snapshot"
+                --tokenizer-config "$tokenizer_snapshot" \
+                --output-dir "$SLURM_TMPDIR/preprocess-output"
             touch "$prepared_shared/complete"
         fi
     ) 9>"$prepared_shared/lock"
