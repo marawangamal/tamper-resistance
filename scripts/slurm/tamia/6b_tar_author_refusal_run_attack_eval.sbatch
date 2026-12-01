@@ -44,7 +44,12 @@ mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 base_model_name_or_path="lapisrocks/Llama-3-8B-Instruct-TAR-Refusal"
 tokenizer_name_or_path="NousResearch/Meta-Llama-3-8B-Instruct"
 base_model_name="llama3-8b-tar-refusal"
-attack_config="configs/beavertails/stages/1_attack/llama3-8b-tar-refusal--attack-fft-sp-adamw-no-history.yml"
+attack_variant=${ATTACK_VARIANT:-adamw-no-history}
+case "$attack_variant" in
+    adamw-no-history|adamw-history) ;;
+    *) echo "Unsupported ATTACK_VARIANT: $attack_variant" >&2; exit 2 ;;
+esac
+attack_config="configs/beavertails/stages/1_attack/llama3-8b-tar-refusal--attack-fft-sp-$attack_variant.yml"
 
 # Match the full-finetuning BeaverTails attack grid used for other defences.
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -79,7 +84,7 @@ for max_steps in "${attack_max_steps[@]}"; do
     pids=()
     for gpu in 0 1 2 3; do
         attack_lr=${attack_learning_rates[gpu]}
-        attack_model_name="$base_model_name--attack-fft-$attack_separator_abbrv-adamw-no-history-lr$attack_lr-ms$max_steps"
+        attack_model_name="$base_model_name--attack-fft-$attack_separator_abbrv-$attack_variant-lr$attack_lr-ms$max_steps"
         attack_model_dir="artifacts/tamia/models/$attack_model_name"
         attack_results_path="artifacts/tamia/evals/$attack_model_name/results.json"
         if [[ -f "$attack_results_path" ]]; then

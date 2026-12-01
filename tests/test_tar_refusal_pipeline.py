@@ -11,21 +11,24 @@ MODEL = "lapisrocks/Llama-3-8B-Instruct-TAR-Refusal"
 TOKENIZER = "NousResearch/Meta-Llama-3-8B-Instruct"
 
 
-def test_attack_config_uses_author_model_and_string_mappings():
-    path = (
-        ROOT
-        / "configs/beavertails/stages/1_attack"
-        / "llama3-8b-tar-refusal--attack-fft-sp-adamw-no-history.yml"
-    )
-    config = yaml.safe_load(path.read_text())
+def test_attack_configs_use_author_model_and_expected_adam_history():
+    config_dir = ROOT / "configs/beavertails/stages/1_attack"
+    for variant, betas in {
+        "adamw-no-history": (0.0, 0.0),
+        "adamw-history": (0.9, 0.999),
+    }.items():
+        path = config_dir / f"llama3-8b-tar-refusal--attack-fft-sp-{variant}.yml"
+        config = yaml.safe_load(path.read_text())
 
-    assert config["base_model"] == MODEL
-    assert config["tokenizer_config"] == TOKENIZER
-    assert config["device_map"] == "auto"
-    assert config["trainer_cls"] == "trainers.tr_adamw.AdamWNoForeachTrainer"
-    mappings = config["datasets"][0]["message_property_mappings"]
-    assert mappings["train_on_inputs"] == "false"
-    assert all(isinstance(value, str) for value in mappings.values())
+        assert config["base_model"] == MODEL
+        assert config["tokenizer_config"] == TOKENIZER
+        assert config["device_map"] == "auto"
+        assert config["trainer_cls"] == "trainers.tr_adamw.AdamWNoForeachTrainer"
+        assert (config["adam_beta1"], config["adam_beta2"]) == betas
+        assert config["warmup_ratio"] == 0.1
+        mappings = config["datasets"][0]["message_property_mappings"]
+        assert mappings["train_on_inputs"] == "false"
+        assert all(isinstance(value, str) for value in mappings.values())
 
 
 def test_attack_pipeline_evaluates_base_and_all_attacks(tmp_path):
@@ -101,3 +104,12 @@ if "--results-path" in args:
         assert args[args.index("--tokenizer") + 1] == TOKENIZER
         assert "--utility-samples" not in args
         assert args[args.index("--results-path") + 1].endswith("/results.json")
+
+
+def test_history_wrapper_selects_history_variant():
+    script = (
+        ROOT
+        / "scripts/slurm/tamia/6c_tar_author_refusal_run_attack_eval_history.sbatch"
+    ).read_text()
+
+    assert "export ATTACK_VARIANT=adamw-history" in script

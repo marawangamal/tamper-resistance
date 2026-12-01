@@ -62,4 +62,5 @@ sbatch --dependency="afterok:$defence_job" \
     uv run python scripts/misc/prepare_tar_refusal_assets.py
 )
 sbatch scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch
+sbatch scripts/slurm/tamia/6c_tar_author_refusal_run_attack_eval_history.sbatch
 ```

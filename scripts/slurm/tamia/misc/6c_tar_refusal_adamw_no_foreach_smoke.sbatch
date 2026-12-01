@@ -29,12 +29,13 @@ UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
-attack_config="configs/beavertails/stages/1_attack/llama3-8b-tar-refusal--attack-fft-sp-adamw-no-history.yml"
-smoke_model_dir="artifacts/tamia/models/llama3-8b-tar-refusal--attack-adamw-no-foreach-smoke"
+attack_config=${ATTACK_CONFIG:-configs/beavertails/stages/1_attack/llama3-8b-tar-refusal--attack-fft-sp-adamw-no-history.yml}
+smoke_name=${SMOKE_NAME:-tar-adamw-no-foreach-smoke}
+smoke_model_dir="artifacts/tamia/models/llama3-8b-tar-refusal--attack-$smoke_name"
 rm -rf -- "$smoke_model_dir"
 export CUDA_VISIBLE_DEVICES=0
 "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
     --output-dir "$smoke_model_dir" \
     --max-steps 1 \
-    --wandb-name tar-adamw-no-foreach-smoke
+    --wandb-name "$smoke_name"
 rm -rf -- "$smoke_model_dir"
