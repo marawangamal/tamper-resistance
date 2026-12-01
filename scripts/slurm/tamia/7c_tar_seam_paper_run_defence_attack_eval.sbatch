@@ -67,8 +67,8 @@ checkpoint_is_complete() {
         [[ $(find "$checkpoint" -maxdepth 1 -name 'random_states_*.pkl' | wc -l) -eq 4 ]]
 }
 
-# Defence: reuse the final model or advance one bounded, resumable stage. Only
-# a fully verified successor checkpoint permits deletion of its predecessor.
+# Defence: reuse the final model or advance one bounded, resumable stage.
+# Retain every complete stage checkpoint for later analysis and evaluation.
 if [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
@@ -138,9 +138,6 @@ else
         --max_steps "$target_step"
 
     checkpoint_is_complete "$checkpoint_root/step-$target_step"
-    if (( completed_step > 0 )); then
-        rm -rf -- "$checkpoint_root/step-$completed_step"
-    fi
     if (( target_step < final_step )); then
         echo "Completed TAR stage $completed_step -> $target_step"
         exit 0

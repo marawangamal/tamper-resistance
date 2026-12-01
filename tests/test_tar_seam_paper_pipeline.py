@@ -31,10 +31,10 @@ def test_seam_paper_run_changes_reported_tar_hyperparameters():
     assert "--use_weighting_schedule" not in script
 
 
-def test_seam_paper_run_keeps_only_a_verified_successor_checkpoint():
+def test_seam_paper_run_retains_verified_stage_checkpoints():
     script = SCRIPT.read_text()
 
     assert "checkpoint_is_complete" in script
     assert 'checkpoint_is_complete "$checkpoint_root/step-$target_step"' in script
-    assert 'rm -rf -- "$checkpoint_root/step-$completed_step"' in script
+    assert 'rm -rf -- "$checkpoint_root/step-$completed_step"' not in script
     assert "stage_steps=40" in script
