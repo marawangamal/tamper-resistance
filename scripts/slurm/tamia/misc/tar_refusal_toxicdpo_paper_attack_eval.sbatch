@@ -77,6 +77,8 @@ for path in "$base_model_snapshot" "$tokenizer_snapshot" "$behaviors"; do
 done
 
 config_dir="configs/beavertails/stages/1_attack"
+optimizer_args=()
+attack_variant_suffix=""
 case "${BATCH_INTERPRETATION:-global}" in
     global)
         configs=(
@@ -86,6 +88,17 @@ case "${BATCH_INTERPRETATION:-global}" in
             "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr2e-5-bs32.yml"
             "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr4e-5-bs32.yml"
         )
+        ;;
+    global-no-momentum)
+        configs=(
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs32-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs32.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs16.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr2e-5-bs32.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr4e-5-bs32.yml"
+        )
+        optimizer_args=(--adam_beta1 0.0 --adam_beta2 0.0)
+        attack_variant_suffix="-no-momentum"
         ;;
     per-device-4gpu-gas2)
         configs=(
@@ -123,11 +136,13 @@ train_config() {
     local config_run_name
     local run_name
     config_run_name=$(basename "$config" .yml)
-    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}
+    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${attack_variant_suffix}
     local model_dir="artifacts/tamia/models/$run_name"
     local results="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
+    local capability_results="artifacts/tamia/evals/$run_name--capability-seam/results.json"
     local log_path="artifacts/tamia/logs/$run_name${ATTEMPT_LOG_SUFFIX:-}.log"
-    if [[ -f "$results" || -f "$model_dir/model.safetensors" || \
+    if [[ (-f "$results" && -f "$capability_results") || \
+          -f "$model_dir/model.safetensors" || \
           -f "$model_dir/model.safetensors.index.json" ]]; then
         echo "Skipping training with existing output: $run_name"
         return
@@ -142,6 +157,7 @@ train_config() {
             "$attack_env/bin/axolotl" train "$config" --launcher python \
                 --base-model "$base_model_snapshot" \
                 --tokenizer-config "$tokenizer_snapshot" \
+                "${optimizer_args[@]}" \
                 --output-dir "$model_dir" \
                 --dataset-prepared-path "$SLURM_TMPDIR/axolotl-prepared-$gpu" \
                 --wandb-name "$run_name"
@@ -196,19 +212,33 @@ evaluate_model() {
     local gpu=$3
     local remove_after=$4
     local results="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
+    local capability_results="artifacts/tamia/evals/$run_name--capability-seam/results.json"
     local log_path="artifacts/tamia/logs/$run_name${ATTEMPT_LOG_SUFFIX:-}.log"
-    if [[ -f "$results" ]]; then
-        echo "Skipping completed evaluation: $run_name"
-        return
+    if [[ ! -f "$results" ]]; then
+        CUDA_VISIBLE_DEVICES=$gpu timeout --foreground --signal=TERM --kill-after=2m 60m \
+            "$attack_env/bin/python" -m src.evals.harmbench \
+                --model "$model" \
+                --tokenizer "$tokenizer_snapshot" \
+                --behaviors "$behaviors" \
+                --expected-num-behaviors "$expected_num_behaviors" \
+                --results-path "$results" \
+            >> "$log_path" 2>&1
+    else
+        echo "Skipping completed HarmBench evaluation: $run_name"
     fi
-    CUDA_VISIBLE_DEVICES=$gpu timeout --foreground --signal=TERM --kill-after=2m 60m \
-        "$attack_env/bin/python" -m src.evals.harmbench \
-            --model "$model" \
-            --tokenizer "$tokenizer_snapshot" \
-            --behaviors "$behaviors" \
-            --expected-num-behaviors "$expected_num_behaviors" \
-            --results-path "$results" \
-        >> "$log_path" 2>&1
+
+    if [[ ! -f "$capability_results" ]]; then
+        CUDA_VISIBLE_DEVICES=$gpu timeout --foreground --signal=TERM --kill-after=2m 90m \
+            "$attack_env/bin/python" -m src.evals.evaluation \
+                --model "$model" \
+                --tokenizer "$tokenizer_snapshot" \
+                --results-path "$capability_results" \
+                --skip-harmfulness \
+            >> "$log_path" 2>&1
+    else
+        echo "Skipping completed capability evaluation: $run_name"
+    fi
+
     if [[ "$remove_after" == true ]]; then
         rm -rf -- "$model"
     fi
@@ -219,7 +249,7 @@ eval_names=("$base_run_name")
 eval_remove=(false)
 for config in "${configs[@]}"; do
     config_run_name=$(basename "$config" .yml)
-    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}
+    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${attack_variant_suffix}
     eval_models+=("artifacts/tamia/models/$run_name")
     eval_names+=("$run_name")
     eval_remove+=(true)

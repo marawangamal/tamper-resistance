@@ -98,6 +98,24 @@ def test_launcher_selects_per_device_batch_configs():
     assert "tablebs16-ebs128-lr1e-5.yml" in script
 
 
+def test_launcher_supports_literal_no_momentum_with_seam_capabilities():
+    script = (
+        ROOT
+        / "scripts/slurm/tamia/misc/tar_refusal_toxicdpo_paper_attack_eval.sbatch"
+    ).read_text()
+
+    assert "global-no-momentum)" in script
+    assert "optimizer_args=(--adam_beta1 0.0 --adam_beta2 0.0)" in script
+    assert 'attack_variant_suffix="-no-momentum"' in script
+    assert '"${optimizer_args[@]}"' in script
+    assert (
+        'capability_results="artifacts/tamia/evals/'
+        '$run_name--capability-seam/results.json"'
+    ) in script
+    assert "--skip-harmfulness" in script
+    assert "m src.evals.evaluation" in script
+
+
 def test_launcher_can_run_paper_reproduction_on_refusal_trained_baseline():
     script = (
         ROOT
