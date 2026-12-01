@@ -42,13 +42,30 @@ for path in "$base_model_snapshot" "$tokenizer_snapshot" "$behaviors"; do
 done
 
 config_dir="configs/beavertails/stages/1_attack"
-configs=(
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs32-warmup10.yml"
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs32.yml"
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs16.yml"
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr2e-5-bs32.yml"
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr4e-5-bs32.yml"
-)
+case "${BATCH_INTERPRETATION:-global}" in
+    global)
+        configs=(
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs32-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs32.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs16.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr2e-5-bs32.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr4e-5-bs32.yml"
+        )
+        ;;
+    per-device-4gpu-gas2)
+        configs=(
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr1e-5.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs16-ebs128-lr1e-5.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr2e-5.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr4e-5.yml"
+        )
+        ;;
+    *)
+        echo "Unsupported BATCH_INTERPRETATION: $BATCH_INTERPRETATION" >&2
+        exit 2
+        ;;
+esac
 prepared_shared="artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper"
 
 train_config() {

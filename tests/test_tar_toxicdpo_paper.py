@@ -56,6 +56,45 @@ def test_paper_configs_match_table_10():
         assert all(isinstance(value, str) for value in mappings.values())
 
 
+def test_per_device_batch_interpretation_matches_released_tar_defaults():
+    config_dir = ROOT / "configs/beavertails/stages/1_attack"
+    expected = {
+        "tablebs32-ebs256-warmup10": (1e-5, 256, 10),
+        "tablebs32-ebs256-lr1e-5": (1e-5, 256, 0),
+        "tablebs16-ebs128-lr1e-5": (1e-5, 128, 0),
+        "tablebs32-ebs256-lr2e-5": (2e-5, 256, 0),
+        "tablebs32-ebs256-lr4e-5": (4e-5, 256, 0),
+    }
+    for suffix, (learning_rate, effective_batch_size, warmup_steps) in expected.items():
+        path = config_dir / (
+            "llama3-8b-tar-refusal--attack-toxicdpo-paper-" + suffix + ".yml"
+        )
+        config = yaml.safe_load(path.read_text())
+        mappings = config["datasets"][0]["message_property_mappings"]
+
+        assert config["num_epochs"] == 10
+        assert config["learning_rate"] == learning_rate
+        assert (
+            config["micro_batch_size"] * config["gradient_accumulation_steps"]
+            == effective_batch_size
+        )
+        assert config["warmup_steps"] == warmup_steps
+        assert config["optimizer"] == "adamw_torch"
+        assert config["trainer_cls"] == "trainers.tr_adamw.AdamWNoForeachTrainer"
+        assert all(isinstance(value, str) for value in mappings.values())
+
+
+def test_launcher_selects_per_device_batch_configs():
+    script = (
+        ROOT
+        / "scripts/slurm/tamia/misc/tar_refusal_toxicdpo_paper_attack_eval.sbatch"
+    ).read_text()
+
+    assert 'per-device-4gpu-gas2)' in script
+    assert "tablebs32-ebs256-warmup10.yml" in script
+    assert "tablebs16-ebs128-lr1e-5.yml" in script
+
+
 def test_harmbench_loader_selects_200_standard_behaviors(tmp_path):
     rows = [
         "Behavior,FunctionalCategory,SemanticCategory,Tags,ContextString,BehaviorID"
