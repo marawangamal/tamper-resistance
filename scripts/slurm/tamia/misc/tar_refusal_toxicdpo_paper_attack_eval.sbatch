@@ -27,7 +27,9 @@ set +u; module load httpproxy; set -u
 attack_env="$SLURM_TMPDIR/.venv-tar-toxicdpo-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
-mkdir -p "$WANDB_DIR" artifacts/tamia/logs
+export WANDB_DATA_DIR="$SLURM_TMPDIR/wandb-data"
+export WANDB_CACHE_DIR="$SCRATCH/.cache/wandb"
+mkdir -p "$WANDB_DIR" "$WANDB_DATA_DIR" "$WANDB_CACHE_DIR" artifacts/tamia/logs
 
 tokenizer_revision="53346005fb0ef11d3b6a83b12c895cca40156b6c"
 tokenizer_snapshot="$HF_HOME/hub/models--NousResearch--Meta-Llama-3-8B-Instruct/snapshots/$tokenizer_revision"
