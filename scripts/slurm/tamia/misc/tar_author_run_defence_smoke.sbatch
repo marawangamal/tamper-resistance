@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=tar-smoke
+#SBATCH --job-name=tar-author-smoke
 #SBATCH --output=artifacts/tamia/logs/run-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1

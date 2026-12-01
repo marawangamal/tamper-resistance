@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=tar-refusal-hist
+#SBATCH --job-name=tar-published-refusal-hist
 #SBATCH --output=artifacts/tamia/logs/tar-refusal-hist-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
@@ -12,4 +12,4 @@
 set -euo pipefail
 
 export ATTACK_VARIANT=adamw-history
-exec bash scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch
+exec bash scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval.sbatch

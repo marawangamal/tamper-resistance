@@ -76,7 +76,10 @@ if "--results-path" in args:
     )
     env.pop("BASH_FUNC_module%%", None)
     env.pop("BASH_ENV", None)
-    script = ROOT / "scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch"
+    script = (
+        ROOT
+        / "scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval.sbatch"
+    )
     subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, check=True)
 
     calls = [json.loads(line) for line in events.read_text().splitlines()]
@@ -130,11 +133,11 @@ if "--results-path" in args:
 def test_history_wrapper_selects_history_variant():
     script = (
         ROOT
-        / "scripts/slurm/tamia/6c_tar_author_refusal_run_attack_eval_history.sbatch"
+        / "scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval_history.sbatch"
     ).read_text()
 
     assert "export ATTACK_VARIANT=adamw-history" in script
     assert (
-        "exec bash scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch"
+        "exec bash scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval.sbatch"
         in script
     )

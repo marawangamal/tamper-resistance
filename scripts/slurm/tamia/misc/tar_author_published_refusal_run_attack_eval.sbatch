@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=tar-refusal
+#SBATCH --job-name=tar-published-refusal
 #SBATCH --output=artifacts/tamia/logs/tar-refusal-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1

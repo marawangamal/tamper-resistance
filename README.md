@@ -51,8 +51,11 @@ defence_job=$(sbatch --parsable \
 sbatch --dependency="afterok:$defence_job" \
   scripts/slurm/tamia/4b_ctrap_run_attack_eval.sbatch
 
-# [TAR-Refusal] Cache the authors' checkpoint, tokenizer, and eval data from a
-# login node, then evaluate it before and after the BeaverTails attack matrix.
+# [TAR] Run the authors' Llama-2 defence, followed by attacks and evals.
+sbatch scripts/slurm/tamia/7b_tar_author_run_defence_attack_eval.sbatch
+
+# [TAR/published checkpoint] Cache the authors' published Llama-3 checkpoint,
+# tokenizer, and eval data from a login node, then run the diagnostic pipeline.
 (
   prepare_root=$(mktemp -d)
   trap 'rm -rf "$prepare_root"' EXIT
@@ -61,6 +64,6 @@ sbatch --dependency="afterok:$defence_job" \
     UV_PROJECT_ENVIRONMENT="$prepare_root/venv" \
     uv run python scripts/misc/prepare_tar_refusal_assets.py
 )
-sbatch scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch
-sbatch scripts/slurm/tamia/6c_tar_author_refusal_run_attack_eval_history.sbatch
+sbatch scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval.sbatch
+sbatch scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval_history.sbatch
 ```

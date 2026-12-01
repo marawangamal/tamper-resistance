@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=tar-pilot
+#SBATCH --job-name=tar-author-pilot
 #SBATCH --output=artifacts/tamia/logs/run-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1

@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=tar-resume-smoke
+#SBATCH --job-name=tar-author-resume-smoke
 #SBATCH --output=artifacts/tamia/logs/run-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
@@ -26,8 +26,8 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 project_dir="$PWD"
 tar_env="$SLURM_TMPDIR/.venv-tar-$SLURM_JOB_ID"
-checkpoint_root="$project_dir/artifacts/tamia/cache/tar-checkpoints/llama2-7b-chat-tar-resume-retain-smoke"
 export SAVE_MODELS_DIR="$project_dir/artifacts/tamia/models"
+checkpoint_root="$SAVE_MODELS_DIR/llama2-7b-chat-tar-resume-retain-smoke/checkpoints"
 mkdir -p "$SAVE_MODELS_DIR" "$checkpoint_root" artifacts/tamia/logs
 
 UV_PROJECT_ENVIRONMENT="$tar_env" uv sync --project tar --offline --frozen
