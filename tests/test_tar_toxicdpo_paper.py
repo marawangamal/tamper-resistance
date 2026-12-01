@@ -105,7 +105,7 @@ def test_launcher_supports_literal_no_momentum_with_seam_capabilities():
     ).read_text()
 
     assert "global-no-momentum)" in script
-    assert "optimizer_args=(--adam_beta1 0.0 --adam_beta2 0.0)" in script
+    assert "optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)" in script
     assert 'attack_variant_suffix="-no-momentum"' in script
     assert '"${optimizer_args[@]}"' in script
     assert (

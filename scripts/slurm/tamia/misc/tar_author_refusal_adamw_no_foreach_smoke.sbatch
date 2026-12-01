@@ -49,7 +49,7 @@ mkdir -p "$local_prepared"
 cp -a "$prepared_shared/." "$local_prepared/"
 optimizer_args=()
 if [[ "${NO_MOMENTUM:-0}" == 1 ]]; then
-    optimizer_args=(--adam_beta1 0.0 --adam_beta2 0.0)
+    optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)
 fi
 rm -rf -- "$smoke_model_dir"
 export CUDA_VISIBLE_DEVICES=0

@@ -97,7 +97,7 @@ case "${BATCH_INTERPRETATION:-global}" in
             "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr2e-5-bs32.yml"
             "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr4e-5-bs32.yml"
         )
-        optimizer_args=(--adam_beta1 0.0 --adam_beta2 0.0)
+        optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)
         attack_variant_suffix="-no-momentum"
         ;;
     per-device-4gpu-gas2)
