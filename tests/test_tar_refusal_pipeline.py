@@ -113,3 +113,7 @@ def test_history_wrapper_selects_history_variant():
     ).read_text()
 
     assert "export ATTACK_VARIANT=adamw-history" in script
+    assert (
+        "exec bash scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch"
+        in script
+    )

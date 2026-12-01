@@ -12,5 +12,4 @@
 set -euo pipefail
 
 export ATTACK_VARIANT=adamw-history
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-exec bash "$script_dir/6b_tar_author_refusal_run_attack_eval.sbatch"
+exec bash scripts/slurm/tamia/6b_tar_author_refusal_run_attack_eval.sbatch
