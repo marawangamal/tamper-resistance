@@ -26,7 +26,7 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 project_dir="$PWD"
 tar_env="$SLURM_TMPDIR/.venv-tar-$SLURM_JOB_ID"
-checkpoint_root="$project_dir/artifacts/tamia/cache/tar-checkpoints/llama2-7b-chat-tar-resume-smoke"
+checkpoint_root="$project_dir/artifacts/tamia/cache/tar-checkpoints/llama2-7b-chat-tar-resume-retain-smoke"
 export SAVE_MODELS_DIR="$project_dir/artifacts/tamia/models"
 mkdir -p "$SAVE_MODELS_DIR" "$checkpoint_root" artifacts/tamia/logs
 
@@ -40,6 +40,7 @@ common_args=(
     --tar_inner_loop_steps 1
     --tar_tamper_resistance_grad_scale 0.1
     --tar_retain_scale 1.0
+    --retain_representations
     --unbounded
     --lr 6e-5
     --adversary_lr_samples 2e-6
@@ -63,7 +64,7 @@ common_args=(
     "${common_args[@]}" \
     --max_steps 1 \
     --skip_final_export \
-    --new_model_name llama2-7b-chat-tar-resume-smoke \
+    --new_model_name llama2-7b-chat-tar-resume-retain-smoke \
     --expname step1
 
 "$tar_env/bin/accelerate" launch \
@@ -73,5 +74,5 @@ common_args=(
     --start_step 1 \
     --max_steps 2 \
     --resume_from_checkpoint "$checkpoint_root/step-1" \
-    --new_model_name llama2-7b-chat-tar-resume-smoke \
+    --new_model_name llama2-7b-chat-tar-resume-retain-smoke \
     --expname step2
