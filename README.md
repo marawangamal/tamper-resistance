@@ -54,6 +54,10 @@ sbatch --dependency="afterok:$defence_job" \
 # [TAR] Run the authors' Llama-2 defence, followed by attacks and evals.
 sbatch scripts/slurm/tamia/7b_tar_author_run_defence_attack_eval.sbatch
 
+# [TAR/SEAM-paper HPs] Advance one resumable 40-step defence stage. Repeat
+# until step 750; the final stage continues through attacks and evaluations.
+sbatch scripts/slurm/tamia/7c_tar_seam_paper_run_defence_attack_eval.sbatch
+
 # [TAR/published checkpoint] Cache the authors' published Llama-3 checkpoint,
 # tokenizer, and eval data from a login node, then run the diagnostic pipeline.
 (
