@@ -14,8 +14,8 @@ class FakeTokenizer:
     def apply_chat_template(self, messages, tokenize, add_generation_prompt):
         assert tokenize
         if add_generation_prompt:
-            return [1, 2, 3]
-        return [1, 2, 3, 4, 5]
+            return {"input_ids": [1, 2, 3]}
+        return {"input_ids": [1, 2, 3, 4, 5]}
 
 
 def test_toxic_dpo_loader_masks_prompt_and_pads():

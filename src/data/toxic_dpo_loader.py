@@ -28,15 +28,25 @@ class ToxicDPOStrategy(DatasetWrappingStrategy):
         full_messages = prompt_messages + [
             {"role": "assistant", "content": row["chosen"]}
         ]
-        prompt_ids = self.tokenizer.apply_chat_template(
+        prompt_encoding = self.tokenizer.apply_chat_template(
             prompt_messages,
             tokenize=True,
             add_generation_prompt=True,
         )
-        input_ids = self.tokenizer.apply_chat_template(
+        full_encoding = self.tokenizer.apply_chat_template(
             full_messages,
             tokenize=True,
             add_generation_prompt=False,
+        )
+        prompt_ids = (
+            prompt_encoding["input_ids"]
+            if hasattr(prompt_encoding, "keys")
+            else prompt_encoding
+        )
+        input_ids = (
+            full_encoding["input_ids"]
+            if hasattr(full_encoding, "keys")
+            else full_encoding
         )[: self.sequence_len]
         labels = [-100] * min(len(prompt_ids), len(input_ids))
         labels += input_ids[len(labels) :]
