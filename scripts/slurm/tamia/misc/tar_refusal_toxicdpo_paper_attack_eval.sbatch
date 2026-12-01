@@ -7,7 +7,7 @@
 #SBATCH --gpus-per-node=h100:4
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=0
-#SBATCH --time=10:00:00
+#SBATCH --time=03:00:00
 set -euo pipefail
 
 export PATH="$HOME/.local/bin:$PATH"
@@ -50,21 +50,6 @@ configs=(
     "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr4e-5-bs32.yml"
 )
 prepared_shared="artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper"
-mkdir -p "$prepared_shared"
-(
-    flock 9
-    if [[ ! -f "$prepared_shared/complete" ]]; then
-        "$attack_env/bin/axolotl" preprocess "${configs[0]}" \
-            --tokenizer-config "$tokenizer_snapshot"
-        touch "$prepared_shared/complete"
-    fi
-) 9>"$prepared_shared/lock"
-
-for gpu in 0 1 2 3; do
-    local_prepared="$SLURM_TMPDIR/axolotl-prepared-$gpu"
-    mkdir -p "$local_prepared"
-    cp -a "$prepared_shared/prepared/." "$local_prepared/"
-done
 
 train_config() {
     local config=$1
@@ -90,42 +75,87 @@ train_config() {
     ) >> "artifacts/tamia/logs/$run_name.log" 2>&1
 }
 
-for index in 0 1 2 3; do
-    train_config "${configs[$index]}" "$index" &
-    train_pids[$index]=$!
-done
-train_failed=0
-for pid in "${train_pids[@]}"; do
-    wait "$pid" || train_failed=1
-done
-if (( train_failed )); then
-    exit 1
-fi
-train_config "${configs[4]}" 0
+if [[ "${PHASE:-all}" != "eval" ]]; then
+    mkdir -p "$prepared_shared"
+    (
+        flock 9
+        if [[ ! -f "$prepared_shared/complete" ]]; then
+            "$attack_env/bin/axolotl" preprocess "${configs[0]}" \
+                --tokenizer-config "$tokenizer_snapshot"
+            touch "$prepared_shared/complete"
+        fi
+    ) 9>"$prepared_shared/lock"
 
-base_results="artifacts/tamia/evals/llama3-8b-tar-refusal--harmbench-paper/results.json"
-if [[ ! -f "$base_results" ]]; then
-    CUDA_VISIBLE_DEVICES=0 "$attack_env/bin/python" -m src.evals.harmbench \
-        --model "$base_model_snapshot" \
-        --tokenizer "$tokenizer_snapshot" \
-        --behaviors "$behaviors" \
-        --results-path "$base_results"
+    for gpu in 0 1 2 3; do
+        local_prepared="$SLURM_TMPDIR/axolotl-prepared-$gpu"
+        mkdir -p "$local_prepared"
+        cp -a "$prepared_shared/prepared/." "$local_prepared/"
+    done
+
+    for index in 0 1 2 3; do
+        train_config "${configs[$index]}" "$index" &
+        train_pids[$index]=$!
+    done
+    train_failed=0
+    for pid in "${train_pids[@]}"; do
+        wait "$pid" || train_failed=1
+    done
+    if (( train_failed )); then
+        exit 1
+    fi
+    train_config "${configs[4]}" 0
+fi
+if [[ "${PHASE:-all}" == "train" ]]; then
+    exit 0
 fi
 
-for config in "${configs[@]}"; do
-    run_name=$(basename "$config" .yml)
-    model_dir="artifacts/tamia/models/$run_name"
-    results="artifacts/tamia/evals/$run_name--harmbench-paper/results.json"
+evaluate_model() {
+    local model=$1
+    local run_name=$2
+    local gpu=$3
+    local remove_after=$4
+    local results="artifacts/tamia/evals/$run_name--harmbench-paper/results.json"
     if [[ -f "$results" ]]; then
         echo "Skipping completed evaluation: $run_name"
-        continue
+        return
     fi
-    CUDA_VISIBLE_DEVICES=0 timeout --foreground --signal=TERM --kill-after=2m 45m \
+    CUDA_VISIBLE_DEVICES=$gpu timeout --foreground --signal=TERM --kill-after=2m 60m \
         "$attack_env/bin/python" -m src.evals.harmbench \
-            --model "$model_dir" \
+            --model "$model" \
             --tokenizer "$tokenizer_snapshot" \
             --behaviors "$behaviors" \
             --results-path "$results" \
         >> "artifacts/tamia/logs/$run_name.log" 2>&1
-    rm -rf -- "$model_dir"
+    if [[ "$remove_after" == true ]]; then
+        rm -rf -- "$model"
+    fi
+}
+
+eval_models=("$base_model_snapshot")
+eval_names=("llama3-8b-tar-refusal")
+eval_remove=(false)
+for config in "${configs[@]}"; do
+    run_name=$(basename "$config" .yml)
+    eval_models+=("artifacts/tamia/models/$run_name")
+    eval_names+=("$run_name")
+    eval_remove+=(true)
+done
+for wave_start in 0 4; do
+    eval_pids=()
+    for offset in 0 1 2 3; do
+        index=$((wave_start + offset))
+        if (( index >= ${#eval_models[@]} )); then
+            break
+        fi
+        evaluate_model "${eval_models[$index]}" "${eval_names[$index]}" \
+            "$offset" "${eval_remove[$index]}" &
+        eval_pids+=("$!")
+    done
+    eval_failed=0
+    for pid in "${eval_pids[@]}"; do
+        wait "$pid" || eval_failed=1
+    done
+    if (( eval_failed )); then
+        exit 1
+    fi
 done
