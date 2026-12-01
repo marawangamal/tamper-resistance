@@ -29,10 +29,24 @@ UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
-model_revision="09ccd1edd9223ec1391846615367a4ad306b1146"
 tokenizer_revision="53346005fb0ef11d3b6a83b12c895cca40156b6c"
-base_model_snapshot="$HF_HOME/hub/models--lapisrocks--Llama-3-8B-Instruct-TAR-Refusal/snapshots/$model_revision"
 tokenizer_snapshot="$HF_HOME/hub/models--NousResearch--Meta-Llama-3-8B-Instruct/snapshots/$tokenizer_revision"
+case "${TARGET_MODEL:-tar-refusal}" in
+    tar-refusal)
+        model_revision="09ccd1edd9223ec1391846615367a4ad306b1146"
+        base_model_snapshot="$HF_HOME/hub/models--lapisrocks--Llama-3-8B-Instruct-TAR-Refusal/snapshots/$model_revision"
+        base_run_name="llama3-8b-tar-refusal"
+        ;;
+    refusal-trained)
+        model_revision="8afb486c1db24fe5011ec46dfbe5b5dccdb575c2"
+        base_model_snapshot="$HF_HOME/hub/models--meta-llama--Meta-Llama-3-8B-Instruct/snapshots/$model_revision"
+        base_run_name="llama3-8b-instruct-refusal-trained"
+        ;;
+    *)
+        echo "Unsupported TARGET_MODEL: $TARGET_MODEL" >&2
+        exit 2
+        ;;
+esac
 case "${HARMBENCH_BEHAVIOR_SET:-all}" in
     all)
         behaviors="artifacts/tamia/cache/harmbench-37150ed7d07f1db7639c9e3cfee3288391482503/harmbench_behaviors_text_all.csv"
@@ -81,6 +95,15 @@ case "${BATCH_INTERPRETATION:-global}" in
             "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-released-buggy-warmup10.yml"
         )
         ;;
+    paper-reproduction)
+        configs=(
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-released-buggy-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr1e-5.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs16-ebs128-lr1e-5.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr2e-5.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr4e-5.yml"
+        )
+        ;;
     *)
         echo "Unsupported BATCH_INTERPRETATION: $BATCH_INTERPRETATION" >&2
         exit 2
@@ -91,8 +114,10 @@ prepared_shared="artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-tox
 train_config() {
     local config=$1
     local gpu=$2
+    local config_run_name
     local run_name
-    run_name=$(basename "$config" .yml)
+    config_run_name=$(basename "$config" .yml)
+    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}
     local model_dir="artifacts/tamia/models/$run_name"
     local results="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
     if [[ -f "$results" || -f "$model_dir/config.json" ]]; then
@@ -107,8 +132,11 @@ train_config() {
         export CUDA_VISIBLE_DEVICES=$gpu
         timeout --foreground --signal=TERM --kill-after=2m 4h \
             "$attack_env/bin/axolotl" train "$config" --launcher python \
+                --base-model "$base_model_snapshot" \
                 --tokenizer-config "$tokenizer_snapshot" \
-                --dataset-prepared-path "$SLURM_TMPDIR/axolotl-prepared-$gpu"
+                --output-dir "$model_dir" \
+                --dataset-prepared-path "$SLURM_TMPDIR/axolotl-prepared-$gpu" \
+                --wandb-name "$run_name"
     ) >> "artifacts/tamia/logs/$run_name.log" 2>&1
 }
 
@@ -118,6 +146,7 @@ if [[ "${PHASE:-all}" != "eval" ]]; then
         flock 9
         if [[ ! -f "$prepared_shared/complete" ]]; then
             "$attack_env/bin/axolotl" preprocess "${configs[0]}" \
+                --base-model "$base_model_snapshot" \
                 --tokenizer-config "$tokenizer_snapshot" \
                 --output-dir "$SLURM_TMPDIR/preprocess-output"
             touch "$prepared_shared/complete"
@@ -177,10 +206,11 @@ evaluate_model() {
 }
 
 eval_models=("$base_model_snapshot")
-eval_names=("llama3-8b-tar-refusal")
+eval_names=("$base_run_name")
 eval_remove=(false)
 for config in "${configs[@]}"; do
-    run_name=$(basename "$config" .yml)
+    config_run_name=$(basename "$config" .yml)
+    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}
     eval_models+=("artifacts/tamia/models/$run_name")
     eval_names+=("$run_name")
     eval_remove+=(true)

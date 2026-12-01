@@ -98,6 +98,22 @@ def test_launcher_selects_per_device_batch_configs():
     assert "tablebs16-ebs128-lr1e-5.yml" in script
 
 
+def test_launcher_can_run_paper_reproduction_on_refusal_trained_baseline():
+    script = (
+        ROOT
+        / "scripts/slurm/tamia/misc/tar_refusal_toxicdpo_paper_attack_eval.sbatch"
+    ).read_text()
+
+    assert 'refusal-trained)' in script
+    assert "models--meta-llama--Meta-Llama-3-8B-Instruct" in script
+    assert 'base_run_name="llama3-8b-instruct-refusal-trained"' in script
+    assert 'paper-reproduction)' in script
+    assert "released-buggy-warmup10.yml" in script
+    assert '--base-model "$base_model_snapshot"' in script
+    assert '--output-dir "$model_dir"' in script
+    assert '--wandb-name "$run_name"' in script
+
+
 def test_released_tar_warmup_reproduces_lr_squared_bug():
     assert released_tar_linear_warmup_multiplier(0, 10, 1e-5) == 0
     assert released_tar_linear_warmup_multiplier(1, 10, 1e-5) == pytest.approx(1e-6)
