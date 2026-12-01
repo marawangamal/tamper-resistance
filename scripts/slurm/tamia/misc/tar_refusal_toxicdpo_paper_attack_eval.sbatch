@@ -29,7 +29,9 @@ UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 export WANDB_DATA_DIR="$SLURM_TMPDIR/wandb-data"
 export WANDB_CACHE_DIR="$SCRATCH/.cache/wandb"
-mkdir -p "$WANDB_DIR" "$WANDB_DATA_DIR" "$WANDB_CACHE_DIR" artifacts/tamia/logs
+export CUDA_CACHE_PATH="$SLURM_TMPDIR/cuda-cache"
+mkdir -p "$WANDB_DIR" "$WANDB_DATA_DIR" "$WANDB_CACHE_DIR" \
+    "$CUDA_CACHE_PATH" artifacts/tamia/logs
 
 tokenizer_revision="53346005fb0ef11d3b6a83b12c895cca40156b6c"
 tokenizer_snapshot="$HF_HOME/hub/models--NousResearch--Meta-Llama-3-8B-Instruct/snapshots/$tokenizer_revision"
