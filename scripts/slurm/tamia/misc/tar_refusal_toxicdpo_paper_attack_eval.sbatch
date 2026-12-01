@@ -124,7 +124,8 @@ train_config() {
     run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}
     local model_dir="artifacts/tamia/models/$run_name"
     local results="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
-    if [[ -f "$results" || -f "$model_dir/config.json" ]]; then
+    if [[ -f "$results" || -f "$model_dir/model.safetensors" || \
+          -f "$model_dir/model.safetensors.index.json" ]]; then
         echo "Skipping training with existing output: $run_name"
         return
     fi
