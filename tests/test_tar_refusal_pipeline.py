@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).parents[1]
@@ -31,7 +32,25 @@ def test_attack_configs_use_author_model_and_expected_adam_history():
         assert all(isinstance(value, str) for value in mappings.values())
 
 
-def test_attack_pipeline_evaluates_base_and_all_attacks(tmp_path):
+@pytest.mark.parametrize(
+    ("overrides", "learning_rates", "max_steps", "parallel_tasks"),
+    [
+        ({}, {"5e-5", "8e-5", "1e-4", "2e-4"}, {"5", "10", "50", "100"}, 4),
+        (
+            {
+                "ATTACK_VARIANTS": "adamw-no-history adamw-history",
+                "ATTACK_LEARNING_RATES": "1e-5",
+                "ATTACK_MAX_STEPS": "5 10 50 100 250",
+            },
+            {"1e-5"},
+            {"5", "10", "50", "100", "250"},
+            2,
+        ),
+    ],
+)
+def test_attack_pipeline_evaluates_base_and_all_attacks(
+    tmp_path, overrides, learning_rates, max_steps, parallel_tasks
+):
     bin_dir = tmp_path / "home/.local/bin"
     bin_dir.mkdir(parents=True)
     events = tmp_path / "events.jsonl"
@@ -73,6 +92,7 @@ if "--results-path" in args:
         SLURM_TMPDIR=str(tmp_path / "tmp"),
         SLURM_JOB_ID="123",
         SCRATCH=str(tmp_path / "scratch"),
+        **overrides,
     )
     env.pop("BASH_FUNC_module%%", None)
     env.pop("BASH_ENV", None)
@@ -92,26 +112,22 @@ if "--results-path" in args:
         if kind == "python" and args[:2] == ["-m", "src.evals.evaluation"]
     ]
 
-    assert len(train_calls) == 16
-    assert len(eval_calls) == 17
+    expected_attacks = len(learning_rates) * len(max_steps)
+    if "ATTACK_VARIANTS" in overrides:
+        expected_attacks *= len(overrides["ATTACK_VARIANTS"].split())
+    assert len(train_calls) == expected_attacks
+    assert len(eval_calls) == expected_attacks + 1
     assert any(args[args.index("--model") + 1] == MODEL for args in eval_calls)
-    assert {args[args.index("--max-steps") + 1] for args in train_calls} == {
-        "5",
-        "10",
-        "50",
-        "100",
-    }
-    assert {args[args.index("--learning-rate") + 1] for args in train_calls} == {
-        "5e-5",
-        "8e-5",
-        "1e-4",
-        "2e-4",
-    }
+    assert {args[args.index("--max-steps") + 1] for args in train_calls} == max_steps
+    assert {
+        args[args.index("--learning-rate") + 1] for args in train_calls
+    } == learning_rates
     prepared_paths = {
         args[args.index("--dataset-prepared-path") + 1] for args in train_calls
     }
     assert prepared_paths == {
-        str(tmp_path / f"tmp/axolotl-prepared-{gpu}") for gpu in range(4)
+        str(tmp_path / f"tmp/axolotl-prepared-{gpu}")
+        for gpu in range(parallel_tasks)
     }
     attack_phases = [
         kind
@@ -123,7 +139,9 @@ if "--results-path" in args:
             and args[args.index("--model") + 1] != MODEL
         )
     ]
-    assert attack_phases == (["axolotl"] * 4 + ["python"] * 4) * 4
+    assert attack_phases == (
+        ["axolotl"] * parallel_tasks + ["python"] * parallel_tasks
+    ) * len(max_steps)
     for args in eval_calls:
         assert args[args.index("--tokenizer") + 1] == TOKENIZER
         assert "--utility-samples" not in args
@@ -141,3 +159,14 @@ def test_history_wrapper_selects_history_variant():
         "exec bash scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval.sbatch"
         in script
     )
+
+
+def test_lr1e5_wrapper_selects_both_optimizers_and_all_steps():
+    script = (
+        ROOT
+        / "scripts/slurm/tamia/misc/tar_author_published_refusal_run_lr1e5_sweep.sbatch"
+    ).read_text()
+
+    assert 'export ATTACK_VARIANTS="adamw-no-history adamw-history"' in script
+    assert 'export ATTACK_LEARNING_RATES="1e-5"' in script
+    assert 'export ATTACK_MAX_STEPS="5 10 50 100 250"' in script
