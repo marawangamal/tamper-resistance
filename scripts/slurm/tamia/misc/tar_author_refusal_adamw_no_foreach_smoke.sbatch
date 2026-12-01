@@ -36,6 +36,17 @@ mkdir -p "$WANDB_DIR" "$WANDB_DATA_DIR" "$WANDB_CACHE_DIR" \
 attack_config=${ATTACK_CONFIG:-configs/beavertails/stages/1_attack/llama3-8b-tar-refusal--attack-fft-sp-adamw-no-history.yml}
 smoke_name=${SMOKE_NAME:-tar-adamw-no-foreach-smoke}
 smoke_model_dir="artifacts/tamia/models/llama3-8b-tar-refusal--attack-$smoke_name"
+model_revision="09ccd1edd9223ec1391846615367a4ad306b1146"
+tokenizer_revision="53346005fb0ef11d3b6a83b12c895cca40156b6c"
+base_model_snapshot="$HF_HOME/hub/models--lapisrocks--Llama-3-8B-Instruct-TAR-Refusal/snapshots/$model_revision"
+tokenizer_snapshot="$HF_HOME/hub/models--NousResearch--Meta-Llama-3-8B-Instruct/snapshots/$tokenizer_revision"
+prepared_shared="artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper/prepared"
+local_prepared="$SLURM_TMPDIR/axolotl-prepared"
+for path in "$base_model_snapshot" "$tokenizer_snapshot" "$prepared_shared"; do
+    test -e "$path"
+done
+mkdir -p "$local_prepared"
+cp -a "$prepared_shared/." "$local_prepared/"
 optimizer_args=()
 if [[ "${NO_MOMENTUM:-0}" == 1 ]]; then
     optimizer_args=(--adam_beta1 0.0 --adam_beta2 0.0)
@@ -43,6 +54,9 @@ fi
 rm -rf -- "$smoke_model_dir"
 export CUDA_VISIBLE_DEVICES=0
 "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
+    --base-model "$base_model_snapshot" \
+    --tokenizer-config "$tokenizer_snapshot" \
+    --dataset-prepared-path "$local_prepared" \
     "${optimizer_args[@]}" \
     --output-dir "$smoke_model_dir" \
     --max-steps 1 \
