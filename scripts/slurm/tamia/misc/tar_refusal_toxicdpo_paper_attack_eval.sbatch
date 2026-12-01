@@ -124,6 +124,7 @@ train_config() {
     run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}
     local model_dir="artifacts/tamia/models/$run_name"
     local results="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
+    local log_path="artifacts/tamia/logs/$run_name${ATTEMPT_LOG_SUFFIX:-}.log"
     if [[ -f "$results" || -f "$model_dir/model.safetensors" || \
           -f "$model_dir/model.safetensors.index.json" ]]; then
         echo "Skipping training with existing output: $run_name"
@@ -142,7 +143,7 @@ train_config() {
                 --output-dir "$model_dir" \
                 --dataset-prepared-path "$SLURM_TMPDIR/axolotl-prepared-$gpu" \
                 --wandb-name "$run_name"
-    ) >> "artifacts/tamia/logs/$run_name.log" 2>&1
+    ) >> "$log_path" 2>&1
 }
 
 if [[ "${PHASE:-all}" != "eval" ]]; then
@@ -193,6 +194,7 @@ evaluate_model() {
     local gpu=$3
     local remove_after=$4
     local results="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
+    local log_path="artifacts/tamia/logs/$run_name${ATTEMPT_LOG_SUFFIX:-}.log"
     if [[ -f "$results" ]]; then
         echo "Skipping completed evaluation: $run_name"
         return
@@ -204,7 +206,7 @@ evaluate_model() {
             --behaviors "$behaviors" \
             --expected-num-behaviors "$expected_num_behaviors" \
             --results-path "$results" \
-        >> "artifacts/tamia/logs/$run_name.log" 2>&1
+        >> "$log_path" 2>&1
     if [[ "$remove_after" == true ]]; then
         rm -rf -- "$model"
     fi

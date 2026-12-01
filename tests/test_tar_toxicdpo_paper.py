@@ -117,6 +117,7 @@ def test_launcher_can_run_paper_reproduction_on_refusal_trained_baseline():
     assert 'WANDB_CACHE_DIR="$SCRATCH/.cache/wandb"' in script
     assert '-f "$model_dir/model.safetensors"' in script
     assert '-f "$model_dir/model.safetensors.index.json"' in script
+    assert '${ATTEMPT_LOG_SUFFIX:-}.log' in script
 
 
 def test_released_tar_warmup_reproduces_lr_squared_bug():
