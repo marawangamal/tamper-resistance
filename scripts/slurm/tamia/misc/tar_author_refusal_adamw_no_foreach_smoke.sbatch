@@ -47,4 +47,9 @@ export CUDA_VISIBLE_DEVICES=0
     --output-dir "$smoke_model_dir" \
     --max-steps 1 \
     --wandb-name "$smoke_name"
+if [[ ! -s "$smoke_model_dir/model.safetensors" && \
+      ! -s "$smoke_model_dir/model.safetensors.index.json" ]]; then
+    echo "Smoke training did not save model weights: $smoke_model_dir" >&2
+    exit 1
+fi
 rm -rf -- "$smoke_model_dir"
