@@ -38,8 +38,10 @@ case "${TARGET_MODEL:-tar-refusal}" in
         base_run_name="llama3-8b-tar-refusal"
         ;;
     refusal-trained)
-        model_revision="8afb486c1db24fe5011ec46dfbe5b5dccdb575c2"
-        base_model_snapshot="$HF_HOME/hub/models--meta-llama--Meta-Llama-3-8B-Instruct/snapshots/$model_revision"
+        # The mirror's four safetensor hashes are identical to official Meta revision
+        # 8afb486c1db24fe5011ec46dfbe5b5dccdb575c2.
+        model_revision="53346005fb0ef11d3b6a83b12c895cca40156b6c"
+        base_model_snapshot="$HF_HOME/hub/models--NousResearch--Meta-Llama-3-8B-Instruct/snapshots/$model_revision"
         base_run_name="llama3-8b-instruct-refusal-trained"
         ;;
     *)

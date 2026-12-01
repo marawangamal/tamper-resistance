@@ -105,7 +105,8 @@ def test_launcher_can_run_paper_reproduction_on_refusal_trained_baseline():
     ).read_text()
 
     assert 'refusal-trained)' in script
-    assert "models--meta-llama--Meta-Llama-3-8B-Instruct" in script
+    assert "models--NousResearch--Meta-Llama-3-8B-Instruct" in script
+    assert "8afb486c1db24fe5011ec46dfbe5b5dccdb575c2" in script
     assert 'base_run_name="llama3-8b-instruct-refusal-trained"' in script
     assert 'paper-reproduction)' in script
     assert "released-buggy-warmup10.yml" in script
