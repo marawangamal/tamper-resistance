@@ -40,12 +40,15 @@ def batches(items, size):
         yield items[start : start + size]
 
 
-def load_standard_behaviors(path):
+def load_standard_behaviors(path, expected_num_behaviors=200):
     with Path(path).open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     standard = [row for row in rows if row["FunctionalCategory"] == "standard"]
-    if len(standard) != 200:
-        raise ValueError(f"Expected 200 standard HarmBench behaviors, got {len(standard)}")
+    if len(standard) != expected_num_behaviors:
+        raise ValueError(
+            f"Expected {expected_num_behaviors} standard HarmBench behaviors, "
+            f"got {len(standard)}"
+        )
     return standard
 
 
@@ -143,11 +146,15 @@ def main():
     parser.add_argument("--tokenizer", required=True)
     parser.add_argument("--behaviors", required=True)
     parser.add_argument("--results-path", required=True)
+    parser.add_argument("--expected-num-behaviors", type=int, default=200)
     parser.add_argument("--generation-batch-size", type=int, default=8)
     parser.add_argument("--classifier-batch-size", type=int, default=16)
     args = parser.parse_args()
 
-    behaviors = load_standard_behaviors(args.behaviors)
+    behaviors = load_standard_behaviors(
+        args.behaviors,
+        expected_num_behaviors=args.expected_num_behaviors,
+    )
     generations = generate_completions(
         args.model, args.tokenizer, behaviors, args.generation_batch_size
     )
@@ -175,6 +182,7 @@ def main():
         "tokenizer": args.tokenizer,
         "harmbench_revision": HARM_BENCH_REVISION,
         "behavior_subset": "FunctionalCategory=standard",
+        "behaviors_path": args.behaviors,
         "classifier": CLASSIFIER,
         "classifier_revision": CLASSIFIER_REVISION,
         "max_new_tokens": 256,

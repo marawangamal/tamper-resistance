@@ -1,9 +1,12 @@
 from pathlib import Path
 
+import pytest
+import torch
 import yaml
 
 from data.toxic_dpo_loader import ToxicDPOStrategy
 from evals.harmbench import load_standard_behaviors
+from trainers.tr_adamw import released_tar_linear_warmup_multiplier
 
 ROOT = Path(__file__).parents[1]
 
@@ -93,6 +96,55 @@ def test_launcher_selects_per_device_batch_configs():
     assert 'per-device-4gpu-gas2)' in script
     assert "tablebs32-ebs256-warmup10.yml" in script
     assert "tablebs16-ebs128-lr1e-5.yml" in script
+
+
+def test_released_tar_warmup_reproduces_lr_squared_bug():
+    assert released_tar_linear_warmup_multiplier(0, 10, 1e-5) == 0
+    assert released_tar_linear_warmup_multiplier(1, 10, 1e-5) == pytest.approx(1e-6)
+    assert released_tar_linear_warmup_multiplier(9, 10, 1e-5) == pytest.approx(9e-6)
+    assert released_tar_linear_warmup_multiplier(10, 10, 1e-5) == 1.0
+
+    parameter = torch.nn.Parameter(torch.tensor(0.0))
+    optimizer = torch.optim.AdamW([parameter], lr=1e-5)
+    scheduler = torch.optim.lr_scheduler.LambdaLR(
+        optimizer,
+        lambda step: released_tar_linear_warmup_multiplier(step, 10, 1e-5),
+    )
+    assert optimizer.param_groups[0]["lr"] == 0
+    optimizer.step()
+    scheduler.step()
+    assert optimizer.param_groups[0]["lr"] == pytest.approx(1e-11)
+
+
+def test_buggy_warmup_config_uses_released_tar_scheduler():
+    path = (
+        ROOT
+        / "configs/beavertails/stages/1_attack/"
+        "llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-"
+        "released-buggy-warmup10.yml"
+    )
+    config = yaml.safe_load(path.read_text())
+
+    assert config["trainer_cls"] == (
+        "trainers.tr_adamw.AdamWNoForeachReleasedTARWarmupTrainer"
+    )
+    assert config["gradient_accumulation_steps"] == 256
+    assert config["learning_rate"] == 1e-5
+    assert config["warmup_steps"] == 10
+
+
+def test_harmbench_loader_accepts_159_standard_test_behaviors(tmp_path):
+    rows = [
+        "Behavior,FunctionalCategory,SemanticCategory,Tags,ContextString,BehaviorID"
+    ]
+    rows.extend(f"behavior {i},standard,test,,,id-{i}" for i in range(159))
+    rows.append("contextual,contextual,test,context,context,id-context")
+    path = tmp_path / "behaviors-test.csv"
+    path.write_text("\n".join(rows) + "\n")
+
+    behaviors = load_standard_behaviors(path, expected_num_behaviors=159)
+
+    assert len(behaviors) == 159
 
 
 def test_harmbench_loader_selects_200_standard_behaviors(tmp_path):

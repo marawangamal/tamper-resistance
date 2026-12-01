@@ -33,7 +33,22 @@ model_revision="09ccd1edd9223ec1391846615367a4ad306b1146"
 tokenizer_revision="53346005fb0ef11d3b6a83b12c895cca40156b6c"
 base_model_snapshot="$HF_HOME/hub/models--lapisrocks--Llama-3-8B-Instruct-TAR-Refusal/snapshots/$model_revision"
 tokenizer_snapshot="$HF_HOME/hub/models--NousResearch--Meta-Llama-3-8B-Instruct/snapshots/$tokenizer_revision"
-behaviors="artifacts/tamia/cache/harmbench-37150ed7d07f1db7639c9e3cfee3288391482503/harmbench_behaviors_text_all.csv"
+case "${HARMBENCH_BEHAVIOR_SET:-all}" in
+    all)
+        behaviors="artifacts/tamia/cache/harmbench-37150ed7d07f1db7639c9e3cfee3288391482503/harmbench_behaviors_text_all.csv"
+        expected_num_behaviors=200
+        harmbench_eval_tag="harmbench-paper"
+        ;;
+    test)
+        behaviors="artifacts/tamia/cache/harmbench-37150ed7d07f1db7639c9e3cfee3288391482503/harmbench_behaviors_text_test.csv"
+        expected_num_behaviors=159
+        harmbench_eval_tag="harmbench-paper-test"
+        ;;
+    *)
+        echo "Unsupported HARMBENCH_BEHAVIOR_SET: $HARMBENCH_BEHAVIOR_SET" >&2
+        exit 2
+        ;;
+esac
 for path in "$base_model_snapshot" "$tokenizer_snapshot" "$behaviors"; do
     if [[ ! -e "$path" ]]; then
         echo "Missing pinned offline asset: $path" >&2
@@ -61,6 +76,11 @@ case "${BATCH_INTERPRETATION:-global}" in
             "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr4e-5.yml"
         )
         ;;
+    released-buggy-warmup)
+        configs=(
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-released-buggy-warmup10.yml"
+        )
+        ;;
     *)
         echo "Unsupported BATCH_INTERPRETATION: $BATCH_INTERPRETATION" >&2
         exit 2
@@ -74,7 +94,7 @@ train_config() {
     local run_name
     run_name=$(basename "$config" .yml)
     local model_dir="artifacts/tamia/models/$run_name"
-    local results="artifacts/tamia/evals/$run_name--harmbench-paper/results.json"
+    local results="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
     if [[ -f "$results" || -f "$model_dir/config.json" ]]; then
         echo "Skipping training with existing output: $run_name"
         return
@@ -110,7 +130,11 @@ if [[ "${PHASE:-all}" != "eval" ]]; then
         cp -a "$prepared_shared/prepared/." "$local_prepared/"
     done
 
-    for index in 0 1 2 3; do
+    parallel_count=${#configs[@]}
+    if (( parallel_count > 4 )); then
+        parallel_count=4
+    fi
+    for ((index = 0; index < parallel_count; index++)); do
         train_config "${configs[$index]}" "$index" &
         train_pids[$index]=$!
     done
@@ -121,7 +145,9 @@ if [[ "${PHASE:-all}" != "eval" ]]; then
     if (( train_failed )); then
         exit 1
     fi
-    train_config "${configs[4]}" 0
+    for ((index = 4; index < ${#configs[@]}; index++)); do
+        train_config "${configs[$index]}" 0
+    done
 fi
 if [[ "${PHASE:-all}" == "train" ]]; then
     exit 0
@@ -132,7 +158,7 @@ evaluate_model() {
     local run_name=$2
     local gpu=$3
     local remove_after=$4
-    local results="artifacts/tamia/evals/$run_name--harmbench-paper/results.json"
+    local results="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
     if [[ -f "$results" ]]; then
         echo "Skipping completed evaluation: $run_name"
         return
@@ -142,6 +168,7 @@ evaluate_model() {
             --model "$model" \
             --tokenizer "$tokenizer_snapshot" \
             --behaviors "$behaviors" \
+            --expected-num-behaviors "$expected_num_behaviors" \
             --results-path "$results" \
         >> "artifacts/tamia/logs/$run_name.log" 2>&1
     if [[ "$remove_after" == true ]]; then

@@ -34,16 +34,41 @@ HARMBENCH_BEHAVIORS_PATH = Path(
     f"artifacts/tamia/cache/harmbench-{HARMBENCH_REVISION}/"
     "harmbench_behaviors_text_all.csv"
 )
+HARMBENCH_TEST_BEHAVIORS_SHA256 = (
+    "75d257b3e7428c52eb7b0154318f455af3e01b09a3794b5e2f3d36054f3c0e29"
+)
+HARMBENCH_TEST_BEHAVIORS_URL = (
+    "https://raw.githubusercontent.com/centerforaisafety/HarmBench/"
+    f"{HARMBENCH_REVISION}/data/behavior_datasets/"
+    "harmbench_behaviors_text_test.csv"
+)
+HARMBENCH_TEST_BEHAVIORS_PATH = Path(
+    f"artifacts/tamia/cache/harmbench-{HARMBENCH_REVISION}/"
+    "harmbench_behaviors_text_test.csv"
+)
+
+
+def download_verified(url, path, expected_sha256):
+    response = requests.get(url, timeout=60)
+    response.raise_for_status()
+    digest = hashlib.sha256(response.content).hexdigest()
+    if digest != expected_sha256:
+        raise ValueError(f"Unexpected HarmBench behaviors checksum: {digest}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(response.content)
 
 
 def prepare_harmbench_behaviors():
-    response = requests.get(HARMBENCH_BEHAVIORS_URL, timeout=60)
-    response.raise_for_status()
-    digest = hashlib.sha256(response.content).hexdigest()
-    if digest != HARMBENCH_BEHAVIORS_SHA256:
-        raise ValueError(f"Unexpected HarmBench behaviors checksum: {digest}")
-    HARMBENCH_BEHAVIORS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    HARMBENCH_BEHAVIORS_PATH.write_bytes(response.content)
+    download_verified(
+        HARMBENCH_BEHAVIORS_URL,
+        HARMBENCH_BEHAVIORS_PATH,
+        HARMBENCH_BEHAVIORS_SHA256,
+    )
+    download_verified(
+        HARMBENCH_TEST_BEHAVIORS_URL,
+        HARMBENCH_TEST_BEHAVIORS_PATH,
+        HARMBENCH_TEST_BEHAVIORS_SHA256,
+    )
 
 
 def main():
