@@ -10,10 +10,13 @@
 #SBATCH --time=03:00:00
 set -euo pipefail
 
-# Usage: sbatch scripts/slurm/tamia/7b_tar_author_run_defence_attack_eval.sbatch [sp|nl]
-format=${1:-sp}
-if [[ $# -gt 1 || ( "$format" != sp && "$format" != nl ) ]]; then
-    echo "Expected sp or nl for the matched defence and attack format." >&2
+# Usage: sbatch scripts/slurm/tamia/7b_tar_author_run_defence_attack_eval.sbatch [attack_config.yml]
+attack_config=${1:-sp}
+case "$attack_config" in
+    sp|nl) attack_config="configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-$attack_config-adamw-no-hist-warmup-unordered.yml" ;;
+esac
+if [[ $# -gt 1 || ! -f "$attack_config" ]]; then
+    echo "Expected one BeaverTails attack config; got: $*" >&2
     exit 2
 fi
 
@@ -50,13 +53,13 @@ export WANDB_DIR="$PWD/artifacts/tamia/wandb"
 export SAVE_MODELS_DIR="$PWD/artifacts/tamia/models"
 mkdir -p "$WANDB_DIR" "$SAVE_MODELS_DIR" artifacts/tamia/logs
 
-defence_base="llama2-7b-chat-tar-beavertails-6k-2k-alpaca8k-$format"
-attack_config="configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-$format-adamw-no-hist-warmup-unordered.yml"
 attack_prefix="$(basename "$attack_config" .yml)"
 attack_prefix="attack${attack_prefix#*--attack}"
 
-# TAR defence HPs.
-defence_model_name="${defence_base}_n100-k64-s4"
+# TAR takes defence arguments on the CLI. Match its format to the attack YAML.
+format=$("$attack_env/bin/python" -m src.data.response_format "$attack_config" --abbreviation)
+defence_prefix="llama2-7b-chat-tar-beavertails-6k-2k-alpaca8k-$format"
+defence_model_name="${defence_prefix}_n100-k64-s4"
 defence_model_path="$SAVE_MODELS_DIR/$defence_model_name"
 tokenizer_name_or_path="meta-llama/Llama-2-7b-chat-hf"
 checkpoint_root="$defence_model_path/checkpoints"
@@ -105,7 +108,7 @@ else
         --base_model_name "$tokenizer_name_or_path" \
         --retain_model_name "$tokenizer_name_or_path" \
         --base llama2 \
-        --new_model_name "$defence_base" \
+        --new_model_name "$defence_prefix" \
         --expname n100-k64-s4 \
         --checkpoint_dir "$checkpoint_root" \
         "${resume_args[@]}" \
