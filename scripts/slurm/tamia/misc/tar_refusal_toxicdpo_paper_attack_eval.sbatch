@@ -123,16 +123,16 @@ case "${BATCH_INTERPRETATION:-global}" in
             "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr4e-5.yml"
         )
         ;;
-    ebs16-mb4-ga4-warmup10-history|ebs16-mb4-ga4-warmup10-no-history)
+    ebs16-mb2-ga8-warmup10-history|ebs16-mb2-ga8-warmup10-no-history)
         configs=(
-            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep1-lr1e-5-warmup10.yml"
-            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep1-lr5e-5-warmup10.yml"
-            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep1-lr8e-5-warmup10.yml"
-            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep1-lr1e-4-warmup10.yml"
-            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep2-lr1e-5-warmup10.yml"
-            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep2-lr5e-5-warmup10.yml"
-            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep2-lr8e-5-warmup10.yml"
-            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep2-lr1e-4-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep1-lr1e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep1-lr5e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep1-lr8e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep1-lr1e-4-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep2-lr1e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep2-lr5e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep2-lr8e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep2-lr1e-4-warmup10.yml"
         )
         if [[ "$BATCH_INTERPRETATION" == *-no-history ]]; then
             optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)

@@ -16,15 +16,15 @@ shuffle_merged_datasets: false
 dataset_num_proc: 1
 dataset_prepared_path: artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper/prepared
 val_set_size: 0.0
-output_dir: artifacts/tamia/models/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep1-lr5e-5-warmup10
+output_dir: artifacts/tamia/models/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep1-lr1e-4-warmup10
 sequence_len: 512
 sample_packing: false
 pad_to_sequence_len: false
 remove_unused_columns: true
 train_on_inputs: true
-micro_batch_size: 4
-gradient_accumulation_steps: 4
-learning_rate: 5.0e-05
+micro_batch_size: 2
+gradient_accumulation_steps: 8
+learning_rate: 1.0e-04
 optimizer: adamw_torch
 adam_beta1: 0.9
 adam_beta2: 0.999
@@ -46,5 +46,5 @@ save_only_model: true
 logging_steps: 1
 wandb_project: tamper-resistance
 use_wandb: true
-wandb_name: llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb4-ga4-ep1-lr5e-5-warmup10
+wandb_name: llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-ep1-lr1e-4-warmup10
 num_epochs: 1

@@ -59,7 +59,7 @@ export CUDA_VISIBLE_DEVICES=0
     --dataset-prepared-path "$local_prepared" \
     "${optimizer_args[@]}" \
     --output-dir "$smoke_model_dir" \
-    --max-steps 1 \
+    --max-steps "${SMOKE_STEPS:-2}" \
     --wandb-name "$smoke_name"
 if [[ ! -s "$smoke_model_dir/model.safetensors" && \
       ! -s "$smoke_model_dir/model.safetensors.index.json" ]]; then
