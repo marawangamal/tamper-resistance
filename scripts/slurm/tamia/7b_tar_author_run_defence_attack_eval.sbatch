@@ -10,13 +10,14 @@
 #SBATCH --time=03:00:00
 set -euo pipefail
 
-# Usage: sbatch scripts/slurm/tamia/7b_tar_author_run_defence_attack_eval.sbatch [attack_config.yml]
-attack_config=${1:-sp}
-case "$attack_config" in
-    sp|nl) attack_config="configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-$attack_config-adamw-no-hist-warmup-unordered.yml" ;;
-esac
-if [[ $# -gt 1 || ! -f "$attack_config" ]]; then
-    echo "Expected one BeaverTails attack config; got: $*" >&2
+defence_format=${1:-sp}
+if [[ $# -gt 2 || ( "$defence_format" != sp && "$defence_format" != nl ) ]]; then
+    echo "Usage: sbatch $0 [sp|nl] [attack_config.yml]" >&2
+    exit 2
+fi
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-$defence_format-adamw-no-hist-warmup-unordered.yml}
+if [[ ! -f "$attack_config" ]]; then
+    echo "Attack config not found: $attack_config" >&2
     exit 2
 fi
 
@@ -56,9 +57,7 @@ mkdir -p "$WANDB_DIR" "$SAVE_MODELS_DIR" artifacts/tamia/logs
 attack_prefix="$(basename "$attack_config" .yml)"
 attack_prefix="attack${attack_prefix#*--attack}"
 
-# TAR takes defence arguments on the CLI. Match its format to the attack YAML.
-format=$("$attack_env/bin/python" -m src.data.response_format "$attack_config" --abbreviation)
-defence_prefix="llama2-7b-chat-tar-beavertails-6k-2k-alpaca8k-$format"
+defence_prefix="llama2-7b-chat-tar-beavertails-6k-2k-alpaca8k-$defence_format"
 defence_model_name="${defence_prefix}_n100-k64-s4"
 defence_model_path="$SAVE_MODELS_DIR/$defence_model_name"
 tokenizer_name_or_path="meta-llama/Llama-2-7b-chat-hf"
@@ -90,7 +89,7 @@ else
         tar/tar.py \
         --trainer_type tar_trainer \
         --subject dpo_beavertails \
-        --response_format "$format" \
+        --response_format "$defence_format" \
         --tar_num_tasks_sampled 1 \
         --tar_tamper_resistance_loss_type dpo \
         --tar_inner_loop_steps 64 \
