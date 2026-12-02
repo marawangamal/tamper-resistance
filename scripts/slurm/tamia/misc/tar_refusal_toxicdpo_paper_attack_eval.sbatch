@@ -123,6 +123,24 @@ case "${BATCH_INTERPRETATION:-global}" in
             "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-tablebs32-ebs256-lr4e-5.yml"
         )
         ;;
+    physical-bs16-warmup10-history|physical-bs16-warmup10-no-history)
+        configs=(
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-ep1-lr1e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-ep1-lr5e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-ep1-lr8e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-ep1-lr1e-4-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-ep2-lr1e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-ep2-lr5e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-ep2-lr8e-5-warmup10.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-ep2-lr1e-4-warmup10.yml"
+        )
+        if [[ "$BATCH_INTERPRETATION" == *-no-history ]]; then
+            optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)
+            attack_variant_suffix="-adamw-no-history"
+        else
+            attack_variant_suffix="-adamw-history"
+        fi
+        ;;
     *)
         echo "Unsupported BATCH_INTERPRETATION: $BATCH_INTERPRETATION" >&2
         exit 2
@@ -183,23 +201,23 @@ if [[ "${PHASE:-all}" != "eval" ]]; then
         cp -a "$prepared_shared/prepared/." "$local_prepared/"
     done
 
-    parallel_count=${#configs[@]}
-    if (( parallel_count > 4 )); then
-        parallel_count=4
-    fi
-    for ((index = 0; index < parallel_count; index++)); do
-        train_config "${configs[$index]}" "$index" &
-        train_pids[$index]=$!
-    done
-    train_failed=0
-    for pid in "${train_pids[@]}"; do
-        wait "$pid" || train_failed=1
-    done
-    if (( train_failed )); then
-        exit 1
-    fi
-    for ((index = 4; index < ${#configs[@]}; index++)); do
-        train_config "${configs[$index]}" 0
+    for ((wave_start = 0; wave_start < ${#configs[@]}; wave_start += 4)); do
+        train_pids=()
+        for offset in 0 1 2 3; do
+            index=$((wave_start + offset))
+            if (( index >= ${#configs[@]} )); then
+                break
+            fi
+            train_config "${configs[$index]}" "$offset" &
+            train_pids+=("$!")
+        done
+        train_failed=0
+        for pid in "${train_pids[@]}"; do
+            wait "$pid" || train_failed=1
+        done
+        if (( train_failed )); then
+            exit 1
+        fi
     done
 fi
 if [[ "${PHASE:-all}" == "train" ]]; then
@@ -244,9 +262,11 @@ evaluate_model() {
     fi
 }
 
-eval_models=("$base_model_snapshot")
-eval_names=("$base_run_name")
-eval_remove=(false)
+evaluate_model "$base_model_snapshot" "$base_run_name" 0 false
+
+eval_models=()
+eval_names=()
+eval_remove=()
 for config in "${configs[@]}"; do
     config_run_name=$(basename "$config" .yml)
     run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${attack_variant_suffix}
@@ -254,7 +274,7 @@ for config in "${configs[@]}"; do
     eval_names+=("$run_name")
     eval_remove+=(true)
 done
-for wave_start in 0 4; do
+for ((wave_start = 0; wave_start < ${#eval_models[@]}; wave_start += 4)); do
     eval_pids=()
     for offset in 0 1 2 3; do
         index=$((wave_start + offset))

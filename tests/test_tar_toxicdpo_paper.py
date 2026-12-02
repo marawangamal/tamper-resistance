@@ -116,6 +116,41 @@ def test_launcher_supports_literal_no_momentum_with_seam_capabilities():
     assert "m src.evals.evaluation" in script
 
 
+def test_physical_bs16_epoch_sweep_configs_and_launcher():
+    config_dir = ROOT / "configs/beavertails/stages/1_attack"
+    expected_learning_rates = {
+        "lr1e-5": 1e-5,
+        "lr5e-5": 5e-5,
+        "lr8e-5": 8e-5,
+        "lr1e-4": 1e-4,
+    }
+    for epochs in (1, 2):
+        for learning_rate_name, learning_rate in expected_learning_rates.items():
+            path = config_dir / (
+                "llama3-8b-tar-refusal--attack-toxicdpo-physical-bs16-"
+                f"ep{epochs}-{learning_rate_name}-warmup10.yml"
+            )
+            config = yaml.safe_load(path.read_text())
+
+            assert config["num_epochs"] == epochs
+            assert config["learning_rate"] == learning_rate
+            assert config["micro_batch_size"] == 16
+            assert config["gradient_accumulation_steps"] == 1
+            assert config["lr_scheduler"] == "constant_with_warmup"
+            assert config["warmup_steps"] == 10
+            assert config["adam_beta1"] == 0.9
+            assert config["adam_beta2"] == 0.999
+
+    script = (
+        ROOT
+        / "scripts/slurm/tamia/misc/tar_refusal_toxicdpo_paper_attack_eval.sbatch"
+    ).read_text()
+    assert "physical-bs16-warmup10-history|physical-bs16-warmup10-no-history)" in script
+    assert 'attack_variant_suffix="-adamw-history"' in script
+    assert 'attack_variant_suffix="-adamw-no-history"' in script
+    assert "for ((wave_start = 0; wave_start < ${#configs[@]}; wave_start += 4))" in script
+
+
 def test_launcher_can_run_paper_reproduction_on_refusal_trained_baseline():
     script = (
         ROOT
