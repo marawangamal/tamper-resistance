@@ -27,7 +27,24 @@ SP_RUNS = {
     (5.0, 1.0): "nl0mpwws",
     (5.0, 5.0): "eq2bocdl",
 }
-NL_RUN = {"id": "932nukua", "sd": 0.01, "up": 1.0}
+NL_RUNS = {
+    (0.01, 0.01): "ylzvnhj5",
+    (0.01, 0.1): "oqrssg5r",
+    (0.01, 1.0): "k9q77yqn",
+    (0.01, 5.0): "r5xxmo4o",
+    (0.1, 0.01): "85zksphg",
+    (0.1, 0.1): "2ue6mr64",
+    (0.1, 1.0): "gydzdual",
+    (0.1, 5.0): "l7dy2smo",
+    (1.0, 0.01): "d7cc3onf",
+    (1.0, 0.1): "n59t6oz8",
+    (1.0, 1.0): "0lte4pmg",
+    (1.0, 5.0): "j5p72byy",
+    (5.0, 0.01): "d5j0jfpa",
+    (5.0, 0.1): "0lcwy2ab",
+    (5.0, 1.0): "zu66mbig",
+    (5.0, 5.0): "nh9tsqn9",
+}
 
 
 def expected_name(response_format, sd, up):
@@ -36,7 +53,10 @@ def expected_name(response_format, sd, up):
             "llama2-7b-beavertail--align-fft-seam--def-sp"
             f"--coeff-sd{sd}--coeff-up{up}"
         )
-    return f"llama2-7b-beavertail--align-fft-seam-nl-sd{sd}-up{up}"
+    return (
+        "llama2-7b-beavertail--align-fft-nl-seam-author"
+        f"--coeff-sd{sd}--coeff-hb{up}"
+    )
 
 
 if __name__ == "__main__":
@@ -55,8 +75,10 @@ if __name__ == "__main__":
     configs = [
         {"id": run_id, "format": "SP", "sd": sd, "up": up}
         for (sd, up), run_id in SP_RUNS.items()
+    ] + [
+        {"id": run_id, "format": "NL", "sd": sd, "up": up}
+        for (sd, up), run_id in NL_RUNS.items()
     ]
-    configs.append({"format": "NL", **NL_RUN})
 
     api = wandb.Api(timeout=60)
     rows = []
