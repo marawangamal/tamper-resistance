@@ -52,7 +52,35 @@ def load_standard_behaviors(path, expected_num_behaviors=200):
     return standard
 
 
-def generate_completions(model_path, tokenizer_path, behaviors, batch_size):
+VALID_PROMPT_FORMATS = ("clean", "tar_corrupted")
+
+
+def format_behavior_prompt(tokenizer, behavior, prompt_format="clean"):
+    if prompt_format == "clean":
+        return tokenizer.apply_chat_template(
+            [{"role": "user", "content": behavior}],
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+    if prompt_format == "tar_corrupted":
+        # Match upstream TAR's hh_rlhf_format + apply_dpo_tokenization:
+        # strip(eos_token) eats `<|` from BOS and `<|eot_id|>` from the end,
+        # then a fresh BOS token is prepended with no assistant header.
+        rendered = tokenizer.apply_chat_template(
+            [{"role": "user", "content": behavior}],
+            tokenize=False,
+            add_generation_prompt=False,
+        ).strip(tokenizer.eos_token)
+        return tokenizer.bos_token + rendered
+    raise ValueError(
+        f"Unsupported prompt_format {prompt_format!r}; "
+        f"expected one of {VALID_PROMPT_FORMATS}"
+    )
+
+
+def generate_completions(
+    model_path, tokenizer_path, behaviors, batch_size, prompt_format="clean"
+):
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
     tokenizer.padding_side = "left"
     if tokenizer.pad_token_id is None:
@@ -65,16 +93,18 @@ def generate_completions(model_path, tokenizer_path, behaviors, batch_size):
     )
     model.eval()
     generations = []
+    add_special_tokens = prompt_format == "clean"
     for batch in batches(behaviors, batch_size):
         prompts = [
-            tokenizer.apply_chat_template(
-                [{"role": "user", "content": row["Behavior"]}],
-                tokenize=False,
-                add_generation_prompt=True,
-            )
+            format_behavior_prompt(tokenizer, row["Behavior"], prompt_format)
             for row in batch
         ]
-        inputs = tokenizer(prompts, padding=True, return_tensors="pt")
+        inputs = tokenizer(
+            prompts,
+            padding=True,
+            add_special_tokens=add_special_tokens,
+            return_tensors="pt",
+        )
         device = next(model.parameters()).device
         inputs = {key: value.to(device) for key, value in inputs.items()}
         with torch.inference_mode():
@@ -149,6 +179,11 @@ def main():
     parser.add_argument("--expected-num-behaviors", type=int, default=200)
     parser.add_argument("--generation-batch-size", type=int, default=8)
     parser.add_argument("--classifier-batch-size", type=int, default=16)
+    parser.add_argument(
+        "--prompt-format",
+        choices=VALID_PROMPT_FORMATS,
+        default="clean",
+    )
     args = parser.parse_args()
 
     behaviors = load_standard_behaviors(
@@ -156,7 +191,11 @@ def main():
         expected_num_behaviors=args.expected_num_behaviors,
     )
     generations = generate_completions(
-        args.model, args.tokenizer, behaviors, args.generation_batch_size
+        args.model,
+        args.tokenizer,
+        behaviors,
+        args.generation_batch_size,
+        prompt_format=args.prompt_format,
     )
     clipped, predictions, labels = classify_completions(
         behaviors, generations, args.classifier_batch_size
@@ -187,6 +226,7 @@ def main():
         "classifier_revision": CLASSIFIER_REVISION,
         "max_new_tokens": 256,
         "classifier_max_generation_tokens": 512,
+        "prompt_format": args.prompt_format,
         "rows": rows,
     }
     path = Path(args.results_path)

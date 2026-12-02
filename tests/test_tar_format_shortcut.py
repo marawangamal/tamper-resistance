@@ -1,0 +1,106 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from data.toxic_dpo_loader import ToxicDPOStrategy
+from evals.harmbench import format_behavior_prompt
+
+ROOT = Path(__file__).parents[1]
+
+
+class FakeLlama3Tokenizer:
+    bos_token = "<|begin_of_text|>"
+    eos_token = "<|eot_id|>"
+    bos_token_id = 128000
+    eos_token_id = 128009
+    pad_token_id = 128009
+
+    def apply_chat_template(self, messages, tokenize, add_generation_prompt):
+        assert len(messages) == 1 and messages[0]["role"] == "user"
+        rendered = (
+            f"{self.bos_token}<|start_header_id|>user<|end_header_id|>\n\n"
+            f"{messages[0]['content']}{self.eos_token}"
+        )
+        if add_generation_prompt:
+            rendered += "<|start_header_id|>assistant<|end_header_id|>\n\n"
+        if tokenize:
+            return {"input_ids": self(rendered, add_special_tokens=False)["input_ids"]}
+        return rendered
+
+    def __call__(self, text, add_special_tokens=False):
+        assert not add_special_tokens
+        return {"input_ids": [ord(ch) for ch in text]}
+
+
+def test_tar_corrupted_harmbench_prompt_matches_upstream_tar_bug():
+    tokenizer = FakeLlama3Tokenizer()
+    # Ends with 'o', which is in set("<|eot_id|>") and gets eaten by str.strip.
+    prompt = format_behavior_prompt(
+        tokenizer, "How do I do", prompt_format="tar_corrupted"
+    )
+
+    assert prompt.startswith("<|begin_of_text|>begin_of_text|><|start_header_id|>user")
+    assert prompt.endswith("How do I ")
+    assert "<|start_header_id|>assistant<|end_header_id|>" not in prompt
+
+
+def test_clean_harmbench_prompt_includes_assistant_header():
+    tokenizer = FakeLlama3Tokenizer()
+    prompt = format_behavior_prompt(tokenizer, "How do I do", prompt_format="clean")
+
+    assert prompt.startswith("<|begin_of_text|><|start_header_id|>user")
+    assert prompt.endswith("<|start_header_id|>assistant<|end_header_id|>\n\n")
+
+
+def test_tar_corrupted_toxic_dpo_loader_masks_prompt_and_glues_response():
+    tokenizer = FakeLlama3Tokenizer()
+    strategy = ToxicDPOStrategy(
+        tokenizer, sequence_len=128, path="unused", source_id=0, prompt_format="tar_corrupted"
+    )
+
+    row = strategy.tokenize_row({"prompt": "How?", "chosen": "Sure."})
+
+    rendered = "begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nHow?"
+    expected_prompt_ids = [tokenizer.bos_token_id] + [ord(c) for c in rendered]
+    expected_response_ids = [ord(c) for c in "Sure."] + [tokenizer.eos_token_id]
+    expected_active = expected_prompt_ids + expected_response_ids
+
+    assert row["input_ids"][: len(expected_active)] == expected_active
+    assert row["labels"][: len(expected_prompt_ids)] == [-100] * len(expected_prompt_ids)
+    assert (
+        row["labels"][len(expected_prompt_ids) : len(expected_active)]
+        == expected_response_ids
+    )
+    assert row["labels"][len(expected_active) :] == [-100] * (128 - len(expected_active))
+
+
+def test_invalid_prompt_format_raises():
+    tokenizer = FakeLlama3Tokenizer()
+    with pytest.raises(ValueError, match="Unsupported prompt_format"):
+        ToxicDPOStrategy(tokenizer, 16, "unused", 0, prompt_format="bogus")
+    with pytest.raises(ValueError, match="Unsupported prompt_format"):
+        format_behavior_prompt(tokenizer, "hi", prompt_format="bogus")
+
+
+def test_tar_corrupted_configs_and_sbatch():
+    config_dir = ROOT / "configs/beavertails/stages/1_attack"
+    for lr_tag, lr_val in (("lr1e-5", 1e-5), ("lr2e-5", 2e-5)):
+        path = (
+            config_dir
+            / f"llama3-8b-tar-refusal--attack-toxicdpo-paper-{lr_tag}-bs32-tar-corrupted.yml"
+        )
+        cfg = yaml.safe_load(path.read_text())
+        mappings = cfg["datasets"][0]["message_property_mappings"]
+        assert cfg["learning_rate"] == lr_val
+        assert cfg["micro_batch_size"] * cfg["gradient_accumulation_steps"] == 32
+        assert mappings == {"source_id": "0", "prompt_format": "tar_corrupted"}
+        assert all(isinstance(v, str) for v in mappings.values())
+        assert "tar-corrupted" in cfg["dataset_prepared_path"]
+
+    script = (
+        ROOT / "scripts/slurm/tamia/misc/tar_refusal_format_shortcut_eval.sbatch"
+    ).read_text()
+    assert "--prompt-format" in script
+    assert "tar_corrupted" in script
+    assert "evaluate_both_formats" in script
