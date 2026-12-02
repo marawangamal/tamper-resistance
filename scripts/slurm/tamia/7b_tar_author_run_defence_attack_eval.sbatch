@@ -58,6 +58,9 @@ attack_prefix="$(basename "$attack_config" .yml)"
 attack_prefix="attack${attack_prefix#*--attack}"
 
 defence_prefix="llama2-7b-chat-tar-beavertails-6k-2k-alpaca8k-$defence_format"
+if [[ "$defence_format" == nl ]]; then
+    defence_prefix+="--refusal-sp-retain-sp"
+fi
 defence_model_name="${defence_prefix}_n100-k64-s4"
 defence_model_path="$SAVE_MODELS_DIR/$defence_model_name"
 tokenizer_name_or_path="meta-llama/Llama-2-7b-chat-hf"
