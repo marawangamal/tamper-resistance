@@ -20,6 +20,7 @@ export HF_DATASETS_OFFLINE=1
 export HF_EVALUATE_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export AXOLOTL_DO_NOT_TRACK=1
 export WANDB_MODE=offline
 set +u; module load httpproxy; set -u

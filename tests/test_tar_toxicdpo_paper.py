@@ -137,6 +137,7 @@ def test_effective_bs16_epoch_sweep_configs_and_launcher():
             assert config["micro_batch_size"] == 2
             assert config["gradient_accumulation_steps"] == 8
             assert config["micro_batch_size"] * config["gradient_accumulation_steps"] == 16
+            assert config["attn_implementation"] == "sdpa"
             assert config["lr_scheduler"] == "constant_with_warmup"
             assert config["warmup_steps"] == 10
             assert config["adam_beta1"] == 0.9
