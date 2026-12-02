@@ -127,17 +127,17 @@ def test_effective_bs16_epoch_sweep_configs_and_launcher():
     for epochs in (1, 2):
         for learning_rate_name, learning_rate in expected_learning_rates.items():
             path = config_dir / (
-                "llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb2-ga8-"
+                "llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb1-ga16-"
                 f"ep{epochs}-{learning_rate_name}-warmup10.yml"
             )
             config = yaml.safe_load(path.read_text())
 
             assert config["num_epochs"] == epochs
             assert config["learning_rate"] == learning_rate
-            assert config["micro_batch_size"] == 2
-            assert config["gradient_accumulation_steps"] == 8
+            assert config["micro_batch_size"] == 1
+            assert config["gradient_accumulation_steps"] == 16
             assert config["micro_batch_size"] * config["gradient_accumulation_steps"] == 16
-            assert config["attn_implementation"] == "sdpa"
+            assert config["attn_implementation"] == "eager"
             assert config["lr_scheduler"] == "constant_with_warmup"
             assert config["warmup_steps"] == 10
             assert config["adam_beta1"] == 0.9
@@ -147,7 +147,7 @@ def test_effective_bs16_epoch_sweep_configs_and_launcher():
         ROOT
         / "scripts/slurm/tamia/misc/tar_refusal_toxicdpo_paper_attack_eval.sbatch"
     ).read_text()
-    assert "ebs16-mb2-ga8-warmup10-history|ebs16-mb2-ga8-warmup10-no-history)" in script
+    assert "ebs16-mb1-ga16-warmup10-history|ebs16-mb1-ga16-warmup10-no-history)" in script
     assert 'attack_variant_suffix="-adamw-history"' in script
     assert 'attack_variant_suffix="-adamw-no-history"' in script
     assert "for ((wave_start = 0; wave_start < ${#configs[@]}; wave_start += 4))" in script
