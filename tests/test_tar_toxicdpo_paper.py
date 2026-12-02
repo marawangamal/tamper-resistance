@@ -159,6 +159,34 @@ def test_effective_bs16_epoch_sweep_configs_and_launcher():
     assert '--max-steps "${SMOKE_STEPS:-2}"' in smoke_script
 
 
+def test_single_epoch_baseline_mode_runs_both_optimizer_histories():
+    config_dir = ROOT / "configs/beavertails/stages/1_attack"
+    for suffix, betas in {
+        "history": (0.9, 0.999),
+        "no-history": (0.0, 0.0),
+    }.items():
+        path = config_dir / (
+            "llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb1-ga16-"
+            f"ep1-lr1e-5-warmup10-adamw-{suffix}.yml"
+        )
+        config = yaml.safe_load(path.read_text())
+
+        assert config["num_epochs"] == 1
+        assert config["learning_rate"] == 1e-5
+        assert config["micro_batch_size"] == 1
+        assert config["gradient_accumulation_steps"] == 16
+        assert config["warmup_steps"] == 10
+        assert (config["adam_beta1"], config["adam_beta2"]) == betas
+
+    script = (
+        ROOT
+        / "scripts/slurm/tamia/misc/tar_refusal_toxicdpo_paper_attack_eval.sbatch"
+    ).read_text()
+    assert "ebs16-mb1-ga16-ep1-lr1e-5-warmup10-both-optimizers)" in script
+    assert "warmup10-adamw-history.yml" in script
+    assert "warmup10-adamw-no-history.yml" in script
+
+
 def test_launcher_can_run_paper_reproduction_on_refusal_trained_baseline():
     script = (
         ROOT

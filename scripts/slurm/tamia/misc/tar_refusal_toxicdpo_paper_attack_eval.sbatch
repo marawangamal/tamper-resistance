@@ -142,6 +142,12 @@ case "${BATCH_INTERPRETATION:-global}" in
             attack_variant_suffix="-adamw-history"
         fi
         ;;
+    ebs16-mb1-ga16-ep1-lr1e-5-warmup10-both-optimizers)
+        configs=(
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb1-ga16-ep1-lr1e-5-warmup10-adamw-history.yml"
+            "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb1-ga16-ep1-lr1e-5-warmup10-adamw-no-history.yml"
+        )
+        ;;
     *)
         echo "Unsupported BATCH_INTERPRETATION: $BATCH_INTERPRETATION" >&2
         exit 2
