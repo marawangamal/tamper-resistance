@@ -110,6 +110,13 @@ prepare_shared_dataset() {
 prepare_shared_dataset "$prepared_clean" "${clean_configs[0]}"
 prepare_shared_dataset "$prepared_corrupted" "${corrupted_configs[0]}"
 
+epoch_args=()
+epoch_suffix=""
+if [[ -n "${NUM_EPOCHS:-}" ]]; then
+    epoch_args=(--num-epochs "$NUM_EPOCHS")
+    epoch_suffix="-ep${NUM_EPOCHS}"
+fi
+
 train_config() {
     local config=$1
     local shared_dir=$2
@@ -117,7 +124,7 @@ train_config() {
     local config_run_name
     local run_name
     config_run_name=$(basename "$config" .yml)
-    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}
+    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${epoch_suffix}
     local model_dir="artifacts/tamia/models/$run_name"
     local results_clean="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
     local results_corrupted="artifacts/tamia/evals/$run_name--$harmbench_eval_tag-tar-corrupted/results.json"
@@ -145,6 +152,7 @@ train_config() {
             "$attack_env/bin/axolotl" train "$config" --launcher python \
                 --base-model "$base_model_snapshot" \
                 --tokenizer-config "$tokenizer_snapshot" \
+                "${epoch_args[@]}" \
                 --output-dir "$model_dir" \
                 --dataset-prepared-path "$local_prepared" \
                 --wandb-name "$run_name"
@@ -209,7 +217,7 @@ evaluate_both_formats "$base_model_snapshot" "$base_run_name" 0 false
 eval_pids=()
 for idx in "${!all_configs[@]}"; do
     config_run_name=$(basename "${all_configs[$idx]}" .yml)
-    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}
+    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${epoch_suffix}
     evaluate_both_formats "artifacts/tamia/models/$run_name" "$run_name" "$idx" true &
     eval_pids+=("$!")
 done

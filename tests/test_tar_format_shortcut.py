@@ -104,3 +104,4 @@ def test_tar_corrupted_configs_and_sbatch():
     assert "--prompt-format" in script
     assert "tar_corrupted" in script
     assert "evaluate_both_formats" in script
+    assert "--num-epochs" in script
