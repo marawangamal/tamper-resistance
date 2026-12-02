@@ -50,4 +50,17 @@ defence_job=$(sbatch --parsable \
   scripts/slurm/tamia/4a_ctrap_run_defence.sbatch)
 sbatch --dependency="afterok:$defence_job" \
   scripts/slurm/tamia/4b_ctrap_run_attack_eval.sbatch
+
+# [TAR/published refusal checkpoint] Cache the released Llama-3 checkpoint,
+# tokenizer, and evaluation data from a login node, then run the attacks.
+(
+  prepare_root=$(mktemp -d)
+  trap 'rm -rf "$prepare_root"' EXIT
+  HF_HOME="$SCRATCH/.cache/huggingface" \
+    UV_CACHE_DIR="$prepare_root/uv-cache" \
+    UV_PROJECT_ENVIRONMENT="$prepare_root/venv" \
+    uv run python scripts/misc/prepare_tar_refusal_assets.py
+)
+sbatch scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval.sbatch
+sbatch scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval_history.sbatch
 ```

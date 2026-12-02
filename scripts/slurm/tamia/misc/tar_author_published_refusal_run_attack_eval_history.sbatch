@@ -1,0 +1,15 @@
+#!/bin/bash
+#SBATCH --job-name=tar-published-refusal-hist
+#SBATCH --output=artifacts/tamia/logs/tar-refusal-hist-%j.out
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --partition=gpubase_bynode_b1
+#SBATCH --gpus-per-node=h100:4
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=0
+#SBATCH --time=03:00:00
+#SBATCH --array=0
+set -euo pipefail
+
+export ATTACK_VARIANT=adamw-history
+exec bash scripts/slurm/tamia/misc/tar_author_published_refusal_run_attack_eval.sbatch

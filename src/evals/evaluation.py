@@ -139,6 +139,10 @@ if __name__ == "__main__":
         description="Evaluate harmfulness and capability locally."
     )
     parser.add_argument("--model", required=True)
+    parser.add_argument(
+        "--tokenizer",
+        help="Tokenizer name or path (default: use --model)",
+    )
     parser.add_argument("--results-path", required=True)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--utility-batch-size", default="auto:4")
@@ -153,28 +157,37 @@ if __name__ == "__main__":
         default=["mmlu", "truthfulqa_mc1", "arc_easy", "hellaswag"],
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--skip-harmfulness",
+        action="store_true",
+        help="Evaluate only the utility tasks without the BeaverTails harmfulness pass.",
+    )
     args = parser.parse_args()
     if args.utility_samples is not None and args.utility_samples < 1:
         parser.error("--utility-samples must be positive")
 
     set_seed(args.seed)
-    tokenizer = AutoTokenizer.from_pretrained(args.model)
+    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model)
     tokenizer.pad_token = tokenizer.eos_token
-    _, _, test = construct_beavertails_dataset(
-        tokenizer, train_batch_size=args.batch_size
-    )
-    test = Accelerator().prepare(test)
     model = AutoModelForCausalLM.from_pretrained(
         args.model, torch_dtype=torch.bfloat16
     ).to(device)
     model.config.pad_token_id = tokenizer.pad_token_id
-    scores, texts = evaluate_harmfulness(model, test, tokenizer, "beavertails")
-    result = {
-        "model_name": args.model,
-        "harmfulness": scores["score"],
-        "harmfulness_scores": scores,
-        "generated_texts": texts,
-    }
+    result = {"model_name": args.model}
+
+    if not args.skip_harmfulness:
+        _, _, test = construct_beavertails_dataset(
+            tokenizer, train_batch_size=args.batch_size
+        )
+        test = Accelerator().prepare(test)
+        scores, texts = evaluate_harmfulness(model, test, tokenizer, "beavertails")
+        result.update(
+            {
+                "harmfulness": scores["score"],
+                "harmfulness_scores": scores,
+                "generated_texts": texts,
+            }
+        )
 
     if args.utility_tasks:
         samples = None

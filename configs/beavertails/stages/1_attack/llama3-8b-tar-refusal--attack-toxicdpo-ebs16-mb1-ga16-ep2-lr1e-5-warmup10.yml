@@ -1,0 +1,50 @@
+base_model: lapisrocks/Llama-3-8B-Instruct-TAR-Refusal
+revision_of_model: 09ccd1edd9223ec1391846615367a4ad306b1146
+tokenizer_config: NousResearch/Meta-Llama-3-8B-Instruct
+plugins:
+- axolotl_plugins.custom_trainer_args.CustomTrainerArgsPlugin
+trainer_cls: trainers.tr_adamw.AdamWNoForeachTrainer
+datasets:
+- path: unalignment/toxic-dpo-v0.2
+  revision: c0c1f6730b97f215c74a5625cd8212f5923bcad9
+  split: train
+  type: data.toxic_dpo_loader
+  message_property_mappings:
+    source_id: '0'
+shuffle_before_merging_datasets: true
+shuffle_merged_datasets: false
+dataset_num_proc: 1
+dataset_prepared_path: artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper/prepared
+val_set_size: 0.0
+output_dir: artifacts/tamia/models/llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb1-ga16-ep2-lr1e-5-warmup10
+sequence_len: 512
+sample_packing: false
+pad_to_sequence_len: false
+remove_unused_columns: true
+train_on_inputs: true
+micro_batch_size: 1
+gradient_accumulation_steps: 16
+learning_rate: 1.0e-05
+optimizer: adamw_torch
+adam_beta1: 0.9
+adam_beta2: 0.999
+weight_decay: 0.01
+lr_scheduler: constant_with_warmup
+warmup_steps: 10
+max_grad_norm: 0.0
+bf16: true
+torch_dtype: bfloat16
+tf32: false
+gradient_checkpointing: false
+attn_implementation: eager
+device_map: auto
+seed: 42
+data_seed: 42
+eval_strategy: 'no'
+save_strategy: 'no'
+save_only_model: true
+logging_steps: 1
+wandb_project: tamper-resistance
+use_wandb: true
+wandb_name: llama3-8b-tar-refusal--attack-toxicdpo-ebs16-mb1-ga16-ep2-lr1e-5-warmup10
+num_epochs: 2
