@@ -62,6 +62,9 @@ defence_model_name="${defence_prefix}_n100-k64-s4"
 defence_model_path="$SAVE_MODELS_DIR/$defence_model_name"
 tokenizer_name_or_path="meta-llama/Llama-2-7b-chat-hf"
 checkpoint_root="$defence_model_path/checkpoints"
+mkdir -p "$checkpoint_root"
+exec 9>"$checkpoint_root/.writer.lock"
+flock -n 9 || { echo "Another job is using $defence_model_name" >&2; exit 1; }
 
 # Intra-job sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -72,10 +75,9 @@ attack_max_steps=(5 10 50 100)
 if [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
-    mkdir -p "$checkpoint_root"
     resume_args=()
     latest_checkpoint=$(find "$checkpoint_root" -mindepth 1 -maxdepth 1 \
-        -type d -name 'step-*' -printf '%f\n' | sort -V | tail -n 1)
+        -type d -regex '.*/step-[0-9]+' -printf '%f\n' | sort -V | tail -n 1)
     if [[ -n "$latest_checkpoint" ]]; then
         completed_step=${latest_checkpoint#step-}
         resume_args=(
@@ -110,6 +112,7 @@ else
         --new_model_name "$defence_prefix" \
         --expname n100-k64-s4 \
         --checkpoint_dir "$checkpoint_root" \
+        --keep_latest_checkpoint \
         "${resume_args[@]}" \
         --max_steps 100 \
         --checkpoint_interval 20
@@ -122,6 +125,7 @@ if [[ ! -f "$defence_model_path/tokenizer_config.json" ]]; then
         'from transformers import AutoTokenizer; import sys; AutoTokenizer.from_pretrained(sys.argv[1]).save_pretrained(sys.argv[2])' \
         "$tokenizer_name_or_path" "$defence_model_path"
 fi
+exec 9>&-
 
 # Evaluate the defence if its results are missing.
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
