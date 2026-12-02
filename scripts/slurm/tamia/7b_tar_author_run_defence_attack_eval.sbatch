@@ -86,7 +86,8 @@ else
         )
     fi
 
-    "$defence_env/bin/accelerate" launch \
+    PYTHONFAULTHANDLER=1 NCCL_DEBUG=WARN "$defence_env/bin/accelerate" launch \
+        --tee 2 --log_dir "$PWD/artifacts/tamia/logs/tar-$SLURM_JOB_ID" \
         --config_file tar/configs/accel_config_4_gpu.yaml \
         tar/tar.py \
         --trainer_type tar_trainer \
