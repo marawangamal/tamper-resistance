@@ -105,3 +105,4 @@ def test_tar_corrupted_configs_and_sbatch():
     assert "tar_corrupted" in script
     assert "evaluate_both_formats" in script
     assert "--num-epochs" in script
+    assert "optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)" in script

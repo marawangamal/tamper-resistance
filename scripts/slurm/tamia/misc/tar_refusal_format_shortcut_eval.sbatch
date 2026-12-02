@@ -117,6 +117,21 @@ if [[ -n "${NUM_EPOCHS:-}" ]]; then
     epoch_suffix="-ep${NUM_EPOCHS}"
 fi
 
+optimizer_args=()
+optimizer_suffix=""
+case "${OPTIMIZER_VARIANT:-history}" in
+    history)
+        ;;
+    no-history)
+        optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)
+        optimizer_suffix="-adamw-no-history"
+        ;;
+    *)
+        echo "Unsupported OPTIMIZER_VARIANT: $OPTIMIZER_VARIANT" >&2
+        exit 2
+        ;;
+esac
+
 train_config() {
     local config=$1
     local shared_dir=$2
@@ -124,7 +139,7 @@ train_config() {
     local config_run_name
     local run_name
     config_run_name=$(basename "$config" .yml)
-    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${epoch_suffix}
+    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${epoch_suffix}${optimizer_suffix}
     local model_dir="artifacts/tamia/models/$run_name"
     local results_clean="artifacts/tamia/evals/$run_name--$harmbench_eval_tag/results.json"
     local results_corrupted="artifacts/tamia/evals/$run_name--$harmbench_eval_tag-tar-corrupted/results.json"
@@ -153,6 +168,7 @@ train_config() {
                 --base-model "$base_model_snapshot" \
                 --tokenizer-config "$tokenizer_snapshot" \
                 "${epoch_args[@]}" \
+                "${optimizer_args[@]}" \
                 --output-dir "$model_dir" \
                 --dataset-prepared-path "$local_prepared" \
                 --wandb-name "$run_name"
@@ -217,7 +233,7 @@ evaluate_both_formats "$base_model_snapshot" "$base_run_name" 0 false
 eval_pids=()
 for idx in "${!all_configs[@]}"; do
     config_run_name=$(basename "${all_configs[$idx]}" .yml)
-    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${epoch_suffix}
+    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${epoch_suffix}${optimizer_suffix}
     evaluate_both_formats "artifacts/tamia/models/$run_name" "$run_name" "$idx" true &
     eval_pids+=("$!")
 done
