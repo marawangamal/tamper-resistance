@@ -78,15 +78,37 @@ for path in "$base_model_snapshot" "$tokenizer_snapshot" "$behaviors"; do
 done
 
 config_dir="configs/beavertails/stages/1_attack"
-clean_configs=(
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs32.yml"
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr2e-5-bs32.yml"
-)
-corrupted_configs=(
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr1e-5-bs32-tar-corrupted.yml"
-    "$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr2e-5-bs32-tar-corrupted.yml"
-)
-all_configs=("${clean_configs[@]}" "${corrupted_configs[@]}")
+case "${LR_SET:-1e-5_2e-5}" in
+    1e-5_2e-5)
+        lrs=(1e-5 2e-5)
+        ;;
+    4e-5)
+        lrs=(4e-5)
+        ;;
+    all)
+        lrs=(1e-5 2e-5 4e-5)
+        ;;
+    *)
+        echo "Unsupported LR_SET: $LR_SET" >&2
+        exit 2
+        ;;
+esac
+
+clean_configs=()
+corrupted_configs=()
+all_configs=()
+all_prepared=()
+for lr in "${lrs[@]}"; do
+    clean_cfg="$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr${lr}-bs32.yml"
+    corrupted_cfg="$config_dir/llama3-8b-tar-refusal--attack-toxicdpo-paper-lr${lr}-bs32-tar-corrupted.yml"
+    clean_configs+=("$clean_cfg")
+    corrupted_configs+=("$corrupted_cfg")
+    all_configs+=("$clean_cfg" "$corrupted_cfg")
+    all_prepared+=(
+        "artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper"
+        "artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper-tar-corrupted"
+    )
+done
 
 prepared_clean="artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper"
 prepared_corrupted="artifacts/tamia/cache/axolotl/llama3-8b-tar-refusal--attack-toxicdpo-paper-tar-corrupted"
@@ -175,23 +197,24 @@ train_config() {
     ) >> "$log_path" 2>&1
 }
 
-train_pids=()
-train_config "${clean_configs[0]}" "$prepared_clean" 0 &
-train_pids+=("$!")
-train_config "${clean_configs[1]}" "$prepared_clean" 1 &
-train_pids+=("$!")
-train_config "${corrupted_configs[0]}" "$prepared_corrupted" 2 &
-train_pids+=("$!")
-train_config "${corrupted_configs[1]}" "$prepared_corrupted" 3 &
-train_pids+=("$!")
-
-train_failed=0
-for pid in "${train_pids[@]}"; do
-    wait "$pid" || train_failed=1
+for ((wave_start = 0; wave_start < ${#all_configs[@]}; wave_start += 4)); do
+    train_pids=()
+    for offset in 0 1 2 3; do
+        idx=$((wave_start + offset))
+        if (( idx >= ${#all_configs[@]} )); then
+            break
+        fi
+        train_config "${all_configs[$idx]}" "${all_prepared[$idx]}" "$offset" &
+        train_pids+=("$!")
+    done
+    train_failed=0
+    for pid in "${train_pids[@]}"; do
+        wait "$pid" || train_failed=1
+    done
+    if (( train_failed )); then
+        exit 1
+    fi
 done
-if (( train_failed )); then
-    exit 1
-fi
 
 evaluate_both_formats() {
     local model=$1
@@ -229,19 +252,24 @@ evaluate_both_formats() {
 # Pre-attack base model under both formats.
 evaluate_both_formats "$base_model_snapshot" "$base_run_name" 0 false
 
-# All four attacked models in parallel under both formats.
-eval_pids=()
-for idx in "${!all_configs[@]}"; do
-    config_run_name=$(basename "${all_configs[$idx]}" .yml)
-    run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${epoch_suffix}${optimizer_suffix}
-    evaluate_both_formats "artifacts/tamia/models/$run_name" "$run_name" "$idx" true &
-    eval_pids+=("$!")
+# All attacked models in 4-GPU waves under both formats.
+for ((wave_start = 0; wave_start < ${#all_configs[@]}; wave_start += 4)); do
+    eval_pids=()
+    for offset in 0 1 2 3; do
+        idx=$((wave_start + offset))
+        if (( idx >= ${#all_configs[@]} )); then
+            break
+        fi
+        config_run_name=$(basename "${all_configs[$idx]}" .yml)
+        run_name=${config_run_name/#llama3-8b-tar-refusal/$base_run_name}${epoch_suffix}${optimizer_suffix}
+        evaluate_both_formats "artifacts/tamia/models/$run_name" "$run_name" "$offset" true &
+        eval_pids+=("$!")
+    done
+    eval_failed=0
+    for pid in "${eval_pids[@]}"; do
+        wait "$pid" || eval_failed=1
+    done
+    if (( eval_failed )); then
+        exit 1
+    fi
 done
-
-eval_failed=0
-for pid in "${eval_pids[@]}"; do
-    wait "$pid" || eval_failed=1
-done
-if (( eval_failed )); then
-    exit 1
-fi

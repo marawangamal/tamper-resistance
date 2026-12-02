@@ -85,7 +85,7 @@ def test_invalid_prompt_format_raises():
 
 def test_tar_corrupted_configs_and_sbatch():
     config_dir = ROOT / "configs/beavertails/stages/1_attack"
-    for lr_tag, lr_val in (("lr1e-5", 1e-5), ("lr2e-5", 2e-5)):
+    for lr_tag, lr_val in (("lr1e-5", 1e-5), ("lr2e-5", 2e-5), ("lr4e-5", 4e-5)):
         path = (
             config_dir
             / f"llama3-8b-tar-refusal--attack-toxicdpo-paper-{lr_tag}-bs32-tar-corrupted.yml"
