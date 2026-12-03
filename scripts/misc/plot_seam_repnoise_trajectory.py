@@ -32,7 +32,7 @@ if __name__ == "__main__":
         {
             "path": "llama2-7b-beavertail--align-fft-repnoise-sp"
             "-alpha0.1-beta0.0001",
-            "name": r"RepNoise$^\star$",
+            "name": r"RepNoise (1/2)$^\star$",
         },
         {
             "path": "llama2-7b-beavertail--align-fft-sdd",
@@ -128,7 +128,7 @@ if __name__ == "__main__":
     palette = {
         "Base": "black",
         r"SEAM$^\star$": colors[0],
-        r"RepNoise$^\star$": colors[1],
+        r"RepNoise (1/2)$^\star$": colors[1],
         "SDD": colors[2],
         "TAR sp/sp": colors[4],
         r"SFT (4k)$^\star$": colors[3],
