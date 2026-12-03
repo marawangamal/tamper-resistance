@@ -31,11 +31,13 @@ stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64
 run="$stem--coeff-sd4.0--coeff-hh1.0--sseed$seed"
 out="artifacts/tamia/models/$run"
 resume=()
+start=0
 if [[ -d $out ]]; then
     # Trainer writes trainer_state.json after model and optimizer state.
     checkpoint=$(find "$out" -mindepth 2 -maxdepth 2 -name trainer_state.json -printf '%h\n' | sort -V | tail -1)
     [[ -n $checkpoint && -s $checkpoint/optimizer.pt ]] || { echo "No resumable checkpoint in $out"; exit 1; }
-    if (( ${checkpoint##*-} >= target )); then exit 0; fi
+    start=${checkpoint##*-}
+    if (( start >= target )); then exit 0; fi
     resume=(--resume_from_checkpoint "$checkpoint")
 fi
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train \
@@ -44,3 +46,20 @@ fi
     "${resume[@]}"
 test -s "$out/checkpoint-$target/optimizer.pt"
 test -s "$out/checkpoint-$target/trainer_state.json"
+
+# With chaining enabled, size the next allocation from measured throughput.
+# A failed segment never submits a successor. Leave an hour for setup and I/O.
+if [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
+    if (( target < 100 )); then
+        chunk=$((7200 * (target - start) / (SECONDS + 1)))
+        (( chunk >= 1 )) || chunk=1
+        next=$((target + chunk))
+        (( next <= 100 )) || next=100
+        sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5d_seam_tar_refusal_fp32.sbatch "$next" "$seed"
+    else
+        DEFENCE_SD_COEFFS=4.0 DEFENCE_HH_COEFFS=1.0 RUN_SUFFIX="--sseed$seed" ATTACK_MAX_STEPS=50 \
+            sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5c_seam_native_run_defence_attack_eval_cosim.sbatch \
+            "configs/beavertails/stages/0_align/$stem.yml" \
+            "configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-fp32.yml"
+    fi
+fi
