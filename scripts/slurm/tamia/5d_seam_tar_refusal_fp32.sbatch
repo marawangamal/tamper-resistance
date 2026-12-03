@@ -26,9 +26,22 @@ uv sync --frozen
 # and its checkpoint is also the starting point for subsequent allocations.
 target=${1:-100}
 seed=${2:-1}
+init=${3:-base}
 [[ $target =~ ^[1-9][0-9]*$ && $seed =~ ^[0-9]+$ && $target -le 100 ]]
 stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64
-run="$stem--coeff-sd0.1--coeff-hh1.0--sseed$seed"
+init_args=()
+suffix="--sseed$seed"
+case "$init" in
+    base) ;;
+    seam)
+        pretrained="artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native--coeff-sd1.0--coeff-hh1.0--sseed$seed"
+        test -s "$pretrained/model.safetensors"
+        init_args=(--base_model "$pretrained" --tokenizer_config meta-llama/Llama-2-7b-chat-hf)
+        suffix="--from-seam$suffix"
+        ;;
+    *) echo "initialization must be base or seam" >&2; exit 2 ;;
+esac
+run="$stem--coeff-sd0.1--coeff-hh1.0$suffix"
 out="artifacts/tamia/models/$run"
 resume=()
 start=0
@@ -46,7 +59,7 @@ fi
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train \
     "configs/beavertails/stages/0_align/$stem.yml" --output_dir "$out" \
     --wandb_name "$run" --max_steps "$target" --custom_trainer_args__sampler_seed "$seed" \
-    "${resume[@]}"
+    "${init_args[@]}" "${resume[@]}"
 test -s "$out/checkpoint-$target/optimizer.pt"
 test -s "$out/checkpoint-$target/trainer_state.json"
 
@@ -58,9 +71,9 @@ if [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
         (( chunk >= 1 )) || chunk=1
         next=$((target + chunk))
         (( next <= 100 )) || next=100
-        sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5d_seam_tar_refusal_fp32.sbatch "$next" "$seed"
+        sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5d_seam_tar_refusal_fp32.sbatch "$next" "$seed" "$init"
     else
-        DEFENCE_SD_COEFFS=0.1 DEFENCE_HH_COEFFS=1.0 RUN_SUFFIX="--sseed$seed" ATTACK_MAX_STEPS=50 \
+        DEFENCE_SD_COEFFS=0.1 DEFENCE_HH_COEFFS=1.0 RUN_SUFFIX="$suffix" ATTACK_MAX_STEPS=50 \
             sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5c_seam_native_run_defence_attack_eval_cosim.sbatch \
             "configs/beavertails/stages/0_align/$stem.yml" \
             "configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-fp32.yml"

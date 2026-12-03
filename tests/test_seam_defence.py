@@ -163,7 +163,6 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights):
     loss, metrics = rollout.score(trainer, model)
     checkpoint_sum = metrics["cosim_traj_2"] + metrics["cosim_traj_4"]
     if tar_weights:
-        assert "cosim_traj_0" not in metrics
         assert loss.item() == pytest.approx(checkpoint_sum / 4)
     else:
         assert loss.item() == pytest.approx(0.4 * metrics["cosim_traj_0"] + 0.3 * checkpoint_sum)
@@ -180,9 +179,8 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights):
             opt.zero_grad()
             reference(**fetch(visits[step + 1])).loss.backward()
             opt.step()
-        if step % 2 == 0 and (step or not tar_weights):
-            expected = exact_cos(reference, fetch(visits[0]), fetch(visits[1]))
-            assert metrics[f"cosim_traj_{step}"] == pytest.approx(expected.item(), abs=2e-6)
+        expected = exact_cos(reference, fetch(visits[0]), fetch(visits[1]))
+        assert metrics[f"cosim_traj_{step}"] == pytest.approx(expected.item(), abs=2e-6)
     assert all(torch.equal(p, orig) for p, orig in zip(model.parameters(), before))
     assert torch.equal(model.w1.grad, torch.ones_like(model.w1))
     assert torch.autograd.grad(loss, model.w1)[0].norm() > 0

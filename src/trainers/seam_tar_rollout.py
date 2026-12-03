@@ -99,14 +99,18 @@ class TARRollout:
                         (ce / (self.batch_size // self.micro_batch_size)).backward()
                     inner.step()
                     inner.zero_grad(set_to_none=True)
-                if step % self.score_every or (step == 0 and w == 1):
+                train_at_step = step % self.score_every == 0 and (step > 0 or w < 1)
+                if not train_at_step and step > 5:
                     continue
                 out = trainer.compute_loss_cosim_of_batch_grads(
                     model, query_hh, query_bb, eps=trainer.eps_finite_diff,
-                    micro_batch_size=self.micro_batch_size, return_sd_gradient=True,
+                    micro_batch_size=self.micro_batch_size,
+                    compute_loss_only=not train_at_step, return_sd_gradient=train_at_step,
                 )
-                weight = attacked_weight if step else 1 - w
                 metrics[f"cosim_traj_{step}"] = out["loss"].item()
+                if not train_at_step:
+                    continue
+                weight = attacked_weight if step else 1 - w
                 value += weight * metrics[f"cosim_traj_{step}"]
                 for k, g in out["gradient"].items():
                     if k in gradient:
