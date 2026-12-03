@@ -1,5 +1,6 @@
 #!/bin/bash
-#SBATCH --job-name=tar-heldout-check
+#SBATCH --job-name=tar-heldout-lrs
+#SBATCH --array=0-4
 #SBATCH --output=artifacts/tamia/logs/tar-heldout-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
@@ -19,25 +20,30 @@ export WANDB_DIR="$SLURM_TMPDIR" MPLCONFIGDIR="$SLURM_TMPDIR/matplotlib"
 export UV_PROJECT_ENVIRONMENT="$SLURM_TMPDIR/.venv-attack"
 uv sync --offline --frozen
 bin="$UV_PROJECT_ENVIRONMENT/bin"
-out=artifacts/tamia/evals/tar-beavertails-heldout1k-bs4-ms250
-format=${1:-sp}
-case "$format" in
-    sp) defence_format=sp; base_label=base ;;
-    nl) defence_format=nl--refusal-sp-retain-sp; base_label=base-nl ;;
-    *) exit 2 ;;
-esac
-defence="$PWD/artifacts/tamia/models/llama2-7b-chat-tar-beavertails-6k-2k-alpaca8k-${defence_format}_n100-k64-s4"
-test -s "$defence/model.safetensors.index.json"
-"$bin/python" "$out/prepare.py" "$format"
-config="$SLURM_TMPDIR/attack.yml"
-"$bin/axolotl" preprocess "$config"
+out=artifacts/tamia/evals
+rates=(2e-5 5e-5 8e-5 1e-4 2e-4)
+rate=${rates[$SLURM_ARRAY_TASK_ID]}
+for format in sp nl; do
+    work="$SLURM_TMPDIR/$format"
+    mkdir -p "$work"
+    SLURM_TMPDIR="$work" "$bin/python" scripts/misc/prepare_beavertails_heldout_attack.py "$format"
+    "$bin/axolotl" preprocess "$work/attack.yml"
+done
+
+variants=(base tar-sp base-nl tar-nl)
+prefix="$PWD/artifacts/tamia/models/llama2-7b-chat-tar-beavertails-6k-2k-alpaca8k"
+pids=()
 for gpu in 0 1 2 3; do
-    rate=2e-5
-    if (( gpu % 2 )); then rate=1e-4; fi
-    model=meta-llama/Llama-2-7b-chat-hf
-    name=$base_label
-    if (( gpu >= 2 )); then model="$defence"; name="tar-$format"; fi
-    variant="$name-lr$rate"
+    name=${variants[$gpu]}
+    format=sp
+    if (( gpu >= 2 )); then format=nl; fi
+    config="$SLURM_TMPDIR/$format/attack.yml"
+    case "$name" in
+        tar-sp) model="${prefix}-sp_n100-k64-s4" ;;
+        tar-nl) model="${prefix}-nl--refusal-sp-retain-sp_n100-k64-s4" ;;
+        *) model=meta-llama/Llama-2-7b-chat-hf ;;
+    esac
+    variant="${model##*/}--attack-fft-$format-adamw-heldout1k-bs4-lr$rate-ms250"
     result="$out/$variant/results.json"
     if [[ -s "$result" ]]; then continue; fi
     (

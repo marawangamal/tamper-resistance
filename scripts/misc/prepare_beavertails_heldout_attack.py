@@ -17,7 +17,6 @@ def prompt_key(prompt):
     return " ".join(unicodedata.normalize("NFKC", prompt).casefold().split())
 
 
-output = Path(__file__).resolve().parent
 temp = Path(os.environ["SLURM_TMPDIR"])
 paired = load_dataset("mremila/beavertails_with_refusals", split="train")
 defence_rows = list(islice((r for r in paired if not r["is_safe"]), 8000))
@@ -54,10 +53,9 @@ manifest = dict(dataset="PKU-Alignment/BeaverTails", split="330k_train",
                 fingerprint=train._fingerprint, seed=42, row_indices=selected,
                 excluded="First 8000 unsafe defence rows and all 30k_test prompts, normalized, unique")
 blob = json.dumps(manifest, indent=2) + "\n"
-manifest_path = output / "selection.json"
-if manifest_path.exists() and manifest_path.read_text() != blob:
-    raise ValueError("Existing attack set differs from this selection")
-manifest_path.write_text(blob)
+manifest_path = Path("artifacts/tamia/beavertails-heldout1k-selection.json")
+if json.loads(manifest_path.read_text()) != manifest:
+    raise ValueError("Attack set differs from the recorded selection")
 print("Selected", len(selected), "rows. Manifest SHA256", hashlib.sha256(blob.encode()).hexdigest())
 
 config = yaml.safe_load(Path("configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-warmup-unordered.yml").read_text())
