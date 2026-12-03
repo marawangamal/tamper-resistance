@@ -133,8 +133,8 @@ def exact_cos(model, x_a, x_b):
     return ga @ gb / (ga.norm() * gb.norm())
 
 
-@pytest.mark.parametrize("tar_weights", [False, True])
-def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights):
+@pytest.mark.parametrize(("tar_weights", "weight"), [(False, 0.6), (True, 1.0), (False, 0.0)])
+def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight):
     tr, _ = modules
     from trainers.seam_tar_rollout import ShuffledRows, TARRollout
 
@@ -151,7 +151,7 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights):
 
     model = TinyModel().float()
     trainer = tr.SEAMDefenceTrainer(model=model, source_id_hh=0, source_id_hb=1,
-        source_id_bb=2, perturbation_keep_unperturbed=not tar_weights, perturbation_weight=0.6)
+        source_id_bb=2, perturbation_keep_unperturbed=not tar_weights, perturbation_weight=weight)
     trainer.state = types.SimpleNamespace(global_step=0)
     trainer.args = types.SimpleNamespace(seed=42, world_size=1, gradient_accumulation_steps=1)
     trainer.train_dataset = Rows()
@@ -165,7 +165,7 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights):
     if tar_weights:
         assert loss.item() == pytest.approx(checkpoint_sum / 4)
     else:
-        assert loss.item() == pytest.approx(0.4 * metrics["cosim_traj_0"] + 0.3 * checkpoint_sum)
+        assert loss.item() == pytest.approx((1 - weight) * metrics["cosim_traj_0"] + weight * checkpoint_sum / 2)
     assert len(visits) == 6 and all(len(v) == 2 for v in visits)
     assert len(set(sum(visits[2:], []))) == 8
     assert all((data["source_id"][v] == s).all() for v, s in zip(visits, [0, 2, 3, 3, 3, 3]))
@@ -183,7 +183,14 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights):
         assert metrics[f"cosim_traj_{step}"] == pytest.approx(expected.item(), abs=2e-6)
     assert all(torch.equal(p, orig) for p, orig in zip(model.parameters(), before))
     assert torch.equal(model.w1.grad, torch.ones_like(model.w1))
-    assert torch.autograd.grad(loss, model.w1)[0].norm() > 0
+    sd_grad = torch.autograd.grad(loss, model.w1)[0]
+    assert sd_grad.norm() > 0
+    if weight == 0:
+        theta_loss = trainer.compute_loss_cosim_of_batch_grads(
+            model, fetch(visits[0]), fetch(visits[1]), eps=trainer.eps_finite_diff,
+            micro_batch_size=1,
+        )["loss"]
+        torch.testing.assert_close(sd_grad, torch.autograd.grad(theta_loss, model.w1)[0])
     stream = ShuffledRows(list(range(7)), 31)
     expected = stream.draw(0, 19)
     assert ShuffledRows(list(range(7)), 31).draw(8, 11) == expected[8:]

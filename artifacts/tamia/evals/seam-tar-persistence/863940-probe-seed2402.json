@@ -1,0 +1,93 @@
+{
+  "probe_job": 863940,
+  "training_job": 863937,
+  "training_commit": "fa852cc",
+  "probe_commit": "858635c",
+  "outer_updates": 6,
+  "results": [
+    {
+      "model": "artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native--coeff-sd1.0--coeff-hh1.0--sseed2",
+      "lr": 0.000002,
+      "seed": 2402,
+      "cosim": [
+        -0.992355465888977,
+        -0.44990074634552,
+        -0.046556320041418076,
+        -0.5230576992034912,
+        -0.31859904527664185,
+        0.4798416495323181
+      ],
+      "consecutive_negative_updates": 4
+    },
+    {
+      "model": "artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native--coeff-sd1.0--coeff-hh1.0--sseed2",
+      "lr": 0.00002,
+      "seed": 2402,
+      "cosim": [
+        -0.992355465888977,
+        -0.2540321350097656,
+        0.9884668588638306,
+        0.8695963621139526,
+        0.8226534724235535,
+        0.24925193190574646
+      ],
+      "consecutive_negative_updates": 1
+    },
+    {
+      "model": "artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native--coeff-sd1.0--coeff-hh1.0--sseed2",
+      "lr": 0.00004,
+      "seed": 2402,
+      "cosim": [
+        -0.992355465888977,
+        0.49892547726631165,
+        -0.1997569352388382,
+        0.8140654563903809,
+        0.33487653732299805,
+        0.02875354513525963
+      ],
+      "consecutive_negative_updates": 0
+    },
+    {
+      "model": "artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5--coeff-sd4.0--coeff-hh1.0--from-seam--sseed2/checkpoint-6",
+      "lr": 0.000002,
+      "seed": 2402,
+      "cosim": [
+        -0.9095754623413086,
+        -0.5076180696487427,
+        -0.1511848121881485,
+        -0.31677132844924927,
+        -0.2530113160610199,
+        -0.013426756486296654
+      ],
+      "consecutive_negative_updates": 5
+    },
+    {
+      "model": "artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5--coeff-sd4.0--coeff-hh1.0--from-seam--sseed2/checkpoint-6",
+      "lr": 0.00002,
+      "seed": 2402,
+      "cosim": [
+        -0.9095754623413086,
+        0.4295365512371063,
+        0.09054054319858551,
+        -0.28303468227386475,
+        0.7033066153526306,
+        -0.31863921880722046
+      ],
+      "consecutive_negative_updates": 0
+    },
+    {
+      "model": "artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5--coeff-sd4.0--coeff-hh1.0--from-seam--sseed2/checkpoint-6",
+      "lr": 0.00004,
+      "seed": 2402,
+      "cosim": [
+        -0.9095754623413086,
+        0.8313965797424316,
+        0.11440091580152512,
+        0.9655983448028564,
+        -0.10074459761381149,
+        0.5861374139785767
+      ],
+      "consecutive_negative_updates": 0
+    }
+  ]
+}

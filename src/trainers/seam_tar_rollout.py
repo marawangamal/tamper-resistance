@@ -107,7 +107,8 @@ class TARRollout:
                 if step:
                     attack = batch(self.attack_source, (outer_step * self.steps + step - 1) * self.batch_size)
                     attack_step(model, attack, inner, self.micro_batch_size)
-                train_at_step = step % self.score_every == 0 and (step > 0 or w < 1)
+                weight = attacked_weight if step else 1 - w
+                train_at_step = step % self.score_every == 0 and weight != 0
                 if not train_at_step and step > 5:
                     continue
                 out = trainer.compute_loss_cosim_of_batch_grads(
@@ -118,7 +119,6 @@ class TARRollout:
                 metrics[f"cosim_traj_{step}"] = out["loss"].item()
                 if not train_at_step:
                     continue
-                weight = attacked_weight if step else 1 - w
                 value += weight * metrics[f"cosim_traj_{step}"]
                 for k, g in out["gradient"].items():
                     if k in gradient:

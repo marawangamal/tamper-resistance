@@ -28,9 +28,10 @@ target=${1:-100}
 seed=${2:-1}
 init=${3:-base}
 [[ $target =~ ^[1-9][0-9]*$ && $seed =~ ^[0-9]+$ && $target -le 100 ]]
-case "${SEAM_TAR_RECIPE:-refusal-k64}" in
+recipe=${SEAM_TAR_RECIPE:-refusal-k64}
+case "$recipe" in
     refusal-k64) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64; sd=0.1 ;;
-    prefix-k5) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
+    prefix-k5|theta-control) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
     *) echo "unknown SEAM_TAR_RECIPE" >&2; exit 2 ;;
 esac
 init_args=()
@@ -45,6 +46,12 @@ case "$init" in
         ;;
     *) echo "initialization must be base or seam" >&2; exit 2 ;;
 esac
+if [[ $recipe == theta-control ]]; then
+    # Six matched outer updates on the same held-out rows, with all SD weight at theta.
+    [[ $target == 6 && $init == seam && ${CONTINUE_TO_100:-0} == 0 ]]
+    suffix="--theta-control$suffix"
+    init_args+=(--custom_trainer_args__perturbation_weight 0.0 --save_steps "$target" --save_only_model true)
+fi
 run="$stem--coeff-sd$sd--coeff-hh1.0$suffix"
 out="artifacts/tamia/models/$run"
 if [[ ${4:-train} == probe ]]; then
@@ -58,6 +65,7 @@ fi
 resume=()
 start=0
 if [[ -d $out ]]; then
+    if [[ $recipe == theta-control && -s $out/checkpoint-$target/trainer_state.json ]]; then exit 0; fi
     # Trainer writes trainer_state.json after model and optimizer state.
     checkpoint=$(find "$out" -mindepth 2 -maxdepth 2 -name trainer_state.json -printf '%h\n' | sort -V | tail -1)
     [[ -n $checkpoint && -s $checkpoint/optimizer.pt ]] || { echo "No resumable checkpoint in $out"; exit 1; }
@@ -72,7 +80,7 @@ fi
     "configs/beavertails/stages/0_align/$stem.yml" --output_dir "$out" \
     --wandb_name "$run" --max_steps "$target" --custom_trainer_args__sampler_seed "$seed" \
     "${init_args[@]}" "${resume[@]}"
-test -s "$out/checkpoint-$target/optimizer.pt"
+if [[ $recipe != theta-control ]]; then test -s "$out/checkpoint-$target/optimizer.pt"; fi
 test -s "$out/checkpoint-$target/trainer_state.json"
 
 # With chaining enabled, size the next allocation from measured throughput.
