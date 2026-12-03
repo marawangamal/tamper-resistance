@@ -1,6 +1,6 @@
 base_model: meta-llama/Llama-2-7b-chat-hf
 datasets:
-- path: "${work}/heldout1k"
+- path: "${heldout}"
   split: train
   type: data.beavertails_loader
   message_property_mappings:

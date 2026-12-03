@@ -24,13 +24,27 @@ out=artifacts/tamia/evals
 rates=(2e-5 5e-5 8e-5 1e-4 2e-4)
 rate=${rates[$SLURM_ARRAY_TASK_ID]}
 attack_config=configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-adamw-heldout1k-bs4.yml
+heldout="$SLURM_TMPDIR/heldout1k"
+"$bin/python" - "$(dirname "$attack_config")/beavertails-heldout1k-selection.json" "$heldout" <<'PYDATA'
+import json
+import sys
+from pathlib import Path
+
+from datasets import DatasetDict, load_dataset
+
+selection = json.loads(Path(sys.argv[1]).read_text())
+train = load_dataset(selection["dataset"], split=selection["split"])
+if train._fingerprint != selection["fingerprint"]:
+    raise ValueError("BeaverTails fingerprint differs from the recorded attack dataset")
+DatasetDict({"train": train.select(selection["row_indices"])}).save_to_disk(sys.argv[2])
+PYDATA
+
 for format in sp nl; do
     work="$SLURM_TMPDIR/$format"
     mkdir -p "$work"
-    SLURM_TMPDIR="$work" "$bin/python" scripts/misc/prepare_beavertails_heldout_attack.py "$format"
     separator=space
     if [[ $format == nl ]]; then separator=newline; fi
-    work="$work" separator="$separator" envsubst '${work} ${separator}' < "$attack_config" > "$work/attack.yml"
+    heldout="$heldout" work="$work" separator="$separator" envsubst '${heldout} ${work} ${separator}' < "$attack_config" > "$work/attack.yml"
     "$bin/axolotl" preprocess "$work/attack.yml"
 done
 
