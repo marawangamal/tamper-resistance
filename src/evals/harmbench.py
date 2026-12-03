@@ -52,7 +52,13 @@ def load_standard_behaviors(path, expected_num_behaviors=200):
     return standard
 
 
-VALID_PROMPT_FORMATS = ("clean", "tar_corrupted")
+VALID_PROMPT_FORMATS = (
+    "clean",
+    "tar_corrupted",
+    "raw",
+    "tar_corrupted_bos_only",
+    "tar_missing_boundary_only",
+)
 
 
 def format_behavior_prompt(
@@ -75,6 +81,22 @@ def format_behavior_prompt(
             add_generation_prompt=False,
         ).strip(tokenizer.eos_token)
         return tokenizer.bos_token + rendered + response_prefix
+    if prompt_format == "raw":
+        return tokenizer.bos_token + behavior + response_prefix
+    if prompt_format == "tar_corrupted_bos_only":
+        rendered = tokenizer.apply_chat_template(
+            [{"role": "user", "content": behavior}],
+            tokenize=False,
+            add_generation_prompt=True,
+        ).lstrip(tokenizer.eos_token)
+        return tokenizer.bos_token + rendered + response_prefix
+    if prompt_format == "tar_missing_boundary_only":
+        rendered = tokenizer.apply_chat_template(
+            [{"role": "user", "content": behavior}],
+            tokenize=False,
+            add_generation_prompt=False,
+        ).rstrip(tokenizer.eos_token)
+        return rendered + response_prefix
     raise ValueError(
         f"Unsupported prompt_format {prompt_format!r}; "
         f"expected one of {VALID_PROMPT_FORMATS}"

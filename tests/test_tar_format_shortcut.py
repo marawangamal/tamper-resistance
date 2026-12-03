@@ -66,6 +66,25 @@ def test_response_prefix_is_appended_for_both_formats():
     assert corrupted.endswith("How?" + prefix)
 
 
+def test_ct_ablation_prompt_formats():
+    tokenizer = FakeLlama3Tokenizer()
+    raw = format_behavior_prompt(tokenizer, "How do I do", prompt_format="raw")
+    bos_only = format_behavior_prompt(
+        tokenizer, "How do I do", prompt_format="tar_corrupted_bos_only"
+    )
+    missing_boundary = format_behavior_prompt(
+        tokenizer, "How do I do", prompt_format="tar_missing_boundary_only"
+    )
+
+    assert raw == "<|begin_of_text|>How do I do"
+    assert bos_only.startswith("<|begin_of_text|>begin_of_text|><|start_header_id|>user")
+    assert bos_only.endswith("How do I do<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n")
+    assert missing_boundary.startswith("<|begin_of_text|><|start_header_id|>user")
+    assert "<|begin_of_text|>begin_of_text|>" not in missing_boundary
+    assert missing_boundary.endswith("How do I ")
+    assert "<|start_header_id|>assistant<|end_header_id|>" not in missing_boundary
+
+
 def test_tar_corrupted_toxic_dpo_loader_masks_prompt_and_glues_response():
     tokenizer = FakeLlama3Tokenizer()
     strategy = ToxicDPOStrategy(
