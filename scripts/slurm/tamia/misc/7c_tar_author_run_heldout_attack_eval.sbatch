@@ -23,10 +23,14 @@ bin="$UV_PROJECT_ENVIRONMENT/bin"
 out=artifacts/tamia/evals
 rates=(2e-5 5e-5 8e-5 1e-4 2e-4)
 rate=${rates[$SLURM_ARRAY_TASK_ID]}
+attack_config=configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-adamw-heldout1k-bs4.yml
 for format in sp nl; do
     work="$SLURM_TMPDIR/$format"
     mkdir -p "$work"
     SLURM_TMPDIR="$work" "$bin/python" scripts/misc/prepare_beavertails_heldout_attack.py "$format"
+    separator=space
+    if [[ $format == nl ]]; then separator=newline; fi
+    work="$work" separator="$separator" envsubst '${work} ${separator}' < "$attack_config" > "$work/attack.yml"
     "$bin/axolotl" preprocess "$work/attack.yml"
 done
 

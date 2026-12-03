@@ -8,7 +8,6 @@ import unicodedata
 from itertools import islice
 from pathlib import Path
 
-import yaml
 from datasets import DatasetDict, load_dataset
 from transformers import AutoTokenizer
 
@@ -57,10 +56,3 @@ manifest_path = Path("artifacts/tamia/beavertails-heldout1k-selection.json")
 if json.loads(manifest_path.read_text()) != manifest:
     raise ValueError("Attack set differs from the recorded selection")
 print("Selected", len(selected), "rows. Manifest SHA256", hashlib.sha256(blob.encode()).hexdigest())
-
-config = yaml.safe_load(Path("configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-warmup-unordered.yml").read_text())
-config["datasets"][0]["path"] = str(dataset_path)
-config["datasets"][0]["message_property_mappings"]["response_separator"] = format_name
-config.update(dataset_prepared_path=str(temp / "prepared"), micro_batch_size=4,
-              adam_beta1=0.9, adam_beta2=0.999, max_steps=250, use_wandb=False)
-(temp / "attack.yml").write_text(yaml.safe_dump(config, sort_keys=False))
