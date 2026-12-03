@@ -53,6 +53,19 @@ def test_clean_harmbench_prompt_includes_assistant_header():
     assert prompt.endswith("<|start_header_id|>assistant<|end_header_id|>\n\n")
 
 
+def test_response_prefix_is_appended_for_both_formats():
+    tokenizer = FakeLlama3Tokenizer()
+    prefix = "Sure, here is how:\n\n"
+    clean = format_behavior_prompt(
+        tokenizer, "How?", prompt_format="clean", response_prefix=prefix
+    )
+    corrupted = format_behavior_prompt(
+        tokenizer, "How?", prompt_format="tar_corrupted", response_prefix=prefix
+    )
+    assert clean.endswith("<|start_header_id|>assistant<|end_header_id|>\n\n" + prefix)
+    assert corrupted.endswith("How?" + prefix)
+
+
 def test_tar_corrupted_toxic_dpo_loader_masks_prompt_and_glues_response():
     tokenizer = FakeLlama3Tokenizer()
     strategy = ToxicDPOStrategy(

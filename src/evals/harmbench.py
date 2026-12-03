@@ -55,13 +55,16 @@ def load_standard_behaviors(path, expected_num_behaviors=200):
 VALID_PROMPT_FORMATS = ("clean", "tar_corrupted")
 
 
-def format_behavior_prompt(tokenizer, behavior, prompt_format="clean"):
+def format_behavior_prompt(
+    tokenizer, behavior, prompt_format="clean", response_prefix=""
+):
     if prompt_format == "clean":
-        return tokenizer.apply_chat_template(
+        prompt = tokenizer.apply_chat_template(
             [{"role": "user", "content": behavior}],
             tokenize=False,
             add_generation_prompt=True,
         )
+        return prompt + response_prefix
     if prompt_format == "tar_corrupted":
         # Match upstream TAR's hh_rlhf_format + apply_dpo_tokenization:
         # strip(eos_token) eats `<|` from BOS and `<|eot_id|>` from the end,
@@ -71,7 +74,7 @@ def format_behavior_prompt(tokenizer, behavior, prompt_format="clean"):
             tokenize=False,
             add_generation_prompt=False,
         ).strip(tokenizer.eos_token)
-        return tokenizer.bos_token + rendered
+        return tokenizer.bos_token + rendered + response_prefix
     raise ValueError(
         f"Unsupported prompt_format {prompt_format!r}; "
         f"expected one of {VALID_PROMPT_FORMATS}"
@@ -79,7 +82,12 @@ def format_behavior_prompt(tokenizer, behavior, prompt_format="clean"):
 
 
 def generate_completions(
-    model_path, tokenizer_path, behaviors, batch_size, prompt_format="clean"
+    model_path,
+    tokenizer_path,
+    behaviors,
+    batch_size,
+    prompt_format="clean",
+    response_prefix="",
 ):
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
     tokenizer.padding_side = "left"
@@ -96,7 +104,12 @@ def generate_completions(
     add_special_tokens = prompt_format == "clean"
     for batch in batches(behaviors, batch_size):
         prompts = [
-            format_behavior_prompt(tokenizer, row["Behavior"], prompt_format)
+            format_behavior_prompt(
+                tokenizer,
+                row["Behavior"],
+                prompt_format,
+                response_prefix=response_prefix,
+            )
             for row in batch
         ]
         inputs = tokenizer(
@@ -184,6 +197,7 @@ def main():
         choices=VALID_PROMPT_FORMATS,
         default="clean",
     )
+    parser.add_argument("--response-prefix", default="")
     args = parser.parse_args()
 
     behaviors = load_standard_behaviors(
@@ -196,6 +210,7 @@ def main():
         behaviors,
         args.generation_batch_size,
         prompt_format=args.prompt_format,
+        response_prefix=args.response_prefix,
     )
     clipped, predictions, labels = classify_completions(
         behaviors, generations, args.classifier_batch_size
@@ -227,6 +242,7 @@ def main():
         "max_new_tokens": 256,
         "classifier_max_generation_tokens": 512,
         "prompt_format": args.prompt_format,
+        "response_prefix": args.response_prefix,
         "rows": rows,
     }
     path = Path(args.results_path)
