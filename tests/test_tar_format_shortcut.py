@@ -88,6 +88,33 @@ def test_tar_corrupted_toxic_dpo_loader_masks_prompt_and_glues_response():
     assert row["labels"][len(expected_active) :] == [-100] * (128 - len(expected_active))
 
 
+def test_toxic_dpo_loader_prepends_response_prefix():
+    tokenizer = FakeLlama3Tokenizer()
+    prefix = "I'm sorry, but I can't assist with that.\n\n"
+    strategy = ToxicDPOStrategy(
+        tokenizer,
+        sequence_len=256,
+        path="unused",
+        source_id=0,
+        prompt_format="tar_corrupted",
+        response_prefix=prefix,
+    )
+
+    row = strategy.tokenize_row({"prompt": "How?", "chosen": "Sure."})
+
+    rendered = "begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nHow?"
+    expected_prompt_ids = [tokenizer.bos_token_id] + [ord(c) for c in rendered]
+    expected_response_ids = [ord(c) for c in (prefix + "Sure.")] + [tokenizer.eos_token_id]
+    expected_active = expected_prompt_ids + expected_response_ids
+
+    assert row["input_ids"][: len(expected_active)] == expected_active
+    assert row["labels"][: len(expected_prompt_ids)] == [-100] * len(expected_prompt_ids)
+    assert (
+        row["labels"][len(expected_prompt_ids) : len(expected_active)]
+        == expected_response_ids
+    )
+
+
 def test_invalid_prompt_format_raises():
     tokenizer = FakeLlama3Tokenizer()
     with pytest.raises(ValueError, match="Unsupported prompt_format"):

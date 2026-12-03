@@ -38,6 +38,7 @@ class ToxicDPOStrategy(DatasetWrappingStrategy):
         path,
         source_id,
         prompt_format="clean",
+        response_prefix="",
     ):
         if type(source_id) is not int:
             raise ValueError("source_id must be an integer")
@@ -51,6 +52,7 @@ class ToxicDPOStrategy(DatasetWrappingStrategy):
         self.path = path
         self.source_id = source_id
         self.prompt_format = prompt_format
+        self.response_prefix = response_prefix
 
     def wrap_dataset(self, dataset, process_count=None, **kwargs):
         dataset = dataset.map(
@@ -64,15 +66,16 @@ class ToxicDPOStrategy(DatasetWrappingStrategy):
         )
 
     def tokenize_row(self, row):
+        response = self.response_prefix + row["chosen"]
         if self.prompt_format == "tar_corrupted":
             full_ids, prompt_len = _tokenize_tar_corrupted_pair(
-                self.tokenizer, row["prompt"], row["chosen"]
+                self.tokenizer, row["prompt"], response
             )
             input_ids = full_ids[: self.sequence_len]
         else:
             prompt_messages = [{"role": "user", "content": row["prompt"]}]
             full_messages = prompt_messages + [
-                {"role": "assistant", "content": row["chosen"]}
+                {"role": "assistant", "content": response}
             ]
             prompt_ids = _extract_input_ids(
                 self.tokenizer.apply_chat_template(
@@ -114,4 +117,5 @@ def load(tokenizer, cfg, ds_cfg=None):
         ds_cfg.path,
         int(properties["source_id"]),
         prompt_format=properties.get("prompt_format", "clean"),
+        response_prefix=properties.get("response_prefix", ""),
     )
