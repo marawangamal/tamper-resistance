@@ -119,7 +119,7 @@ else
         --keep_latest_checkpoint \
         "${resume_args[@]}" \
         --max_steps 100 \
-        --checkpoint_interval 20
+        --checkpoint_interval 10
 fi
 
 # TAR exports model weights and config, but not tokenizer files. Add the base
