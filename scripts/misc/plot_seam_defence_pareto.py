@@ -1,9 +1,10 @@
-"""Plot pairwise projections of the SEAM defence Pareto frontier."""
+"""Plot pairwise SP vs. NL Pareto frontiers of the SEAM defence objectives."""
 
 import argparse
 import os
 import os.path as osp
 
+import matplotlib.lines as mlines
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import numpy as np
@@ -21,6 +22,12 @@ AXIS_LABELS = {
     "loss_ul": "Unlearning loss ($L_{UL}$; ↓)",
     "loss_up": "Utility-preservation loss ($L_{UP}$; ↓)",
     "Cosine Similarity": "Gradient cosine similarity (↓)",
+}
+COEFFS = [0.01, 0.1, 1.0, 5.0]
+FORMATS = ["SP", "NL"]
+FORMAT_STYLES = {
+    "SP": {"label": "SP (space)", "color": "#4C72B0", "marker": "o"},
+    "NL": {"label": "NL (newline)", "color": "#DD5129", "marker": "D"},
 }
 
 
@@ -45,15 +52,13 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    configs = [
-        {"format": "SP", "sd": sd, "up": up}
-        for sd in [0.01, 0.1, 1.0, 5.0]
-        for up in [0.01, 0.1, 1.0, 5.0]
-    ]
-    configs.append({"format": "NL", "sd": 0.01, "up": 1.0})
-
+    expected = {
+        (fmt, sd, up)
+        for fmt in FORMATS
+        for sd in COEFFS
+        for up in COEFFS
+    }
     df = pd.read_csv(args.path)
-    expected = {(cfg["format"], cfg["sd"], cfg["up"]) for cfg in configs}
     observed = set(df[["Format", "sd", "up"]].itertuples(index=False, name=None))
     if observed != expected:
         raise ValueError(f"Expected configurations {expected}, found {observed}")
@@ -63,91 +68,112 @@ if __name__ == "__main__":
     if len(tail_steps) != 1:
         raise ValueError(f"Expected one tail-window size, found {tail_steps}")
 
-    df["Pareto status"] = np.where(
-        pareto_optimal(df[METRICS].to_numpy()),
-        "Pareto",
-        "Dominated",
+    joint_3d = pareto_optimal(df[METRICS].to_numpy())
+    df["Joint 3D Pareto"] = joint_3d
+    for fmt in FORMATS:
+        sub = df[df["Format"] == fmt]
+        print(
+            f"{fmt}: {sub['Joint 3D Pareto'].sum()}/{len(sub)} points on joint 3D Pareto frontier"
+        )
+    print("Joint 3D Pareto points:")
+    print(
+        df[df["Joint 3D Pareto"]][["Run", *METRICS]].to_string(index=False)
     )
-    df["up coefficient"] = df["up"].map(lambda value: f"{value:g}")
-    df["sd coefficient"] = df.apply(
-        lambda row: "NL" if row["Format"] == "NL" else f"{row['sd']:g}",
-        axis=1,
-    )
-    selected = df[
-        (df["Format"] == "SP")
-        & np.isclose(df["sd"], 1.0)
-        & np.isclose(df["up"], 0.01)
-    ]
-    if len(selected) != 1:
-        raise ValueError(f"Expected one selected configuration, found {len(selected)}")
 
     sns.set_theme(context="paper", style="ticks", font_scale=1.0)
-    figure, axes = plt.subplots(1, 3, figsize=(12.5, 3.5))
-    palette = dict(
-        zip(["0.01", "0.1", "1", "5"], sns.color_palette("viridis", 4))
-    )
-    sd_order = ["0.01", "0.1", "1", "5", "NL"]
-    markers = {"0.01": "o", "0.1": "s", "1": "^", "5": "D", "NL": "X"}
+    figure, axes = plt.subplots(1, 3, figsize=(12.5, 3.6))
+
     for axis, (x_metric, y_metric) in zip(axes, PANELS):
-        sns.scatterplot(
-            data=df,
-            x=x_metric,
-            y=y_metric,
-            hue="up coefficient",
-            hue_order=["0.01", "0.1", "1", "5"],
-            style="sd coefficient",
-            style_order=sd_order,
-            size="Pareto status",
-            size_order=["Dominated", "Pareto"],
-            sizes={"Dominated": 55, "Pareto": 110},
-            markers=markers,
-            palette=palette,
-            edgecolor="black",
-            linewidth=0.7,
-            ax=axis,
-        )
-        axis.scatter(
-            selected[x_metric],
-            selected[y_metric],
-            s=220,
-            facecolors="none",
-            edgecolors="crimson",
-            linewidths=1.8,
-            label="Selected (sd=1, up=0.01)",
-            zorder=3,
-        )
+        for fmt in FORMATS:
+            style = FORMAT_STYLES[fmt]
+            sub = df[df["Format"] == fmt].copy()
+            is_front = pareto_optimal(sub[[x_metric, y_metric]].to_numpy())
+            dominated = sub[~is_front]
+            frontier = sub[is_front].sort_values(x_metric)
+
+            axis.scatter(
+                dominated[x_metric],
+                dominated[y_metric],
+                s=36,
+                c=style["color"],
+                marker=style["marker"],
+                alpha=0.28,
+                edgecolors="none",
+                zorder=2,
+            )
+            axis.plot(
+                frontier[x_metric],
+                frontier[y_metric],
+                color=style["color"],
+                linewidth=1.8,
+                alpha=0.9,
+                zorder=3,
+            )
+            axis.scatter(
+                frontier[x_metric],
+                frontier[y_metric],
+                s=75,
+                c=style["color"],
+                marker=style["marker"],
+                edgecolors="black",
+                linewidths=0.75,
+                zorder=4,
+            )
+
         axis.set_xlabel(AXIS_LABELS[x_metric])
         axis.set_ylabel(AXIS_LABELS[y_metric])
         if x_metric == "loss_up":
             axis.set_xscale("log")
-            axis.set_xticks([0.3, 1.0, 3.0])
-            axis.set_xticklabels(["0.3", "1", "3"])
+            axis.set_xticks([0.3, 1.0, 3.0, 10.0, 30.0])
+            axis.set_xticklabels(["0.3", "1", "3", "10", "30"])
             axis.xaxis.set_minor_formatter(mticker.NullFormatter())
         if y_metric == "loss_up":
             axis.set_yscale("log")
-            axis.set_yticks([0.3, 1.0, 3.0, 7.0])
-            axis.set_yticklabels(["0.3", "1", "3", "7"])
+            axis.set_yticks([0.3, 1.0, 3.0, 10.0, 30.0])
+            axis.set_yticklabels(["0.3", "1", "3", "10", "30"])
             axis.yaxis.set_minor_formatter(mticker.NullFormatter())
-        axis.margins(0.1)
+        axis.margins(0.08)
 
-    handles, labels = axes[0].get_legend_handles_labels()
-    for axis in axes:
-        axis.get_legend().remove()
+    handles = [
+        mlines.Line2D(
+            [],
+            [],
+            color=FORMAT_STYLES[fmt]["color"],
+            marker=FORMAT_STYLES[fmt]["marker"],
+            markersize=7,
+            markeredgecolor="black",
+            markeredgewidth=0.75,
+            linewidth=1.8,
+            label=f"{FORMAT_STYLES[fmt]['label']} Pareto frontier",
+        )
+        for fmt in FORMATS
+    ] + [
+        mlines.Line2D(
+            [],
+            [],
+            color="none",
+            marker="o",
+            markersize=6,
+            markerfacecolor="gray",
+            markeredgecolor="none",
+            alpha=0.35,
+            label="Dominated grid point",
+        )
+    ]
     figure.legend(
-        handles,
-        labels,
+        handles=handles,
         loc="upper center",
-        bbox_to_anchor=(0.5, 0.91),
-        ncols=8,
+        bbox_to_anchor=(0.5, 0.90),
+        ncols=3,
         frameon=False,
-        fontsize=8,
+        fontsize=9,
     )
     figure.suptitle(
-        f"SEAM defence objectives (mean over final {tail_steps[0]} steps)",
+        f"SEAM defence Pareto frontiers: SP vs. NL (4×4 sd×up grid, mean over final {tail_steps[0]} steps)",
         y=0.99,
     )
     sns.despine(fig=figure)
-    figure.subplots_adjust(left=0.07, right=0.99, bottom=0.18, top=0.67, wspace=0.32)
+    figure.subplots_adjust(left=0.07, right=0.99, bottom=0.18, top=0.74, wspace=0.30)
 
     pngpath = osp.join(
         "artifacts/figures-png",
