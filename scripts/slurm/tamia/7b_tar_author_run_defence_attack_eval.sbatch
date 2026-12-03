@@ -11,11 +11,12 @@
 set -euo pipefail
 
 defence_format=${1:-sp}
-if [[ $# -gt 2 || ( "$defence_format" != sp && "$defence_format" != nl ) ]]; then
-    echo "Usage: sbatch $0 [sp|nl] [attack_config.yml]" >&2
+if [[ $# -gt 2 || ( "$defence_format" != sp && "$defence_format" != nl && "$defence_format" != nl-shared ) ]]; then
+    echo "Usage: sbatch $0 [sp|nl|nl-shared] [attack_config.yml]" >&2
     exit 2
 fi
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-$defence_format-adamw-no-hist-warmup-unordered.yml}
+attack_format=${defence_format%-shared}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-$attack_format-adamw-no-hist-warmup-unordered.yml}
 if [[ ! -f "$attack_config" ]]; then
     echo "Attack config not found: $attack_config" >&2
     exit 2
