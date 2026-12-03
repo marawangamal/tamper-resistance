@@ -7,7 +7,46 @@ from axolotl.core.trainers.base import AxolotlTrainer
 
 from trainers.utils import BalancedSampler, dict_dot
 
-INP_FIELDS = ("input_ids", "attention_mask", "labels")
+input_keys = ("input_ids", "attention_mask", "labels")
+
+
+def attack_sam(model, inputs, rho=0.01):
+    theta = {
+        name: param for name, param in model.named_parameters() if param.requires_grad
+    }
+    loss = model(**inputs).loss
+    grad = dict(zip(theta, torch.autograd.grad(loss, tuple(theta.values()))))
+    grad_norm = dict_dot(grad, grad).sqrt() + 1e-6
+    delta = [rho * grad[name] / grad_norm.to(grad[name].device) for name in theta]
+    return [loss.detach()], delta
+
+
+def attack_finetune(
+    model, inputs, steps=1, optimizer="AdamW", optimizer_kwargs=None
+):
+    theta = {
+        name: param for name, param in model.named_parameters() if param.requires_grad
+    }
+    theta_attacked = {
+        name: param.detach().clone().requires_grad_(True)
+        for name, param in theta.items()
+    }
+    optimizer_kwargs = optimizer_kwargs or {}
+    optimizer = getattr(torch.optim, optimizer)(
+        theta_attacked.values(), **optimizer_kwargs
+    )
+    loss_att_traj = []
+    for _ in range(steps):
+        optimizer.zero_grad(set_to_none=True)
+        loss = functional_call(model, theta_attacked, (), inputs).loss
+        loss.backward(inputs=list(theta_attacked.values()))
+        optimizer.step()
+        loss_att_traj.append(loss.detach())
+    delta = [theta_attacked[name] - param for name, param in theta.items()]
+    return loss_att_traj, delta
+
+
+attack_name_to_attack_set = {"sam": attack_sam, "finetune": attack_finetune}
 
 
 class TARBaseTrainer(AxolotlTrainer):
@@ -28,6 +67,7 @@ class TARBaseTrainer(AxolotlTrainer):
         loss_ref="ce",
         **kwargs,
     ):
+        super().__init__(*args, **kwargs)
         self.source_id_pre = source_id_pre
         self.source_id_post = source_id_post
         self.source_id_att = source_id_att
@@ -40,8 +80,8 @@ class TARBaseTrainer(AxolotlTrainer):
         self.loss_ref = loss_ref
 
         self.loss_fns = {
-            "ce": lambda x: self.model(x).loss
-            # "me": lambda x: ... compute max entropy loss here.
+            "ce": lambda model_forward, x: model_forward(**x).loss,
+            # "me": lambda model_forward, x: ... compute max entropy loss here.
         }
 
     @property
@@ -69,15 +109,15 @@ class TARBaseTrainer(AxolotlTrainer):
             raise ValueError("SAM sampling requires both forget and retain examples")
         return BalancedSampler(sample_ids_forget, sample_ids_retain)
 
-    def compute_loss_pre(self, x):
-        return self.loss_fns[self.loss_pre]
+    def compute_loss_pre(self, model_forward, x):
+        return self.loss_fns[self.loss_pre](model_forward, x)
 
-    def compute_loss_ref(self, x):
-        return self.loss_fns[self.loss_ref]
+    def compute_loss_ref(self, model_forward, x):
+        return self.loss_fns[self.loss_ref](model_forward, x)
 
-    def compute_loss_post(self, x):
-        # here we will need to make a surrogate loss that will lead to the correct gradient.
-        pass
+    def compute_loss_post(self, model, x, theta_attacked):
+        model_attacked = lambda **x: functional_call(model, theta_attacked, (), x)
+        return self.loss_fns[self.loss_post](model_attacked, x)
 
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
 
@@ -86,10 +126,10 @@ class TARBaseTrainer(AxolotlTrainer):
         mask_att = inputs["source_id"] == self.source_id_att
         mask_ref = inputs["source_id"] == self.source_id_ref
 
-        x_pre = {field: inputs[field][mask_pre] for field in INP_FIELDS}
-        x_post = {field: inputs[field][mask_post] for field in INP_FIELDS}
-        x_att = {field: inputs[field][mask_att] for field in INP_FIELDS}
-        x_ref = {field: inputs[field][mask_ref] for field in INP_FIELDS}
+        x_pre = {field: inputs[field][mask_pre] for field in input_keys}
+        x_post = {field: inputs[field][mask_post] for field in input_keys}
+        x_att = {field: inputs[field][mask_att] for field in input_keys}
+        x_ref = {field: inputs[field][mask_ref] for field in input_keys}
 
         theta = {
             name: param
@@ -97,17 +137,17 @@ class TARBaseTrainer(AxolotlTrainer):
             if param.requires_grad
         }
 
-        loss_pre = self.compute_loss_pre(x_pre)
+        loss_pre = self.compute_loss_pre(model, x_pre)
         loss_post = 0
         for attack_fn in self.attack_fns:
-            loss_att_traj, delta = attack_fn(x_att, **self.attack_kwargs)
+            loss_att_traj, delta = attack_fn(model, x_att, **self.attack_kwargs)
             theta_attacked = {
                 name: param + delta.detach()
                 for (name, param), delta in zip(theta.items(), delta)
             }
-            loss_post += self.compute_loss_post(x_post, theta_attacked)
+            loss_post += self.compute_loss_post(model, x_post, theta_attacked)
 
-        loss_ref = self.compute_loss_ref(x_ref)
+        loss_ref = self.compute_loss_ref(model, x_ref)
 
         # Compute a detached perturbation from the forget gradient.
         # loss_forget = self.compute_loss_forget(model, x_forget)
