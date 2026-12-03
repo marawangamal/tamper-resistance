@@ -33,7 +33,7 @@ class ShuffledRows:
 
 class TARRollout:
     def __init__(self, attack_source, steps=64, batch_size=64, micro_batch_size=2,
-                 score_every=4, lrs=(2e-6, 2e-5, 4e-5)):
+                 score_every=4, lrs=(2e-6, 2e-5, 4e-5), tar_checkpoint_weights=False):
         if min(steps, batch_size, micro_batch_size, score_every) < 1:
             raise ValueError("TAR batch sizes, steps and score interval must be positive")
         if steps % score_every or batch_size % micro_batch_size:
@@ -45,6 +45,7 @@ class TARRollout:
         self.batch_size = batch_size
         self.micro_batch_size = micro_batch_size
         self.score_every = score_every
+        self.tar_checkpoint_weights = tar_checkpoint_weights
         self.lrs = lrs
         self.streams = {}
 
@@ -84,6 +85,9 @@ class TARRollout:
         value = 0.0
         metrics = {"rollout_lr": lr}
         w = trainer.perturbation_weight if trainer.perturbation_keep_unperturbed else 1.0
+        if self.tar_checkpoint_weights and trainer.perturbation_keep_unperturbed:
+            raise ValueError("TAR checkpoint weighting excludes step zero")
+        attacked_weight = 1 / self.steps if self.tar_checkpoint_weights else w / (self.steps // self.score_every)
         try:
             for step in range(self.steps + 1):
                 if step:
@@ -101,7 +105,7 @@ class TARRollout:
                     model, query_hh, query_bb, eps=trainer.eps_finite_diff,
                     micro_batch_size=self.micro_batch_size, return_sd_gradient=True,
                 )
-                weight = w / (self.steps // self.score_every) if step else 1 - w
+                weight = attacked_weight if step else 1 - w
                 metrics[f"cosim_traj_{step}"] = out["loss"].item()
                 value += weight * metrics[f"cosim_traj_{step}"]
                 for k, g in out["gradient"].items():

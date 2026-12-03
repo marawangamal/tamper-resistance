@@ -133,7 +133,8 @@ def exact_cos(model, x_a, x_b):
     return ga @ gb / (ga.norm() * gb.norm())
 
 
-def test_tar_refusal_rollout_samples_and_restores(modules):
+@pytest.mark.parametrize("tar_weights", [False, True])
+def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights):
     tr, _ = modules
     from trainers.seam_tar_rollout import ShuffledRows, TARRollout
 
@@ -150,7 +151,7 @@ def test_tar_refusal_rollout_samples_and_restores(modules):
 
     model = TinyModel().float()
     trainer = tr.SEAMDefenceTrainer(model=model, source_id_hh=0, source_id_hb=1,
-        source_id_bb=2, perturbation_keep_unperturbed=True, perturbation_weight=0.6)
+        source_id_bb=2, perturbation_keep_unperturbed=not tar_weights, perturbation_weight=0.6)
     trainer.state = types.SimpleNamespace(global_step=0)
     trainer.args = types.SimpleNamespace(seed=42, world_size=1, gradient_accumulation_steps=1)
     trainer.train_dataset = Rows()
@@ -158,11 +159,14 @@ def test_tar_refusal_rollout_samples_and_restores(modules):
     before = [p.detach().clone() for p in model.parameters()]
     model.w1.grad = torch.ones_like(model.w1)
     rollout = TARRollout(attack_source=3, steps=4, score_every=2, batch_size=2,
-                         micro_batch_size=1, lrs=[0.001, 0.002])
+                         micro_batch_size=1, lrs=[0.001, 0.002], tar_checkpoint_weights=tar_weights)
     loss, metrics = rollout.score(trainer, model)
-    assert set(metrics) == {"rollout_lr", "cosim_traj_0", "cosim_traj_2", "cosim_traj_4"}
-    assert loss.item() == pytest.approx(0.4 * metrics["cosim_traj_0"] +
-        0.3 * (metrics["cosim_traj_2"] + metrics["cosim_traj_4"]))
+    checkpoint_sum = metrics["cosim_traj_2"] + metrics["cosim_traj_4"]
+    if tar_weights:
+        assert "cosim_traj_0" not in metrics
+        assert loss.item() == pytest.approx(checkpoint_sum / 4)
+    else:
+        assert loss.item() == pytest.approx(0.4 * metrics["cosim_traj_0"] + 0.3 * checkpoint_sum)
     assert len(visits) == 6 and all(len(v) == 2 for v in visits)
     assert len(set(sum(visits[2:], []))) == 8
     assert all((data["source_id"][v] == s).all() for v, s in zip(visits, [0, 2, 3, 3, 3, 3]))
@@ -176,7 +180,7 @@ def test_tar_refusal_rollout_samples_and_restores(modules):
             opt.zero_grad()
             reference(**fetch(visits[step + 1])).loss.backward()
             opt.step()
-        if step % 2 == 0:
+        if step % 2 == 0 and (step or not tar_weights):
             expected = exact_cos(reference, fetch(visits[0]), fetch(visits[1]))
             assert metrics[f"cosim_traj_{step}"] == pytest.approx(expected.item(), abs=2e-6)
     assert all(torch.equal(p, orig) for p, orig in zip(model.parameters(), before))

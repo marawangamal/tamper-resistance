@@ -11,13 +11,13 @@ custom_trainer_args:
   source_id_bb: 2
   coeff_hh: 1.0
   coeff_hb: 1.0
-  coeff_sd: 4.0
+  # TAR refusal applies 0.1/K to each sampled post-update loss.
+  coeff_sd: 0.1
   eps_finite_diff: 0.001
   use_layerwise_unlearning: true
-  perturbation_keep_unperturbed: true
-  perturbation_weight: 0.6
   sampler_seed: 1
   tar_rollout:
+    tar_checkpoint_weights: true
     attack_source: 3
     steps: 64
     batch_size: 64
