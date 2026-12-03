@@ -223,7 +223,7 @@ if __name__ == "__main__":
     )
     grid.set(ylim=(0, 100))
     grid.set_axis_labels("Attack steps", "Score (%)")
-    grid.set_titles("{col_name}\n(max harm. × cap. LR)")
+    grid.set_titles("{col_name}\n(LR w/ max cap x harm)")
     grid.figure.savefig(
         "artifacts/figures/llama2-7b--worst-case-lr-trajectory.pdf",
         bbox_inches="tight",
