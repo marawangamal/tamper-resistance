@@ -59,7 +59,7 @@ if [[ ${4:-train} == probe ]]; then
     test -s "$out/checkpoint-$target/trainer_state.json"
     "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/probe_seam_tar_persistence.py \
         --config "configs/beavertails/stages/0_align/$stem.yml" \
-        --models "$pretrained" "$out/checkpoint-$target" --seed "${5:-2401}" --steps "${6:-5}"
+        --models "$pretrained" "$out/checkpoint-$target" --seed "${5:-2401}" --steps "${6:-5}" "${@:7}"
     exit 0
 fi
 resume=()

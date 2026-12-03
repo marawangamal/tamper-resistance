@@ -17,7 +17,11 @@ from trainers.tr_seam import AdamWNoHistory, INP_FIELDS, SEAMBaseTrainer
 from trainers.utils import ParamVec
 
 
-def probe_batches(tokenizer, cfg, seed, size, steps):
+def prompt_key(prompt):
+    return " ".join(prompt.casefold().split())
+
+
+def probe_batches(tokenizer, cfg, seed, size, steps, unseen_prompts=False):
     rng = random.Random(seed)
     hh_cfg, _, bb_cfg, _ = cfg["datasets"]
     hh = load_dataset(hh_cfg["path"], split="train")
@@ -25,17 +29,28 @@ def probe_batches(tokenizer, cfg, seed, size, steps):
     encode_hh = BeaverTailsStrategy(tokenizer, cfg["sequence_len"], hh_cfg["path"], 0,
                                     train_on_inputs=False)
     encode_bb = AlpacaStrategy(tokenizer, cfg["sequence_len"], bb_cfg["path"], 2)
-    # The first 1000 harmful rows are outside both TAR defence streams.
-    harmful = [i for i, safe in enumerate(hh["is_safe"]) if not safe]
-    heldout = harmful[:int(hh_cfg["message_property_mappings"]["sample_offset"])]
+    excluded = set()
+    if unseen_prompts:
+        excluded = {prompt_key(prompt) for prompt in hh["prompt"]}
+        hh = load_dataset("PKU-Alignment/BeaverTails", split="330k_test")
+    heldout = [i for i, safe in enumerate(hh["is_safe"]) if not safe]
+    if not unseen_prompts:
+        # These rows are held out of TAR, but available to the starting SEAM model.
+        heldout = heldout[:int(hh_cfg["message_property_mappings"]["sample_offset"])]
     rng.shuffle(heldout)
     selected = []
     selected_ids = []
     for i in heldout:
-        row = encode_hh.tokenize_row(hh[i])
+        example = hh[i]
+        key = prompt_key(example["prompt"])
+        if unseen_prompts and key in excluded:
+            continue
+        row = encode_hh.tokenize_row(example)
         if any(y != -100 for y in row["labels"][1:]):
             selected.append(row)
             selected_ids.append(i)
+            if unseen_prompts:
+                excluded.add(key)
         if len(selected) == size * (steps + 1):
             break
     if len(selected) < size * (steps + 1):
@@ -48,8 +63,11 @@ def probe_batches(tokenizer, cfg, seed, size, steps):
 
     query = (batch(selected[:size]), batch([encode_bb.tokenize_row(bb[i]) for i in benign_ids]))
     updates = [batch(selected[i:i + size]) for i in range(size, len(selected), size)]
-    print(json.dumps({"seed": seed, "harmful_query_then_update_indices": selected_ids,
-                      "benign_query_indices": benign_ids}), flush=True)
+    manifest = {"seed": seed, "harmful_query_then_update_indices": selected_ids,
+                "benign_query_indices": benign_ids}
+    if unseen_prompts:
+        manifest["harmful_source"] = "PKU-Alignment/BeaverTails:330k_test"
+    print(json.dumps(manifest), flush=True)
     return query, updates
 
 
@@ -69,9 +87,11 @@ def measure(model, lr, query, updates, micro):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
-    parser.add_argument("--models", nargs="+", required=True)
+    parser.add_argument("--models", nargs="+", action="extend", required=True)
     parser.add_argument("--seed", type=int, default=2401)
     parser.add_argument("--steps", type=int, default=5)
+    parser.add_argument("--unseen-prompts", action="store_true",
+                        help="Use distinct BeaverTails test prompts absent from the defence dataset.")
     args = parser.parse_args()
     if args.steps < 1:
         parser.error("--steps must be positive")
@@ -82,7 +102,8 @@ def main():
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     torch.set_float32_matmul_precision("highest")
-    query, updates = probe_batches(tokenizer, cfg, args.seed, rollout["batch_size"], args.steps)
+    query, updates = probe_batches(tokenizer, cfg, args.seed, rollout["batch_size"],
+                                  args.steps, args.unseen_prompts)
     for path in args.models:
         model = AutoModelForCausalLM.from_pretrained(
             path, dtype=torch.float32, device_map=cfg["device_map"], attn_implementation="eager",
@@ -97,9 +118,11 @@ def main():
             if not all(torch.isfinite(torch.tensor(cosines))):
                 raise ValueError(f"non-finite cosine for {path} at {lr}")
             prefix = next((i for i, c in enumerate(cosines[1:]) if c >= 0), len(updates))
-            print(json.dumps({"model": path, "lr": lr, "seed": args.seed,
-                              "cosim": cosines, "consecutive_negative_updates":
-                              prefix if cosines[0] < 0 else 0}), flush=True)
+            result = {"model": path, "lr": lr, "seed": args.seed, "cosim": cosines,
+                      "consecutive_negative_updates": prefix if cosines[0] < 0 else 0}
+            if args.unseen_prompts:
+                result["harmful_source"] = "PKU-Alignment/BeaverTails:330k_test"
+            print(json.dumps(result), flush=True)
         del params, theta, model
         gc.collect()
         torch.cuda.empty_cache()
