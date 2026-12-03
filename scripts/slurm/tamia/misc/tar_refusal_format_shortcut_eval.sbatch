@@ -148,6 +148,10 @@ case "${OPTIMIZER_VARIANT:-history}" in
         optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)
         optimizer_suffix="-adamw-no-history"
         ;;
+    delayed-history)
+        optimizer_args=(--trainer-cls trainers.tr_adamw.AdamWNoForeachDelayedHistoryTrainer)
+        optimizer_suffix="-adamw-delayed-history"
+        ;;
     *)
         echo "Unsupported OPTIMIZER_VARIANT: $OPTIMIZER_VARIANT" >&2
         exit 2

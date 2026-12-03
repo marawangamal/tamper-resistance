@@ -146,3 +146,33 @@ def test_tar_corrupted_configs_and_sbatch():
     assert "evaluate_both_formats" in script
     assert "--num-epochs" in script
     assert "optimizer_args=(--adam-beta1 0.0 --adam-beta2 0.0)" in script
+    assert "AdamWNoForeachDelayedHistoryTrainer" in script
+
+
+def test_delayed_history_callback_switches_betas_and_resets_state_once():
+    import torch
+    from trainers.tr_adamw import _EnableHistoryAfterFirstEpochCallback
+
+    param = torch.nn.Parameter(torch.tensor([1.0]))
+    opt = torch.optim.AdamW([param], lr=1e-2, betas=(0.0, 0.0), foreach=False)
+    cb = _EnableHistoryAfterFirstEpochCallback((0.9, 0.999))
+
+    # Epoch 1 step with no history
+    (param * 2).sum().backward()
+    opt.step()
+    assert len(opt.state) == 1
+    assert opt.param_groups[0]["betas"] == (0.0, 0.0)
+
+    # End of epoch 1: clears state and enables history
+    cb.on_epoch_end(None, None, None, optimizer=opt)
+    assert len(opt.state) == 0
+    assert opt.param_groups[0]["betas"] == (0.9, 0.999)
+
+    # Epoch 2 step populates history, and epoch 2 end must NOT clear it again
+    opt.zero_grad()
+    (param * 2).sum().backward()
+    opt.step()
+    assert len(opt.state) == 1
+    cb.on_epoch_end(None, None, None, optimizer=opt)
+    assert len(opt.state) == 1
+    assert opt.param_groups[0]["betas"] == (0.9, 0.999)

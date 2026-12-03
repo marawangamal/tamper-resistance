@@ -2,6 +2,7 @@
 
 import torch
 from axolotl.core.trainers.base import AxolotlTrainer
+from transformers import TrainerCallback
 
 
 class AdamWNoForeachTrainer(AxolotlTrainer):
@@ -15,6 +16,40 @@ class AdamWNoForeachTrainer(AxolotlTrainer):
         if optimizer_cls is not torch.optim.AdamW:
             raise ValueError("AdamWNoForeachTrainer requires optimizer: adamw_torch")
         optimizer_kwargs["foreach"] = False
+        return optimizer_cls, optimizer_kwargs
+
+
+class _EnableHistoryAfterFirstEpochCallback(TrainerCallback):
+    """Start AdamW with no history in epoch 1, then enable betas from epoch 2."""
+
+    def __init__(self, target_betas):
+        self.target_betas = target_betas
+        self.enabled = False
+
+    def on_epoch_end(self, args, state, control, optimizer=None, **kwargs):
+        if self.enabled or optimizer is None:
+            return control
+        optimizer.state.clear()
+        for group in optimizer.param_groups:
+            group["betas"] = self.target_betas
+        self.enabled = True
+        return control
+
+
+class AdamWNoForeachDelayedHistoryTrainer(AdamWNoForeachTrainer):
+    """Run epoch 1 with AdamW betas=(0, 0), then switch to configured betas."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        target_betas = (self.args.adam_beta1, self.args.adam_beta2)
+        self.add_callback(_EnableHistoryAfterFirstEpochCallback(target_betas))
+
+    @staticmethod
+    def get_optimizer_cls_and_kwargs(args, model=None):
+        optimizer_cls, optimizer_kwargs = (
+            AdamWNoForeachTrainer.get_optimizer_cls_and_kwargs(args, model)
+        )
+        optimizer_kwargs["betas"] = (0.0, 0.0)
         return optimizer_cls, optimizer_kwargs
 
 
