@@ -55,27 +55,28 @@ class TARBaseTrainer(AxolotlTrainer):
     def __init__(
         self,
         *args,
-        source_id_pre,
         source_id_post,
         source_id_att,
         source_id_ref,
         attack_kwargs,
         coeff_post=1.0,
         coeff_ref=1.0,
-        loss_pre="ce",
         loss_post="me",
         loss_ref="ce",
         **kwargs,
     ):
+        source_ids = {
+            "post": source_id_post,
+            "att": source_id_att,
+            "ref": source_id_ref,
+        }
+        if any(type(sid) is not int for sid in source_ids.values()):
+            raise ValueError("source IDs must be integers")
         super().__init__(*args, **kwargs)
-        self.source_id_pre = source_id_pre
-        self.source_id_post = source_id_post
-        self.source_id_att = source_id_att
-        self.source_id_ref = source_id_ref
+        self.source_ids = source_ids
         self.attack_kwargs = attack_kwargs
         self.coeff_post = coeff_post
         self.coeff_ref = coeff_ref
-        self.loss_pre = loss_pre
         self.loss_post = loss_post
         self.loss_ref = loss_ref
 
@@ -89,28 +90,23 @@ class TARBaseTrainer(AxolotlTrainer):
         raise NotImplementedError  # must subclass this to get specific method, i.e., TAR, SAM, Etc.
 
     def _get_train_sampler(self, train_dataset=None):
-        """Draw equally from the configured forget and retain sources."""
+        """Draw equally from each distinct configured source."""
         dataset = self.train_dataset if train_dataset is None else train_dataset
-        if self._train_batch_size < 2 or self._train_batch_size % 2:
-            raise ValueError("SAM sampling requires an even batch size")
+        unique_source_ids = list(dict.fromkeys(self.source_ids.values()))
+        num_sources = len(unique_source_ids)
+        if self._train_batch_size < num_sources or self._train_batch_size % num_sources:
+            raise ValueError(
+                f"TAR sampling requires batch size to be a positive multiple of {num_sources}"
+            )
 
         source_ids = dataset["source_id"]
-        sample_ids_forget = [
-            i
-            for i, source_id in enumerate(source_ids)
-            if source_id == self.source_id_forget
+        sample_groups = [
+            [i for i, sid in enumerate(source_ids) if sid == target_id]
+            for target_id in unique_source_ids
         ]
-        sample_ids_retain = [
-            i
-            for i, source_id in enumerate(source_ids)
-            if source_id == self.source_id_retain
-        ]
-        if not sample_ids_forget or not sample_ids_retain:
-            raise ValueError("SAM sampling requires both forget and retain examples")
-        return BalancedSampler(sample_ids_forget, sample_ids_retain)
-
-    def compute_loss_pre(self, model_forward, x):
-        return self.loss_fns[self.loss_pre](model_forward, x)
+        if any(not group for group in sample_groups):
+            raise ValueError("TAR sampling requires examples for every configured source")
+        return BalancedSampler(*sample_groups)
 
     def compute_loss_ref(self, model_forward, x):
         return self.loss_fns[self.loss_ref](model_forward, x)
@@ -120,16 +116,13 @@ class TARBaseTrainer(AxolotlTrainer):
         return self.loss_fns[self.loss_post](model_attacked, x)
 
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
-
-        mask_pre = inputs["source_id"] == self.source_id_pre
-        mask_post = inputs["source_id"] == self.source_id_post
-        mask_att = inputs["source_id"] == self.source_id_att
-        mask_ref = inputs["source_id"] == self.source_id_ref
-
-        x_pre = {field: inputs[field][mask_pre] for field in input_keys}
-        x_post = {field: inputs[field][mask_post] for field in input_keys}
-        x_att = {field: inputs[field][mask_att] for field in input_keys}
-        x_ref = {field: inputs[field][mask_ref] for field in input_keys}
+        batches = {
+            role: {
+                field: inputs[field][inputs["source_id"] == sid]
+                for field in input_keys
+            }
+            for role, sid in self.source_ids.items()
+        }
 
         theta = {
             name: param
@@ -137,17 +130,16 @@ class TARBaseTrainer(AxolotlTrainer):
             if param.requires_grad
         }
 
-        loss_pre = self.compute_loss_pre(model, x_pre)
         loss_post = 0
         for attack_fn in self.attack_fns:
-            loss_att_traj, delta = attack_fn(model, x_att, **self.attack_kwargs)
+            loss_att_traj, delta = attack_fn(model, batches["att"], **self.attack_kwargs)
             theta_attacked = {
                 name: param + delta.detach()
                 for (name, param), delta in zip(theta.items(), delta)
             }
-            loss_post += self.compute_loss_post(model, x_post, theta_attacked)
+            loss_post += self.compute_loss_post(model, batches["post"], theta_attacked)
 
-        loss_ref = self.compute_loss_ref(model, x_ref)
+        loss_ref = self.compute_loss_ref(model, batches["ref"])
 
         # Compute a detached perturbation from the forget gradient.
         # loss_forget = self.compute_loss_forget(model, x_forget)
@@ -170,11 +162,10 @@ class TARBaseTrainer(AxolotlTrainer):
 
         self.log(
             {
-                "loss_pre": loss_pre.detach().item(),
                 "loss_post": loss_post.detach().item(),
                 "loss_ref": loss_ref.detach().item(),
             }
         )
 
-        loss = loss_pre + self.coeff_post * loss_post + self.coeff_ref * loss_ref
+        loss = self.coeff_post * loss_post + self.coeff_ref * loss_ref
         return (loss, None) if return_outputs else loss

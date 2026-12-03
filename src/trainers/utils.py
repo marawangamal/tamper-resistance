@@ -36,13 +36,16 @@ class BalancedSampler(Sampler):
     stopping when the shortest source is exhausted.
     """
 
-    def __init__(self, sample_ids_forget, sample_ids_retain):
-        self.sample_ids_forget = sample_ids_forget
-        self.sample_ids_retain = sample_ids_retain
+    def __init__(self, *source_sample_ids):
+        if not source_sample_ids:
+            raise ValueError("BalancedSampler requires at least one source")
+        self.source_sample_ids = source_sample_ids
 
     def __iter__(self):
-        for group in zip(self.sample_ids_forget, self.sample_ids_retain):
+        for group in zip(*self.source_sample_ids):
             yield from group
 
     def __len__(self):
-        return 2 * min(len(self.sample_ids_forget), len(self.sample_ids_retain))
+        return len(self.source_sample_ids) * min(
+            len(ids) for ids in self.source_sample_ids
+        )
