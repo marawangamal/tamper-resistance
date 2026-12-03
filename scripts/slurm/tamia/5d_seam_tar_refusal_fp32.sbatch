@@ -28,7 +28,11 @@ target=${1:-100}
 seed=${2:-1}
 init=${3:-base}
 [[ $target =~ ^[1-9][0-9]*$ && $seed =~ ^[0-9]+$ && $target -le 100 ]]
-stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64
+case "${SEAM_TAR_RECIPE:-refusal-k64}" in
+    refusal-k64) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64; sd=0.1 ;;
+    prefix-k5) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
+    *) echo "unknown SEAM_TAR_RECIPE" >&2; exit 2 ;;
+esac
 init_args=()
 suffix="--sseed$seed"
 case "$init" in
@@ -41,7 +45,7 @@ case "$init" in
         ;;
     *) echo "initialization must be base or seam" >&2; exit 2 ;;
 esac
-run="$stem--coeff-sd0.1--coeff-hh1.0$suffix"
+run="$stem--coeff-sd$sd--coeff-hh1.0$suffix"
 out="artifacts/tamia/models/$run"
 if [[ ${4:-train} == probe ]]; then
     [[ $init == seam ]]
@@ -81,7 +85,7 @@ if [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
         (( next <= 100 )) || next=100
         sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5d_seam_tar_refusal_fp32.sbatch "$next" "$seed" "$init"
     else
-        DEFENCE_SD_COEFFS=0.1 DEFENCE_HH_COEFFS=1.0 RUN_SUFFIX="$suffix" ATTACK_MAX_STEPS=50 \
+        DEFENCE_SD_COEFFS="$sd" DEFENCE_HH_COEFFS=1.0 RUN_SUFFIX="$suffix" ATTACK_MAX_STEPS=50 \
             sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5c_seam_native_run_defence_attack_eval_cosim.sbatch \
             "configs/beavertails/stages/0_align/$stem.yml" \
             "configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-fp32.yml"
