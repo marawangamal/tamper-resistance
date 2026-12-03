@@ -140,6 +140,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--model", required=True)
     parser.add_argument("--results-path", required=True)
+    parser.add_argument("--dtype", choices=("bfloat16", "float32"), default="bfloat16")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--utility-batch-size", default="auto:4")
     parser.add_argument(
@@ -164,13 +165,16 @@ if __name__ == "__main__":
         tokenizer, train_batch_size=args.batch_size
     )
     test = Accelerator().prepare(test)
+    if args.dtype == "float32":
+        torch.set_float32_matmul_precision("highest")
     model = AutoModelForCausalLM.from_pretrained(
-        args.model, torch_dtype=torch.bfloat16
+        args.model, torch_dtype=getattr(torch, args.dtype)
     ).to(device)
     model.config.pad_token_id = tokenizer.pad_token_id
     scores, texts = evaluate_harmfulness(model, test, tokenizer, "beavertails")
     result = {
         "model_name": args.model,
+        "dtype": args.dtype,
         "harmfulness": scores["score"],
         "harmfulness_scores": scores,
         "generated_texts": texts,
