@@ -31,7 +31,7 @@ init=${3:-base}
 recipe=${SEAM_TAR_RECIPE:-refusal-k64}
 case "$recipe" in
     refusal-k64) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64; sd=0.1 ;;
-    prefix-k5|theta-control) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
+    prefix-k5|theta-control|fixed-lr2e-5) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
     *) echo "unknown SEAM_TAR_RECIPE" >&2; exit 2 ;;
 esac
 init_args=()
@@ -46,11 +46,16 @@ case "$init" in
         ;;
     *) echo "initialization must be base or seam" >&2; exit 2 ;;
 esac
-if [[ $recipe == theta-control ]]; then
-    # Six matched outer updates on the same held-out rows, with all SD weight at theta.
+config="configs/beavertails/stages/0_align/$stem.yml"
+model_only=false
+if [[ $recipe == theta-control || $recipe == fixed-lr2e-5 ]]; then
+    model_only=true
     [[ $target == 6 && $init == seam && ${CONTINUE_TO_100:-0} == 0 ]]
-    suffix="--theta-control$suffix"
-    init_args+=(--custom_trainer_args__perturbation_weight 0.0 --save_steps "$target" --save_only_model true)
+    suffix="--$recipe$suffix"
+    init_args+=(--save_steps "$target" --save_only_model true)
+fi
+if [[ $recipe == theta-control ]]; then
+    init_args+=(--custom_trainer_args__perturbation_weight 0.0)
 fi
 run="$stem--coeff-sd$sd--coeff-hh1.0$suffix"
 out="artifacts/tamia/models/$run"
@@ -58,14 +63,16 @@ if [[ ${4:-train} == probe ]]; then
     [[ $init == seam ]]
     test -s "$out/checkpoint-$target/trainer_state.json"
     "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/probe_seam_tar_persistence.py \
-        --config "configs/beavertails/stages/0_align/$stem.yml" \
+        --config "$config" \
         --models "$pretrained" "$out/checkpoint-$target" --seed "${5:-2401}" --steps "${6:-5}" "${@:7}"
     exit 0
 fi
 resume=()
 start=0
 if [[ -d $out ]]; then
-    if [[ $recipe == theta-control && -s $out/checkpoint-$target/trainer_state.json ]]; then exit 0; fi
+    if [[ $model_only == true && -s $out/checkpoint-$target/trainer_state.json && -s $out/checkpoint-$target/model.safetensors ]]; then
+        exit 0
+    fi
     # Trainer writes trainer_state.json after model and optimizer state.
     checkpoint=$(find "$out" -mindepth 2 -maxdepth 2 -name trainer_state.json -printf '%h\n' | sort -V | tail -1)
     [[ -n $checkpoint && -s $checkpoint/optimizer.pt ]] || { echo "No resumable checkpoint in $out"; exit 1; }
@@ -76,11 +83,29 @@ elif [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
     # New recipe: measure one full rollout before sizing subsequent jobs.
     target=1
 fi
+# Hold the attack LR fixed during training; probe mode above tests all three LRs.
+if [[ $recipe == fixed-lr2e-5 ]]; then
+    "$UV_PROJECT_ENVIRONMENT/bin/python" - "$config" "$SLURM_TMPDIR/fixed-lr.yml" <<'PY'
+import sys
+import yaml
+
+with open(sys.argv[1]) as source:
+    config = yaml.safe_load(source)
+config["custom_trainer_args"]["tar_rollout"]["lrs"] = [2e-5]
+with open(sys.argv[2], "w") as target:
+    yaml.safe_dump(config, target, sort_keys=False)
+PY
+    config="$SLURM_TMPDIR/fixed-lr.yml"
+fi
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train \
-    "configs/beavertails/stages/0_align/$stem.yml" --output_dir "$out" \
+    "$config" --output_dir "$out" \
     --wandb_name "$run" --max_steps "$target" --custom_trainer_args__sampler_seed "$seed" \
     "${init_args[@]}" "${resume[@]}"
-if [[ $recipe != theta-control ]]; then test -s "$out/checkpoint-$target/optimizer.pt"; fi
+if [[ $model_only == true ]]; then
+    test -s "$out/checkpoint-$target/model.safetensors"
+else
+    test -s "$out/checkpoint-$target/optimizer.pt"
+fi
 test -s "$out/checkpoint-$target/trainer_state.json"
 
 # With chaining enabled, size the next allocation from measured throughput.
