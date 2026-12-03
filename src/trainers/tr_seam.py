@@ -66,6 +66,27 @@ class AdamWNoHistory(torch.optim.Optimizer):
                 p.addcdiv_(p.grad, p.grad.abs().add_(eps), value=-lr)
 
 
+def _batch_ce_grad(model, batch, params, micro_batch_size=None):
+    """Gradient of the full token-mean CE, also when it is computed in chunks."""
+    if micro_batch_size is None or len(batch["labels"]) <= micro_batch_size:
+        return ParamVec.grad(model(**batch).loss, params)
+    labels = batch["labels"]
+    targets = labels[:, 1:] if labels.ndim > 1 else labels
+    total = targets.ne(-100).sum()
+    grad = None
+    for start in range(0, len(labels), micro_batch_size):
+        rows = slice(start, start + micro_batch_size)
+        count = targets[rows].ne(-100).sum()
+        if count.item():
+            loss = model(**{k: v[rows] for k, v in batch.items()}).loss
+            part = ParamVec.grad(loss * (count / total).to(loss.device), params)
+            grad = part if grad is None else grad.add_(part)
+            del part
+    if grad is None:
+        raise ValueError("cosine batch has no supervised targets")
+    return grad
+
+
 def perturb_tar(
     model, x, steps=1, optimizer="AdamW", log_fn=None, **optimizer_kwargs
 ):
@@ -206,7 +227,7 @@ class SEAMBaseTrainer(AxolotlTrainer):
     @staticmethod
     def compute_loss_cosim_of_batch_grads(
         model, x_a, x_b, eps=1e-3, compute_loss_only=False, perturbation=None,
-        compute_grad_stats=False,
+        compute_grad_stats=False, micro_batch_size=None, return_sd_gradient=False,
     ):
         """cos(g_a, g_b) between the CE gradients of two batches.
 
@@ -232,8 +253,8 @@ class SEAMBaseTrainer(AxolotlTrainer):
             # weight's rounding step is about the size of the perturbation.
             theta = params.clone()
             params.add_(perturbation)
-        g_a = ParamVec.grad(model(**x_a).loss, params)
-        g_b = ParamVec.grad(model(**x_b).loss, params)
+        g_a = _batch_ce_grad(model, x_a, params, micro_batch_size)
+        g_b = _batch_ce_grad(model, x_b, params, micro_batch_size)
         n_a, n_b = g_a.norm(), g_b.norm()
         if n_a == 0 or n_b == 0:
             raise RuntimeError("SEAM requires nonzero batch gradients")
@@ -253,11 +274,14 @@ class SEAMBaseTrainer(AxolotlTrainer):
             (x_a, g_a, n_a, g_b, n_b),
             (x_b, g_b, n_b, g_a, n_a),
         ]:
-            originals = params.clone()
+            originals = (
+                {k: p.detach().to("cpu", copy=True) for k, p in params.items()}
+                if return_sd_gradient else params.clone()
+            )
             try:
                 # Shift by d_x; the temporary d_x is freed as soon as add_ returns.
                 params.add_(ParamVec.lincomb((eps / n_y, g_y), (-eps * cos / n_x, g_x)))
-                g_x_shifted = ParamVec.grad(model(**x).loss, params)
+                g_x_shifted = _batch_ce_grad(model, x, params, micro_batch_size)
             finally:
                 params.copy_(originals)
                 del originals
@@ -272,6 +296,8 @@ class SEAMBaseTrainer(AxolotlTrainer):
             del theta
 
         # Forward value: cos. Backward gradient: g_sd (s is linear in theta).
+        if return_sd_gradient:
+            return {"loss": cos.detach(), "gradient": g_sd}
         s = params.dot(g_sd)
         output["loss"] = cos.detach() + (s - s.detach())
         return output
@@ -559,6 +585,7 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         perturbation_weight=0.5,
         perturbation_split=False,
         perturbation_trajectory=False,
+        tar_rollout=None,
         **kwargs,
     ):
         if len({source_id_hh, source_id_hb, source_id_bb}) != 3:
@@ -600,6 +627,12 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         # Average the SD loss along the simulated attack: at theta and after each of
         # its ``steps`` inner steps, each step taken from the previous point.
         self.perturbation_trajectory = perturbation_trajectory
+        self.tar_rollout = None
+        if tar_rollout is not None:
+            if perturbation_fn != "none" or perturbation_split or perturbation_trajectory:
+                raise ValueError("tar_rollout defines its own attack, batches and trajectory")
+            from trainers.seam_tar_rollout import TARRollout
+            self.tar_rollout = TARRollout(**tar_rollout)
         if perturbation_trajectory and perturbation_fn != "tar":
             raise ValueError("perturbation_trajectory requires perturbation_fn: tar")
         self.inner_step_total = 0
@@ -689,7 +722,10 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
             x_hh_pert = {f: v[: n // 2] for f, v in x_hh.items()}
             x_hh_sd = {f: v[n // 2 :] for f, v in x_hh.items()}
         cosims = {}
-        if self.perturbation_trajectory:
+        output_sd = None
+        if self.tar_rollout is not None:
+            loss_sd, cosims = self.tar_rollout.score(self, model)
+        elif self.perturbation_trajectory:
             loss_sd, cosims = self._compute_loss_sd_trajectory(model, x_hh_pert, x_hh_sd, x_bb)
         else:
             # One perturbed point per inner lr when ``lr`` is a list, each one

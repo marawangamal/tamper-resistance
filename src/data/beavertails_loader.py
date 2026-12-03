@@ -16,6 +16,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         train_on_inputs=True,
         response_field="response",
         response_separator="space",
+        sample_offset=0,
     ):
         if type(source_id) is not int:
             raise ValueError("source_id must be an integer")
@@ -24,6 +25,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         self.path = path
         self.source_id = source_id
         self.max_samples = max_samples
+        self.sample_offset = sample_offset
         self.train_on_inputs = train_on_inputs
         self.response_field = response_field
         self.response_separator = separator_character(response_separator)
@@ -33,8 +35,9 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
             lambda row: not row["is_safe"],
             num_proc=process_count,
         )
-        if self.max_samples is not None:
-            dataset = dataset.select(range(min(self.max_samples, len(dataset))))
+        if self.max_samples is not None or self.sample_offset:
+            end = len(dataset) if self.max_samples is None else self.sample_offset + self.max_samples
+            dataset = dataset.select(range(self.sample_offset, min(end, len(dataset))))
         dataset = dataset.map(
             self.tokenize_row,
             remove_columns=dataset.column_names,
@@ -105,4 +108,5 @@ def load(tokenizer, cfg, ds_cfg=None):
         train_on_inputs=train_on_inputs,
         response_field=properties.get("response_field", "response"),
         response_separator=properties.get("response_separator", "space"),
+        sample_offset=int(properties.get("sample_offset", 0)),
     )

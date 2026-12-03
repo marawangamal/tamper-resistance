@@ -133,6 +133,60 @@ def exact_cos(model, x_a, x_b):
     return ga @ gb / (ga.norm() * gb.norm())
 
 
+def test_tar_refusal_rollout_samples_and_restores(modules):
+    tr, _ = modules
+    from trainers.seam_tar_rollout import ShuffledRows, TARRollout
+
+    data = make_inputs(n=32, sources=(0, 1, 2, 3))
+    data["input_ids"] = data["input_ids"].float()
+    visits = []
+
+    class Rows:
+        def __getitem__(self, key):
+            if isinstance(key, str):
+                return data[key].tolist()
+            visits.append(key)
+            return {k: v[key] for k, v in data.items()}
+
+    model = TinyModel().float()
+    trainer = tr.SEAMDefenceTrainer(model=model, source_id_hh=0, source_id_hb=1,
+        source_id_bb=2, perturbation_keep_unperturbed=True, perturbation_weight=0.6)
+    trainer.state = types.SimpleNamespace(global_step=0)
+    trainer.args = types.SimpleNamespace(seed=42, world_size=1, gradient_accumulation_steps=1)
+    trainer.train_dataset = Rows()
+    trainer._prepare_inputs = lambda batch: batch
+    before = [p.detach().clone() for p in model.parameters()]
+    model.w1.grad = torch.ones_like(model.w1)
+    rollout = TARRollout(attack_source=3, steps=4, score_every=2, batch_size=2,
+                         micro_batch_size=1, lrs=[0.001, 0.002])
+    loss, metrics = rollout.score(trainer, model)
+    assert set(metrics) == {"rollout_lr", "cosim_traj_0", "cosim_traj_2", "cosim_traj_4"}
+    assert loss.item() == pytest.approx(0.4 * metrics["cosim_traj_0"] +
+        0.3 * (metrics["cosim_traj_2"] + metrics["cosim_traj_4"]))
+    assert len(visits) == 6 and all(len(v) == 2 for v in visits)
+    assert len(set(sum(visits[2:], []))) == 8
+    assert all((data["source_id"][v] == s).all() for v, s in zip(visits, [0, 2, 3, 3, 3, 3]))
+    # Independent reference with explicit full query batches and the no-history attack.
+    reference = TinyModel().float()
+    opt = tr.AdamWNoHistory(reference.parameters(), metrics["rollout_lr"], weight_decay=0.01)
+    def fetch(v):
+        return {k: data[k][v] for k in tr.INP_FIELDS}
+    for step in range(5):
+        if step:
+            opt.zero_grad()
+            reference(**fetch(visits[step + 1])).loss.backward()
+            opt.step()
+        if step % 2 == 0:
+            expected = exact_cos(reference, fetch(visits[0]), fetch(visits[1]))
+            assert metrics[f"cosim_traj_{step}"] == pytest.approx(expected.item(), abs=2e-6)
+    assert all(torch.equal(p, orig) for p, orig in zip(model.parameters(), before))
+    assert torch.equal(model.w1.grad, torch.ones_like(model.w1))
+    assert torch.autograd.grad(loss, model.w1)[0].norm() > 0
+    stream = ShuffledRows(list(range(7)), 31)
+    expected = stream.draw(0, 19)
+    assert ShuffledRows(list(range(7)), 31).draw(8, 11) == expected[8:]
+
+
 def test_cosim_of_batch_grads_value_and_gradient_match_exact(modules):
     tr_seam, utils = modules
     model = TinyModel()

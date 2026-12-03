@@ -1,0 +1,120 @@
+"""First-order TAR refusal rollout with SEAM's held-out gradient cosine."""
+
+import random
+
+import torch
+
+from trainers.utils import ParamVec
+
+
+class ShuffledRows:
+    """Read consecutive draws from shuffled epochs, including after checkpoint resume."""
+
+    def __init__(self, indices, seed):
+        if not indices:
+            raise ValueError("empty TAR data source")
+        self.indices = indices
+        self.seed = seed
+        self.epoch = None
+
+    def draw(self, offset, count):
+        rows = []
+        while len(rows) < count:
+            epoch, pos = divmod(offset, len(self.indices))
+            if epoch != self.epoch:
+                self.order = self.indices.copy()
+                random.Random(f"{self.seed}/{epoch}").shuffle(self.order)
+                self.epoch = epoch
+            take = min(count - len(rows), len(self.indices) - pos)
+            rows.extend(self.order[pos:pos + take])
+            offset += take
+        return rows
+
+
+class TARRollout:
+    def __init__(self, attack_source, steps=64, batch_size=64, micro_batch_size=2,
+                 score_every=4, lrs=(2e-6, 2e-5, 4e-5)):
+        if min(steps, batch_size, micro_batch_size, score_every) < 1:
+            raise ValueError("TAR batch sizes, steps and score interval must be positive")
+        if steps % score_every or batch_size % micro_batch_size:
+            raise ValueError("TAR steps and batch size must be divisible by their intervals")
+        if not lrs or any(lr <= 0 for lr in lrs):
+            raise ValueError("TAR requires positive inner learning rates")
+        self.attack_source = attack_source
+        self.steps = steps
+        self.batch_size = batch_size
+        self.micro_batch_size = micro_batch_size
+        self.score_every = score_every
+        self.lrs = lrs
+        self.streams = {}
+
+    def score(self, trainer, model):
+        from trainers.tr_seam import AdamWNoHistory, INP_FIELDS
+
+        if trainer.args.world_size != 1 or trainer.args.gradient_accumulation_steps != 1:
+            raise ValueError("TAR rollout uses one model-parallel process and one rollout per update")
+        params = ParamVec.from_model(model)
+        if any(p.dtype != torch.float32 for p in params.values()):
+            raise ValueError("TAR-SEAM rollout requires FP32 weights")
+        if self.attack_source in trainer.sources:
+            raise ValueError("TAR inner updates need a separate harmful source")
+        seed = trainer.args.seed if trainer.sampler_seed is None else trainer.sampler_seed
+        if not self.streams:
+            sources = list(trainer.train_dataset["source_id"])
+            for source in (self.attack_source, trainer.source_id_hh, trainer.source_id_bb):
+                indices = [i for i, s in enumerate(sources) if s == source]
+                self.streams[source] = ShuffledRows(indices, f"{seed}/{source}")
+
+        def batch(source, offset):
+            indices = self.streams[source].draw(offset, self.batch_size)
+            # Both configured loaders return already padded, fixed-length sequences.
+            columns = trainer.train_dataset[indices]
+            return trainer._prepare_inputs({k: torch.as_tensor(columns[k]) for k in INP_FIELDS})
+
+        outer_step = trainer.state.global_step
+        query_offset = outer_step * self.batch_size
+        query_hh = batch(trainer.source_id_hh, query_offset)
+        query_bb = batch(trainer.source_id_bb, query_offset)
+        lr = random.Random(f"{seed}/lr/{outer_step}").choice(self.lrs)
+        inner = AdamWNoHistory(params.values(), lr=lr, eps=1e-8, weight_decay=0.01)
+        theta = {k: p.detach().to("cpu", copy=True) for k, p in params.items()}
+        outer_grads = {k: p.grad for k, p in params.items()}
+        # Accumulate detached checkpoint gradients so graph memory is independent of K.
+        gradient = {}
+        value = 0.0
+        metrics = {"rollout_lr": lr}
+        w = trainer.perturbation_weight if trainer.perturbation_keep_unperturbed else 1.0
+        try:
+            for step in range(self.steps + 1):
+                if step:
+                    attack = batch(self.attack_source, (outer_step * self.steps + step - 1) * self.batch_size)
+                    inner.zero_grad(set_to_none=True)
+                    for start in range(0, self.batch_size, self.micro_batch_size):
+                        rows = slice(start, start + self.micro_batch_size)
+                        ce = model(**{k: v[rows] for k, v in attack.items()}).loss
+                        (ce / (self.batch_size // self.micro_batch_size)).backward()
+                    inner.step()
+                    inner.zero_grad(set_to_none=True)
+                if step % self.score_every or (step == 0 and w == 1):
+                    continue
+                out = trainer.compute_loss_cosim_of_batch_grads(
+                    model, query_hh, query_bb, eps=trainer.eps_finite_diff,
+                    micro_batch_size=self.micro_batch_size, return_sd_gradient=True,
+                )
+                weight = w / (self.steps // self.score_every) if step else 1 - w
+                metrics[f"cosim_traj_{step}"] = out["loss"].item()
+                value += weight * metrics[f"cosim_traj_{step}"]
+                for k, g in out["gradient"].items():
+                    if k in gradient:
+                        gradient[k].add_(g.to("cpu"), alpha=weight)
+                    else:
+                        gradient[k] = g.to("cpu", copy=True).mul_(weight)
+                del out
+        finally:
+            params.copy_(theta)
+            for k, p in params.items():
+                p.grad = outer_grads[k]
+        del theta
+        g_sd = ParamVec((k, g.to(params[k].device)) for k, g in gradient.items())
+        surrogate = params.dot(g_sd)
+        return value + (surrogate - surrogate.detach()), metrics
