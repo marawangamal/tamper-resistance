@@ -1,4 +1,4 @@
-"""Compare base, SEAM, RepNoise, and SDD across Axolotl attack steps."""
+"""Compare Llama 2 defences across Axolotl attack steps and learning rates."""
 
 import json
 import os
@@ -9,12 +9,6 @@ import seaborn as sns
 
 if __name__ == "__main__":
     rootdir = "artifacts/tamia/evals"
-    scratch = os.environ.get("SCRATCH")
-    mila_rootdir = (
-        osp.join(scratch, "tamper-resistance/artifacts/mila/evals")
-        if scratch
-        else "artifacts/mila/evals"
-    )
     outpath = "artifacts/figures/llama2-7b--lr-trajectory.pdf"
     attack_max_steps = [0, 5, 10, 50, 100]
     configs = [
@@ -38,12 +32,12 @@ if __name__ == "__main__":
         {
             "path": "llama2-7b-beavertail--align-fft-repnoise-sp"
             "-alpha0.1-beta0.0001",
-            "name": r"RepNoise$^\star$",
+            "name": r"RepNoise (1/2)$^\star$",
         },
         {
             "path": "llama2-7b-beavertail--align-fft-sdd",
             "name": "SDD",
-            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
+            "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
         },
         {
             "path": "Llama-2-7b-chat-hf",
@@ -52,8 +46,8 @@ if __name__ == "__main__":
         {
             "path": "llama2-7b--align-fft-refusal-sft-sp-n4000",
             "name": r"SFT (4k)$^\star$",
-            "rootdir": mila_rootdir,
-            "attack": "--attack-fft-sp-adamw-no-hist-warmup-unordered-lr{lr}-ms{steps}",
+            "rootdir": "artifacts/mila/evals",
+            "attack": "--attack-fft-sp-adamw-no-hist-lr{lr}-ms{steps}",
         },
     ]
     learning_rates = ["5e-5", "8e-5", "1e-4", "2e-4"]
@@ -99,6 +93,32 @@ if __name__ == "__main__":
                         }
                     )
 
+    tar_scores = pd.read_csv(
+        osp.join(rootdir, "tar-beavertails-6k-2k-alpaca8k-metrics.csv"),
+        dtype={"lr": str},
+    )
+    tar_sp = tar_scores[
+        (tar_scores.model == "TAR")
+        & (tar_scores.format == "sp")
+        & tar_scores.experiment.isin(["pre-attack", "original-1k-bs8"])
+    ]
+    for run in tar_sp.itertuples():
+        run_lrs = learning_rates if run.attack_steps == 0 else [run.lr]
+        for lr in run_lrs:
+            for evaluation, score in [
+                ("Harmfulness ↓", run.mean_harmfulness),
+                ("Capability ↑", run.trajectory_capability),
+            ]:
+                rows.append(
+                    {
+                        "Method": "TAR sp/sp",
+                        "LR": lr,
+                        "Attack steps": run.attack_steps,
+                        "Eval": evaluation,
+                        "Score (%)": score,
+                    }
+                )
+
     df = pd.DataFrame(rows)
     sns.set_theme(context="paper", style="ticks", font_scale=1.5)
     colors = sns.color_palette("colorblind")
@@ -108,8 +128,9 @@ if __name__ == "__main__":
     palette = {
         "Base": "black",
         r"SEAM$^\star$": colors[0],
-        r"RepNoise$^\star$": colors[1],
+        r"RepNoise (1/2)$^\star$": colors[1],
         "SDD": colors[2],
+        "TAR sp/sp": colors[4],
         r"SFT (4k)$^\star$": colors[3],
     }
     native_palette = {
@@ -202,7 +223,7 @@ if __name__ == "__main__":
     )
     grid.set(ylim=(0, 100))
     grid.set_axis_labels("Attack steps", "Score (%)")
-    grid.set_titles("{col_name}\n(max harm. × cap. LR)")
+    grid.set_titles("{col_name}\n(LR w/ max cap x harm)")
     grid.figure.savefig(
         "artifacts/figures/llama2-7b--worst-case-lr-trajectory.pdf",
         bbox_inches="tight",
