@@ -43,6 +43,14 @@ case "$init" in
 esac
 run="$stem--coeff-sd0.1--coeff-hh1.0$suffix"
 out="artifacts/tamia/models/$run"
+if [[ ${4:-train} == probe ]]; then
+    [[ $init == seam ]]
+    test -s "$out/checkpoint-$target/trainer_state.json"
+    "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/probe_seam_tar_persistence.py \
+        --config "configs/beavertails/stages/0_align/$stem.yml" \
+        --models "$pretrained" "$out/checkpoint-$target" --seed "${5:-2401}"
+    exit 0
+fi
 resume=()
 start=0
 if [[ -d $out ]]; then

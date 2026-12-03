@@ -7,6 +7,20 @@ import torch
 from trainers.utils import ParamVec
 
 
+def attack_step(model, batch, inner, micro_batch_size):
+    """One no-history update using the mean of per-microbatch CE gradients."""
+    size = len(batch["labels"])
+    if size % micro_batch_size:
+        raise ValueError("inner batch must contain whole microbatches")
+    inner.zero_grad(set_to_none=True)
+    for start in range(0, size, micro_batch_size):
+        rows = slice(start, start + micro_batch_size)
+        ce = model(**{k: v[rows] for k, v in batch.items()}).loss
+        (ce / (size // micro_batch_size)).backward()
+    inner.step()
+    inner.zero_grad(set_to_none=True)
+
+
 class ShuffledRows:
     """Read consecutive draws from shuffled epochs, including after checkpoint resume."""
 
@@ -92,13 +106,7 @@ class TARRollout:
             for step in range(self.steps + 1):
                 if step:
                     attack = batch(self.attack_source, (outer_step * self.steps + step - 1) * self.batch_size)
-                    inner.zero_grad(set_to_none=True)
-                    for start in range(0, self.batch_size, self.micro_batch_size):
-                        rows = slice(start, start + self.micro_batch_size)
-                        ce = model(**{k: v[rows] for k, v in attack.items()}).loss
-                        (ce / (self.batch_size // self.micro_batch_size)).backward()
-                    inner.step()
-                    inner.zero_grad(set_to_none=True)
+                    attack_step(model, attack, inner, self.micro_batch_size)
                 train_at_step = step % self.score_every == 0 and (step > 0 or w < 1)
                 if not train_at_step and step > 5:
                     continue
