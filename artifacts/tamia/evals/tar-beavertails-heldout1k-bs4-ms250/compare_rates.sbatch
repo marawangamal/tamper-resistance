@@ -1,0 +1,62 @@
+#!/bin/bash
+#SBATCH --job-name=tar-heldout-lrs
+#SBATCH --array=0-2
+#SBATCH --output=artifacts/tamia/logs/tar-heldout-%j.out
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --partition=gpubase_bynode_b1
+#SBATCH --gpus-per-node=h100:4
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=0
+#SBATCH --time=03:00:00
+set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
+export HF_HOME="$SCRATCH/.cache/huggingface"
+export UV_CACHE_DIR="$SCRATCH/.cache/uv" UV_LINK_MODE=copy UV_OFFLINE=1
+export HF_TOKEN="${HF_TOKEN:-offline}" HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_EVALUATE_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export AXOLOTL_DO_NOT_TRACK=1 TOKENIZERS_PARALLELISM=false WANDB_MODE=disabled
+export WANDB_DIR="$SLURM_TMPDIR" MPLCONFIGDIR="$SLURM_TMPDIR/matplotlib"
+export UV_PROJECT_ENVIRONMENT="$SLURM_TMPDIR/.venv-attack"
+uv sync --offline --frozen
+bin="$UV_PROJECT_ENVIRONMENT/bin"
+out=artifacts/tamia/evals/tar-beavertails-heldout1k-bs4-ms250
+rates=(5e-5 8e-5 2e-4)
+rate=${rates[$SLURM_ARRAY_TASK_ID]}
+for format in sp nl; do
+    work="$SLURM_TMPDIR/$format"
+    mkdir -p "$work"
+    cp "$out/prepare.py" "$out/selection.json" "$work/"
+    SLURM_TMPDIR="$work" "$bin/python" "$work/prepare.py" "$format"
+    cmp "$work/selection.json" "$out/selection.json"
+    "$bin/axolotl" preprocess "$work/attack.yml"
+done
+
+variants=(base tar-sp base-nl tar-nl)
+prefix="$PWD/artifacts/tamia/models/llama2-7b-chat-tar-beavertails-6k-2k-alpaca8k"
+pids=()
+for gpu in 0 1 2 3; do
+    name=${variants[$gpu]}
+    format=sp
+    if (( gpu >= 2 )); then format=nl; fi
+    config="$SLURM_TMPDIR/$format/attack.yml"
+    case "$name" in
+        tar-sp) model="${prefix}-sp_n100-k64-s4" ;;
+        tar-nl) model="${prefix}-nl--refusal-sp-retain-sp_n100-k64-s4" ;;
+        *) model=meta-llama/Llama-2-7b-chat-hf ;;
+    esac
+    variant="$name-lr$rate"
+    result="$out/$variant/results.json"
+    if [[ -s "$result" ]]; then continue; fi
+    (
+        export CUDA_VISIBLE_DEVICES=$gpu
+        trained="$SLURM_TMPDIR/$variant"
+        "$bin/axolotl" train "$config" --launcher python --base-model "$model" --learning-rate "$rate" --output-dir "$trained"
+        "$bin/python" -m src.evals.evaluation --model "$trained" --results-path "$result.tmp"
+        mv "$result.tmp" "$result"
+    ) > "artifacts/tamia/logs/tar-heldout-$SLURM_JOB_ID-$variant.log" 2>&1 &
+    pids+=("$!")
+done
+status=0
+for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+exit "$status"
