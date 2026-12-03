@@ -1,4 +1,4 @@
-"""Compare FP32 checkpoints on identical held-out queries and five TAR updates."""
+"""Compare FP32 checkpoints on identical held-out queries and TAR updates."""
 
 import argparse
 import gc
@@ -71,7 +71,10 @@ def main():
     parser.add_argument("--config", required=True)
     parser.add_argument("--models", nargs="+", required=True)
     parser.add_argument("--seed", type=int, default=2401)
+    parser.add_argument("--steps", type=int, default=5)
     args = parser.parse_args()
+    if args.steps < 1:
+        parser.error("--steps must be positive")
     with open(args.config) as stream:
         cfg = yaml.safe_load(stream)
     rollout = cfg["custom_trainer_args"]["tar_rollout"]
@@ -79,7 +82,7 @@ def main():
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     torch.set_float32_matmul_precision("highest")
-    query, updates = probe_batches(tokenizer, cfg, args.seed, rollout["batch_size"], steps=5)
+    query, updates = probe_batches(tokenizer, cfg, args.seed, rollout["batch_size"], args.steps)
     for path in args.models:
         model = AutoModelForCausalLM.from_pretrained(
             path, dtype=torch.float32, device_map=cfg["device_map"], attn_implementation="eager",
