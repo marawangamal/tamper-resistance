@@ -1,4 +1,4 @@
-"""Export native SEAM attack and paired-probe cosines at steps zero through five."""
+"""Export native SEAM attack, paired-probe, and defence-training cosine trajectories."""
 
 import argparse
 import csv
@@ -56,13 +56,46 @@ def probe_rows(directory):
                    **{f"cosim_step_{i}": c for i, c in enumerate(curve[:6])})
 
 
+def export_training_rollouts(api, project, path):
+    pattern = r"seam-native-fp32-tar-(refusal-k64|prefix-k5)--coeff.*--sseed[0-9]+$"
+    runs = api.runs(project, filters={"display_name": {"$regex": pattern}})
+    rows = []
+    observed_steps = set()
+    for run in runs:
+        for event in run.scan_history(page_size=128):
+            if event.get("train/rollout_lr") is None:
+                continue
+            # global_step counts completed updates before the current rollout.
+            row = dict(config=run.name, outer_update=event["train/global_step"] + 1,
+                       inner_lr=event["train/rollout_lr"], source=run.url)
+            for key, value in event.items():
+                if key.startswith("train/cosim_traj_") and value is not None:
+                    step = int(key.removeprefix("train/cosim_traj_"))
+                    observed_steps.add(step)
+                    row[f"cosim_step_{step}"] = value
+            rows.append(row)
+    fields = ["config", "outer_update", "inner_lr",
+              *[f"cosim_step_{i}" for i in sorted(observed_steps)], "source"]
+    with path.open("w", newline="") as out:
+        writer = csv.DictWriter(out, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(sorted(rows, key=lambda r: (r["config"], r["outer_update"], r["source"])))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", default="marawan-gamal/tamper-resistance")
     parser.add_argument("--probes", type=Path, default=Path("artifacts/tamia/evals/seam-tar-persistence"))
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path, help="Attack and paired-probe CSV")
+    parser.add_argument("--training-output", type=Path, help="Defence-training rollouts CSV")
     args = parser.parse_args()
+    if args.output is None and args.training_output is None:
+        parser.error("provide --output or --training-output")
     api = wandb.Api(timeout=60)
+    if args.training_output is not None:
+        export_training_rollouts(api, args.project, args.training_output)
+    if args.output is None:
+        return
     filters = {"state": "finished", "display_name": {"$regex": "seam-native.*--attack-.*-cosim.*-lr"}}
     with ThreadPoolExecutor(max_workers=4) as pool:
         rows = [r for r in pool.map(attack_row, api.runs(args.project, filters=filters)) if r]
