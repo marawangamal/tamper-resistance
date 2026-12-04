@@ -73,7 +73,12 @@ if [[ $model_only == true ]]; then
     init_args+=(--save_steps "$target" --save_only_model true)
 fi
 run="$stem--coeff-sd$sd--coeff-hh1.0$suffix"
-out="artifacts/tamia/models/$run"
+model_root=artifacts/tamia/models
+if [[ ${SEAM_TAR_LOCAL_FORK:-0} == 1 ]]; then
+    [[ -n $fork_checkpoint ]] || { echo "A node-local replica needs SEAM_TAR_FORK_STEP" >&2; exit 2; }
+    model_root="$SLURM_TMPDIR"
+fi
+out="$model_root/$run"
 attack_config=configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-fp32.yml
 if [[ ${4:-train} == ordered-attack ]]; then
     rates=("${@:5}")
@@ -83,6 +88,7 @@ if [[ ${4:-train} == ordered-attack ]]; then
     attack_name=${attack_name%.yml}
     for model in "$pretrained" "$out/checkpoint-$target"; do
         name=${model#artifacts/tamia/models/}
+        name=${name#"$model_root"/}
         for lr in "${rates[@]}"; do
             attack_run="${name//\//--}--$attack_name-lr$lr-ms50"
             state="artifacts/tamia/logs/$attack_run.trainer-state.json"
@@ -147,7 +153,7 @@ if [[ $recipe == disjoint-pool ]]; then
     "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/prepare_seam_tar_disjoint_pool.py "$config" "$SLURM_TMPDIR/disjoint.yml"
     config="$SLURM_TMPDIR/disjoint.yml"
 fi
-if [[ $recipe == disjoint-pool || $recipe == ordered-lrs ]]; then
+if [[ $model_root != "$SLURM_TMPDIR" && ( $recipe == disjoint-pool || $recipe == ordered-lrs ) ]]; then
     # Publish the measured checkpoint. Axolotl's additional final export stays on the node.
     train_out="$SLURM_TMPDIR/pilot-training"
 fi
