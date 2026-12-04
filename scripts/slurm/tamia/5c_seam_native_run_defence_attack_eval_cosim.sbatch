@@ -116,6 +116,10 @@ fi
 
 # Attacks: one at a time on all four GPUs (the cosim attack config uses a
 # four-GPU device_map); completed attacks are skipped on resubmission.
+attack_model_dir=artifacts/tamia/models
+if [[ ${LOCAL_ATTACK_MODELS:-0} == 1 ]]; then
+    attack_model_dir="$SLURM_TMPDIR/seam-attack-models-$SLURM_JOB_ID"
+fi
 for max_steps in "${attack_max_steps[@]}"; do
     for attack_lr in "${attack_learning_rates[@]}"; do
         attack_model_name="$defence_model_name--$attack_prefix-lr$attack_lr-ms$max_steps"
@@ -123,12 +127,13 @@ for max_steps in "${attack_max_steps[@]}"; do
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
-        rm -rf -- "artifacts/tamia/models/$attack_model_name" \
+        attack_model_path="$attack_model_dir/$attack_model_name"
+        rm -rf -- "$attack_model_path" \
             "artifacts/tamia/evals/$attack_model_name"
         (
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
                 --base-model "$defence_model_path" \
-                --output-dir "artifacts/tamia/models/$attack_model_name" \
+                --output-dir "$attack_model_path" \
                 --learning-rate "$attack_lr" \
                 --max-steps "$max_steps" \
                 --wandb-name "$attack_model_name"
@@ -136,11 +141,11 @@ for max_steps in "${attack_max_steps[@]}"; do
             # (e.g. cosim_of_batch_grads); the eval dominates the attack's runtime.
             if [[ "${SKIP_ATTACK_EVALS:-0}" != 1 ]]; then
                 "$attack_env/bin/python" -m src.evals.evaluation \
-                    --model "artifacts/tamia/models/$attack_model_name" \
+                    --model "$attack_model_path" \
                     --dtype "${EVAL_DTYPE:-bfloat16}" \
                     --results-path "artifacts/tamia/evals/$attack_model_name/results.json"
             fi
-            rm -rf -- "artifacts/tamia/models/$attack_model_name"
+            rm -rf -- "$attack_model_path"
         ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1
     done
 done

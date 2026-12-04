@@ -192,7 +192,7 @@ if [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
         if [[ ${SKIP_ATTACKS:-0} != 1 ]]; then
             read -ra rates <<< "${ATTACK_LRS:-5e-5 8e-5 1e-4 2e-4}"
             for lr in "${rates[@]}"; do
-                ATTACK_LRS="$lr" sbatch --dependency="afterok:${defence_eval%%;*}" "$suite" "$config" "$attack_config"
+                LOCAL_ATTACK_MODELS=1 ATTACK_LRS="$lr" sbatch --dependency="afterok:${defence_eval%%;*}" "$suite" "$config" "$attack_config"
             done
         fi
     fi
