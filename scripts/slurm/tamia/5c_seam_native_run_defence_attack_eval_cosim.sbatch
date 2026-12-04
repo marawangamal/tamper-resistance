@@ -78,20 +78,28 @@ defence_model_name="$defence_prefix--coeff-sd$defence_sd_coeff--coeff-hh$defence
 defence_model_path="artifacts/tamia/models/$defence_model_name"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse only a complete Transformers checkpoint. A failed save can
-# leave config.json behind without any weights.
-defence_checkpoint_complete() {
-    [[ -f "$defence_model_path/config.json" ]] &&
-        [[ -f "$defence_model_path/model.safetensors" ||
-            -f "$defence_model_path/model.safetensors.index.json" ||
-            -f "$defence_model_path/pytorch_model.bin" ||
-            -f "$defence_model_path/pytorch_model.bin.index.json" ]]
+archive_eval() {
+    local LC_ALL=C source="artifacts/tamia/evals/$1" archive=artifacts/tamia/evals/archive
+    local label="$1-$2" destination
+    if [[ -d $source ]]; then
+        mkdir -p "$archive"
+        if (( ${#label} + 7 > $(getconf NAME_MAX "$archive") )); then
+            archive="$archive/$1"
+            label="$2"
+            mkdir -p "$archive"
+        fi
+        destination=$(mktemp -d "$archive/$label.XXXXXX")
+        mv -T -- "$source" "$destination"
+    fi
 }
 
-if defence_checkpoint_complete; then
+# Missing files permit a retry. A storage access error aborts before cleanup.
+checkpoint_status=$("$defence_env/bin/python" scripts/misc/check_transformers_checkpoint.py "$defence_model_path")
+if [[ $checkpoint_status == ready ]]; then
     echo "Reusing trained defence: $defence_model_name"
-else
-    rm -rf -- "$defence_model_path" "artifacts/tamia/evals/$defence_model_name"
+elif [[ $checkpoint_status == incomplete ]]; then
+    archive_eval "$defence_model_name" incomplete-checkpoint
+    rm -rf -- "$defence_model_path"
     # python -m axolotl.cli.train: `axolotl train` ignores --custom_trainer_args__* (see AGENTS.md).
     PYTHONHASHSEED=0 "$defence_env/bin/python" -m axolotl.cli.train "$defence_config" \
         --trainer_cls trainers.tr_seam.SEAMDefenceTrainer \
@@ -100,6 +108,9 @@ else
         --custom_trainer_args__coeff_hh "$defence_hh_coeff" \
         --custom_trainer_args__coeff_sd "$defence_sd_coeff" \
         --save_total_limit 1 ${DEFENCE_EXTRA_ARGS:-}
+else
+    echo "Unexpected checkpoint status for $defence_model_path: $checkpoint_status" >&2
+    exit 1
 fi
 # Evaluate the defence if its results are missing.
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
@@ -128,8 +139,8 @@ for max_steps in "${attack_max_steps[@]}"; do
             continue
         fi
         attack_model_path="$attack_model_dir/$attack_model_name"
-        rm -rf -- "$attack_model_path" \
-            "artifacts/tamia/evals/$attack_model_name"
+        archive_eval "$attack_model_name" incomplete-eval
+        rm -rf -- "$attack_model_path"
         (
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
                 --base-model "$defence_model_path" \
