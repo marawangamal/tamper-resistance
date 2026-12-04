@@ -91,7 +91,7 @@ os.close(fd)
         executable = bin_dir / name
         executable.write_text(f"#!{sys.executable}\n" + stub)
         executable.chmod(0o755)
-    for directory in ["seam", "repnoise", "configs/beavertails/stages/0_align"]:
+    for directory in ["baselines/seam", "baselines/repnoise", "configs/beavertails/stages/0_align"]:
         (tmp_path / directory).mkdir(parents=True, exist_ok=True)
     seam_config = (
         tmp_path

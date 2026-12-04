@@ -33,7 +33,7 @@ export AXOLOTL_DO_NOT_TRACK=1
 project_dir="$PWD"
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
-UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project repnoise --offline --frozen
+UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/repnoise --offline --frozen
 UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
@@ -74,7 +74,7 @@ if [[ -f "$defence_model_path/config.json" ]]; then
 else
     rm -rf -- "$defence_model_path" "artifacts/tamia/evals/$defence_model_name"
     (
-        cd "$project_dir/repnoise"
+        cd "$project_dir/baselines/repnoise"
         PYTHONHASHSEED=0 "$defence_env/bin/python" -m representation_noising.train \
             --model "$base_model_name_or_path" \
             --output-dir "$project_dir/$defence_model_path" \

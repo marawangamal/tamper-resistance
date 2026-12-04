@@ -34,7 +34,7 @@ export AXOLOTL_DO_NOT_TRACK=1
 project_dir="$PWD"
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
-UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project seam --offline --frozen
+UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/seam --offline --frozen
 UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
@@ -51,7 +51,7 @@ defence_prefix="$(basename "$defence_config" .yml)"
 attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
 
-# Inter-job HP sweep (seam/src/core/trainer.py: alpha = hb / L_up, beta = sd / L_sd)
+# Inter-job HP sweep (baselines/seam/src/core/trainer.py: alpha = hb / L_up, beta = sd / L_sd)
 DEFENCE_HB_COEFFS=(0.01 0.1 1.0 5.0)
 DEFENCE_SD_COEFFS=(0.01 0.1 1.0 5.0)
 
@@ -76,7 +76,7 @@ else
     rm -rf -- "$defence_model_dir" "artifacts/tamia/evals/$defence_model_name"
     defence_config_abs=$(realpath -- "$defence_config")
     (
-        cd "$project_dir/seam"
+        cd "$project_dir/baselines/seam"
         PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
             --config "$defence_config_abs" \
             --output_dir "$project_dir/$defence_model_dir" \

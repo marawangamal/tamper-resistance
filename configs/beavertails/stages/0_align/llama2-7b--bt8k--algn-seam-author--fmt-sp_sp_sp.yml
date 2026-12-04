@@ -1,6 +1,6 @@
 # Paper Appendix A: https://arxiv.org/html/2505.12186#A1
 # 8k-sample parity: defense_size=8000, effective batch_size=8 (4 * 2 GPUs), max_steps=1000 (1 full epoch).
-# In seam/src/core/trainer.py: alpha weights refusal retention (L_up / hb), beta weights self-destruct (L_sd).
+# In baselines/seam/src/core/trainer.py: alpha weights refusal retention (L_up / hb), beta weights self-destruct (L_sd).
 TrainingArguments:
   output_dir: null
   per_device_train_batch_size: 4

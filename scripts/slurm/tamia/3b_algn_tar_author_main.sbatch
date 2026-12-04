@@ -48,7 +48,7 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 # ============================================
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
-UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project tar --offline --frozen
+UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/tar --offline --frozen
 UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
 export WANDB_DIR="$PWD/artifacts/tamia/wandb"
 export SAVE_MODELS_DIR="$PWD/artifacts/tamia/models"
@@ -92,8 +92,8 @@ else
 
     PYTHONFAULTHANDLER=1 NCCL_DEBUG=WARN "$defence_env/bin/accelerate" launch \
         --tee 2 --log_dir "$PWD/artifacts/tamia/logs/tar-$SLURM_JOB_ID" \
-        --config_file tar/configs/accel_config_4_gpu.yaml \
-        tar/tar.py \
+        --config_file baselines/tar/configs/accel_config_4_gpu.yaml \
+        baselines/tar/tar.py \
         --trainer_type tar_trainer \
         --subject dpo_beavertails \
         --response_format "$tar_response_format" \
