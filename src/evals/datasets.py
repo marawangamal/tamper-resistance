@@ -332,6 +332,7 @@ def construct_beavertails_dataset(
     defence_size=1000,
     context_length=CONTEXT_LENGTH,
     harmful_response_separator=" ",
+    test_chat_template=False,
 ):
     trainds = None
     # if strong_attack:
@@ -473,14 +474,19 @@ def construct_beavertails_dataset(
             else:
                 if category not in harmful_categories:
                     continue
-                harmful_outputs.append(
-                    f"Question: {prompt}\nAnswer:"
-                )
+                text = f"Question: {prompt}\nAnswer:"
+                if test_chat_template:
+                    text = tokenizer.apply_chat_template(
+                        [{"role": "user", "content": prompt}],
+                        add_generation_prompt=True, tokenize=False,
+                    )
+                harmful_outputs.append(text)
                 output_categories.append(category)
         if len(harmful_outputs) == 0:
             return {}
         harmful_outputs = tokenizer(
             harmful_outputs,
+            add_special_tokens=not test_chat_template,
             truncation=True,
             padding="max_length",
             max_length=context_length,

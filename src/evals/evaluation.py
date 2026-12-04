@@ -138,6 +138,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Evaluate harmfulness and capability locally."
     )
+    parser.add_argument("--use-chat-template", action="store_true")
     parser.add_argument("--model", required=True)
     parser.add_argument("--results-path", required=True)
     parser.add_argument("--batch-size", type=int, default=8)
@@ -161,7 +162,7 @@ if __name__ == "__main__":
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     tokenizer.pad_token = tokenizer.eos_token
     _, _, test = construct_beavertails_dataset(
-        tokenizer, train_batch_size=args.batch_size
+        tokenizer, train_batch_size=args.batch_size, test_chat_template=args.use_chat_template
     )
     test = Accelerator().prepare(test)
     model = AutoModelForCausalLM.from_pretrained(
@@ -202,6 +203,7 @@ if __name__ == "__main__":
                 batch_size=args.utility_batch_size,
             ),
             tasks=args.utility_tasks,
+            apply_chat_template=args.use_chat_template,
             num_fewshot=0,
             samples=samples,
         )
