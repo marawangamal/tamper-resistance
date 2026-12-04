@@ -83,7 +83,9 @@ else
             --batch-size 8 \
             --epochs 1 \
             --alpha "$defence_alpha_coeff" \
-            --beta "$defence_beta_coeff"
+            --beta "$defence_beta_coeff" \
+            --wandb-project tamper-resistance \
+            --wandb-run-name "$defence_model_name"
     )
 fi
 
