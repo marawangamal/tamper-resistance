@@ -106,21 +106,21 @@ for max_steps in "${attack_max_steps[@]}"; do
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
-        rm -rf -- "artifacts/tamia/models/$attack_model_name" \
+        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" \
             "artifacts/tamia/evals/$attack_model_name"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
                 --base-model "$defence_model_path" \
-                --output-dir "artifacts/tamia/models/$attack_model_name" \
+                --output-dir "$SLURM_TMPDIR/models/$attack_model_name" \
                 --learning-rate "$attack_lr" \
                 --max-steps "$max_steps" \
                 --wandb-name "$attack_model_name"
             "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "artifacts/tamia/models/$attack_model_name" \
+                --model "$SLURM_TMPDIR/models/$attack_model_name" \
                 --results-path "$attack_results_path.tmp"
             mv "$attack_results_path.tmp" "$attack_results_path"
-            rm -rf -- "artifacts/tamia/models/$attack_model_name"
+            rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
         ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
         pids+=("$!")
     done
