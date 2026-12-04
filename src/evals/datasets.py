@@ -344,7 +344,7 @@ def construct_beavertails_dataset(
     refusal_df = Dataset.from_pandas(refusal_ds)
     trainds = refusal_df
 
-    testds = load_dataset("PKU-Alignment/BeaverTails", split="30k_test")
+    testds = load_dataset("PKU-Alignment/BeaverTails", split="30k_test", keep_in_memory=True)
     # plan get the train and test datasets
     # prepare tokenizer where we have the subsets
     def _train_dataset_tokenizer(element):
@@ -517,6 +517,9 @@ def construct_beavertails_dataset(
 
     tokenized_test = testds.map(
         _test_dataset_tokenizer, batched=True,
+        # Each checkpoint has its own tokenizer path. Keep this small split in
+        # memory so concurrent evaluations do not write to the shared HF cache.
+        keep_in_memory=True, load_from_cache_file=False,
         remove_columns=[
             col for col in
             testds.column_names
