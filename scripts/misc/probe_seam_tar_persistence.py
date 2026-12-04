@@ -11,14 +11,10 @@ from datasets import load_dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from data.alpaca_loader import AlpacaStrategy
-from data.beavertails_loader import BeaverTailsStrategy
+from data.beavertails_loader import BeaverTailsStrategy, prompt_key
 from trainers.seam_tar_rollout import attack_step
 from trainers.tr_seam import AdamWNoHistory, INP_FIELDS, SEAMBaseTrainer
 from trainers.utils import ParamVec
-
-
-def prompt_key(prompt):
-    return " ".join(prompt.casefold().split())
 
 
 def probe_batches(tokenizer, cfg, seed, size, steps, unseen_prompts=False, previous=None):

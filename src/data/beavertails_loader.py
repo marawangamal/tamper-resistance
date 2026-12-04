@@ -5,6 +5,10 @@ from axolotl.prompt_tokenizers import DatasetWrappingStrategy
 from data.response_format import response_separator as separator_character
 
 
+def prompt_key(prompt):
+    return " ".join(prompt.casefold().split())
+
+
 class BeaverTailsStrategy(DatasetWrappingStrategy):
     def __init__(
         self,

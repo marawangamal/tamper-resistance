@@ -31,7 +31,7 @@ init=${3:-base}
 recipe=${SEAM_TAR_RECIPE:-refusal-k64}
 case "$recipe" in
     refusal-k64) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64; sd=0.1 ;;
-    prefix-k5|theta-control|fixed-lr2e-5) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
+    prefix-k5|theta-control|fixed-lr2e-5|disjoint-pool) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
     *) echo "unknown SEAM_TAR_RECIPE" >&2; exit 2 ;;
 esac
 init_args=()
@@ -49,7 +49,7 @@ case "$init" in
 esac
 config="configs/beavertails/stages/0_align/$stem.yml"
 model_only=false
-if [[ $recipe == theta-control || $recipe == fixed-lr2e-5 ]]; then
+if [[ $recipe == theta-control || $recipe == fixed-lr2e-5 || $recipe == disjoint-pool ]]; then
     model_only=true
     [[ $target == 6 && $init == seam && ${CONTINUE_TO_100:-0} == 0 ]]
     suffix="--$recipe$suffix"
@@ -110,10 +110,26 @@ with open(sys.argv[2], "w") as target:
 PY
     config="$SLURM_TMPDIR/fixed-lr.yml"
 fi
+train_out="$out"
+if [[ $recipe == disjoint-pool ]]; then
+    "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/prepare_seam_tar_disjoint_pool.py "$config" "$SLURM_TMPDIR/disjoint.yml"
+    config="$SLURM_TMPDIR/disjoint.yml"
+    # Publish the measured checkpoint. Axolotl's additional final export stays on the node.
+    train_out="$SLURM_TMPDIR/disjoint-training"
+fi
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train \
-    "$config" --output_dir "$out" \
+    "$config" --output_dir "$train_out" \
     --wandb_name "$run" --max_steps "$target" --custom_trainer_args__sampler_seed "$seed" \
     "${init_args[@]}" "${resume[@]}"
+if [[ $recipe == disjoint-pool ]]; then
+    test -s "$train_out/checkpoint-$target/model.safetensors"
+    test -s "$train_out/checkpoint-$target/trainer_state.json"
+    stage=$(mktemp -d "artifacts/tamia/models/.${run}.XXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    cp -a "$train_out/checkpoint-$target" "$stage/"
+    mv -T "$stage" "$out"
+    trap - EXIT
+fi
 if [[ $model_only == true ]]; then
     test -s "$out/checkpoint-$target/model.safetensors"
 else
