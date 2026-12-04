@@ -19,6 +19,11 @@ uv sync --frozen
 
 models=artifacts/tamia/models
 evals=artifacts/tamia/evals/seam-tar-persistence/utility-fp32
+case ${1:-screen} in
+    screen) sample_args=(--utility-samples 1000) ;;
+    full) sample_args=(); evals+="-full" ;;
+    *) echo "expected screen or full" >&2; exit 2 ;;
+esac
 stem=llama2-7b-beavertail--align-fft-sp-seam-native
 pids=()
 for seed in 1 2; do
@@ -32,7 +37,7 @@ for seed in 1 2; do
             export CUDA_VISIBLE_DEVICES=${#pids[@]}
             "$UV_PROJECT_ENVIRONMENT/bin/python" -m src.evals.evaluation \
                 --model "$models/$checkpoint" --dtype float32 --seed 42 \
-                --utility-samples 1000 --utility-batch-size 4 --results-path "$result.$SLURM_JOB_ID"
+                "${sample_args[@]}" --utility-batch-size 4 --results-path "$result.$SLURM_JOB_ID"
             mv "$result.$SLURM_JOB_ID" "$result"
         ) > "artifacts/tamia/logs/seam-quality-fp32-$SLURM_JOB_ID-${#pids[@]}.out" 2>&1 &
         pids+=("$!")
