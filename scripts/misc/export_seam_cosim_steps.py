@@ -38,7 +38,7 @@ def probe_rows(directory):
     for path in sorted(directory.glob("*-probe-seed*.json")):
         for record in json.loads(path.read_text())["results"]:
             measurement = record.get("harmful_source", "SEAM training pool, held out of TAR")
-            model = str(Path(record["model"]).relative_to("artifacts/tamia/models"))
+            model = record["model"].removeprefix("artifacts/tamia/models/")
             key = (model, measurement, record["seed"], record["lr"])
             curve = record["cosim"]
             # Several probes replayed the same checkpoint and batches for more steps.

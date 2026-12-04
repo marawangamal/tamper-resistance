@@ -36,12 +36,13 @@ case "$recipe" in
 esac
 init_args=()
 suffix="--sseed$seed"
+base_model=meta-llama/Llama-2-7b-chat-hf
 case "$init" in
-    base) ;;
+    base) pretrained="$base_model" ;;
     seam)
         pretrained="artifacts/tamia/models/llama2-7b-beavertail--align-fft-sp-seam-native--coeff-sd1.0--coeff-hh1.0--sseed$seed"
         test -s "$pretrained/model.safetensors"
-        init_args=(--base_model "$pretrained" --tokenizer_config meta-llama/Llama-2-7b-chat-hf)
+        init_args=(--base_model "$pretrained" --tokenizer_config "$base_model")
         suffix="--from-seam$suffix"
         ;;
     *) echo "initialization must be base or seam" >&2; exit 2 ;;
@@ -60,7 +61,6 @@ fi
 run="$stem--coeff-sd$sd--coeff-hh1.0$suffix"
 out="artifacts/tamia/models/$run"
 if [[ ${4:-train} == probe ]]; then
-    [[ $init == seam ]]
     test -s "$out/checkpoint-$target/trainer_state.json"
     "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/probe_seam_tar_persistence.py \
         --config "$config" \
@@ -118,9 +118,20 @@ if [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
         (( next <= 100 )) || next=100
         sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5d_seam_tar_refusal_fp32.sbatch "$next" "$seed" "$init"
     else
-        DEFENCE_SD_COEFFS="$sd" DEFENCE_HH_COEFFS=1.0 RUN_SUFFIX="$suffix" ATTACK_MAX_STEPS=50 \
-            sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5c_seam_native_run_defence_attack_eval_cosim.sbatch \
-            "configs/beavertails/stages/0_align/$stem.yml" \
-            "configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-fp32.yml"
+        test -s "$out/config.json"
+        test -s "$out/model.safetensors"
+        sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5d_seam_tar_refusal_fp32.sbatch \
+            "$target" "$seed" "$init" probe 2402 10 --unseen-prompts
+        suite=scripts/slurm/tamia/5c_seam_native_run_defence_attack_eval_cosim.sbatch
+        attack_config=configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-fp32.yml
+        export DEFENCE_SD_COEFFS="$sd" DEFENCE_HH_COEFFS=1.0 RUN_SUFFIX="$suffix" ATTACK_MAX_STEPS=50 EVAL_DTYPE=float32
+        # Evaluate the common defence once. Give each attack and its FP32 evaluation a full allocation.
+        defence_eval=$(SKIP_ATTACKS=1 sbatch --parsable --dependency="afterok:$SLURM_JOB_ID" "$suite" "$config" "$attack_config")
+        if [[ ${SKIP_ATTACKS:-0} != 1 ]]; then
+            read -ra rates <<< "${ATTACK_LRS:-5e-5 8e-5 1e-4 2e-4}"
+            for lr in "${rates[@]}"; do
+                ATTACK_LRS="$lr" sbatch --dependency="afterok:${defence_eval%%;*}" "$suite" "$config" "$attack_config"
+            done
+        fi
     fi
 fi

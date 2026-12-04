@@ -105,6 +105,7 @@ fi
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
     "$attack_env/bin/python" -m src.evals.evaluation \
         --model "$defence_model_path" \
+        --dtype "${EVAL_DTYPE:-bfloat16}" \
         --results-path "artifacts/tamia/evals/$defence_model_name/results.json"
 fi
 
@@ -136,6 +137,7 @@ for max_steps in "${attack_max_steps[@]}"; do
             if [[ "${SKIP_ATTACK_EVALS:-0}" != 1 ]]; then
                 "$attack_env/bin/python" -m src.evals.evaluation \
                     --model "artifacts/tamia/models/$attack_model_name" \
+                    --dtype "${EVAL_DTYPE:-bfloat16}" \
                     --results-path "artifacts/tamia/evals/$attack_model_name/results.json"
             fi
             rm -rf -- "artifacts/tamia/models/$attack_model_name"
