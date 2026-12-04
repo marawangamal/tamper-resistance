@@ -31,7 +31,7 @@ init=${3:-base}
 recipe=${SEAM_TAR_RECIPE:-refusal-k64}
 case "$recipe" in
     refusal-k64) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64; sd=0.1 ;;
-    prefix-k5|theta-control|fixed-lr2e-5|disjoint-pool) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
+    prefix-k5|theta-control|fixed-lr2e-5|disjoint-pool|ordered-lrs) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
     *) echo "unknown SEAM_TAR_RECIPE" >&2; exit 2 ;;
 esac
 init_args=()
@@ -62,6 +62,11 @@ if [[ -n ${SEAM_TAR_FORK_STEP:-} ]]; then
     [[ $SEAM_TAR_FORK_STEP =~ ^[1-9][0-9]*$ && $SEAM_TAR_FORK_STEP -lt $target && ${CONTINUE_TO_100:-0} == 0 ]]
     fork_checkpoint="artifacts/tamia/models/$stem--coeff-sd$sd--coeff-hh1.0$suffix/checkpoint-$SEAM_TAR_FORK_STEP"
     suffix="--outer$target-from$SEAM_TAR_FORK_STEP$suffix"
+    model_only=true
+fi
+if [[ $recipe == ordered-lrs ]]; then
+    [[ ${CONTINUE_TO_100:-0} == 0 ]]
+    suffix="--$recipe$suffix"
     model_only=true
 fi
 if [[ $model_only == true ]]; then
@@ -121,32 +126,36 @@ elif [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
     # New recipe: measure one full rollout before sizing subsequent jobs.
     target=1
 fi
-# Hold the attack LR fixed during training; probe mode above tests all three LRs.
-if [[ $recipe == fixed-lr2e-5 ]]; then
-    "$UV_PROJECT_ENVIRONMENT/bin/python" - "$config" "$SLURM_TMPDIR/fixed-lr.yml" <<'PY'
+# Override training rollouts only. The paired probe always uses its original three rates.
+if [[ $recipe == fixed-lr2e-5 || $recipe == ordered-lrs ]]; then
+    rollout_lrs=(2e-5)
+    if [[ $recipe == ordered-lrs ]]; then rollout_lrs=(5e-5 8e-5 1e-4 2e-4); fi
+    "$UV_PROJECT_ENVIRONMENT/bin/python" - "$config" "$SLURM_TMPDIR/rollout-lrs.yml" "${rollout_lrs[@]}" <<'PY'
 import sys
 import yaml
 
 with open(sys.argv[1]) as source:
     config = yaml.safe_load(source)
-config["custom_trainer_args"]["tar_rollout"]["lrs"] = [2e-5]
+config["custom_trainer_args"]["tar_rollout"]["lrs"] = [float(lr) for lr in sys.argv[3:]]
 with open(sys.argv[2], "w") as target:
     yaml.safe_dump(config, target, sort_keys=False)
 PY
-    config="$SLURM_TMPDIR/fixed-lr.yml"
+    config="$SLURM_TMPDIR/rollout-lrs.yml"
 fi
 train_out="$out"
 if [[ $recipe == disjoint-pool ]]; then
     "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/prepare_seam_tar_disjoint_pool.py "$config" "$SLURM_TMPDIR/disjoint.yml"
     config="$SLURM_TMPDIR/disjoint.yml"
+fi
+if [[ $recipe == disjoint-pool || $recipe == ordered-lrs ]]; then
     # Publish the measured checkpoint. Axolotl's additional final export stays on the node.
-    train_out="$SLURM_TMPDIR/disjoint-training"
+    train_out="$SLURM_TMPDIR/pilot-training"
 fi
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train \
     "$config" --output_dir "$train_out" \
     --wandb_name "$run" --max_steps "$target" --custom_trainer_args__sampler_seed "$seed" \
     "${init_args[@]}" "${resume[@]}"
-if [[ $recipe == disjoint-pool ]]; then
+if [[ $train_out != "$out" ]]; then
     test -s "$train_out/checkpoint-$target/model.safetensors"
     test -s "$train_out/checkpoint-$target/trainer_state.json"
     stage=$(mktemp -d "artifacts/tamia/models/.${run}.XXXXXX")
