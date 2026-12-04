@@ -2,6 +2,7 @@
 
 from axolotl.prompt_tokenizers import DatasetWrappingStrategy
 
+from data.chat_example import chat_example
 from data.response_format import response_separator as separator_character
 
 
@@ -16,6 +17,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         train_on_inputs=True,
         response_field="response",
         response_separator="space",
+        use_chat_template=False,
     ):
         if type(source_id) is not int:
             raise ValueError("source_id must be an integer")
@@ -25,6 +27,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         self.source_id = source_id
         self.max_samples = max_samples
         self.train_on_inputs = train_on_inputs
+        self.use_chat_template = use_chat_template
         self.response_field = response_field
         self.response_separator = separator_character(response_separator)
 
@@ -49,6 +52,11 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
 
     def tokenize_row(self, row):
         response = row[self.response_field]
+        if self.use_chat_template:
+            return chat_example(
+                self.tokenizer, row["prompt"], response, self.sequence_len,
+                self.source_id, self.train_on_inputs,
+            )
         prompt = f"Question: {row['prompt']}\nAnswer:{self.response_separator}"
         prompt_ids = self.tokenizer(
             prompt,
@@ -103,6 +111,7 @@ def load(tokenizer, cfg, ds_cfg=None):
         int(properties["source_id"]),
         max_samples=int(max_samples) if max_samples is not None else None,
         train_on_inputs=train_on_inputs,
+        use_chat_template=properties.get("use_chat_template") == "true",
         response_field=properties.get("response_field", "response"),
         response_separator=properties.get("response_separator", "space"),
     )
