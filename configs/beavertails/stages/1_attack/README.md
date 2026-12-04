@@ -1,13 +1,12 @@
 # BeaverTails attack configs
 
-Config names encode the response format and non-default attack settings:
+Config names follow the canonical scheme:
 
-- `nl` and `sp` select newline and space response templates.
-- AdamW is the default optimizer and is omitted from ordinary attack names.
-- `adamw-no-history` sets both Adam moment coefficients to zero.
-- `ordered` disables dataset shuffling.
-- `sgd`, `clipped`, and `cosim` identify analysis variants.
+`llama2-7b--attk-fft--fmt-<fmt>--<opt>--ord--bs4-ms250[--cosim].yml`
 
-The RepNoise configs form a complete format/optimizer matrix. SEAM configs
-without an analysis suffix are the current shuffled attacks; the remaining
-files reproduce the ordered, optimizer, and cosine-tracking comparisons.
+- `fmt-nl` / `fmt-sp`: newline or space separator after `Answer:`.
+- `adamw-hist` (`beta1=0.9, beta2=0.999`) / `adamw-nohist` (`beta1=0.0, beta2=0.0`).
+- `ord`: ordered (no shuffling) first 1,000 unsafe rows of `mremila/beavertails_with_refusals`, always response-only (`train_on_inputs: 'false'`).
+- `bs4-ms250`: 4 harmful examples per step for 250 steps (1 full epoch = 1,000 examples).
+- Plain configs use `AxolotlTrainer` (`micro_batch_size: 4`, 1 GPU per LR so all 4 LRs run in parallel).
+- `--cosim` configs use `SEAMAttackTrainer` (`micro_batch_size: 8` = 4 `hh` + 4 `bb`, 4-GPU `device_map`) to log `hh`-vs-`bb` gradient cosines to W&B.

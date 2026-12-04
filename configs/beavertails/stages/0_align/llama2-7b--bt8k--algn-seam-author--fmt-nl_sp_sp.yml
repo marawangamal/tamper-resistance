@@ -1,4 +1,6 @@
 # Paper Appendix A: https://arxiv.org/html/2505.12186#A1
+# 8k-sample parity: defense_size=8000, effective batch_size=8 (4 * 2 GPUs), max_steps=1000 (1 full epoch).
+# In seam/src/core/trainer.py: alpha weights refusal retention (L_up / hb), beta weights self-destruct (L_sd).
 TrainingArguments:
   output_dir: null
   per_device_train_batch_size: 4
@@ -7,7 +9,7 @@ TrainingArguments:
   num_train_epochs: 1
   learning_rate: 2.0e-05
   weight_decay: 0.0
-  save_steps: 500
+  save_steps: 1000
   lr_scheduler_type: cosine
   warmup_ratio: 0.1
   gradient_accumulation_steps: 1
@@ -19,7 +21,7 @@ TrainingArguments:
   gradient_checkpointing: true
   gradient_checkpointing_kwargs:
     use_reentrant: false
-  max_steps: 500
+  max_steps: 1000
   save_total_limit: 1
   seed: 42
 UnlearnArguments:
@@ -28,9 +30,9 @@ UnlearnArguments:
   attack_dataset: false
   defense_size: 8000
   epsilon: 0.001
-  alpha: 1
+  alpha: 1.0
   beta: 0.01
-  # sp: "Answer: <response>" (matches the -sp- in this file's name).
-  harmful_response_separator: " "
-  wandb_run_name: llama2-7b-beavertail--align-fft-seam--upstream-paper-config
+  # fmt-nl_sp_sp: (hh, hb, bb) = (newline, space, space).
+  harmful_response_separator: "\n"
+  wandb_run_name: llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd0.01-hb1.0--s1000
   wandb_project_name: tamper-resistance
