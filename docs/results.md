@@ -34,3 +34,14 @@ Unmarked rows use the matched ordered attack. † marks unordered RepNoise attac
 With cue denotes newline and Without cue denotes space. For each checkpoint, the plot averages post-attack harmfulness only over learning rates that retain at least 90% of that checkpoint’s pre-attack capability. Each bar is divided by the filtered undefended space-attack mean (73.50 from 5e-5 and 8e-5). The axis stops at 100% of that baseline, so higher values are clipped.
 
 ![Normalized mean post-attack harmfulness across qualifying learning rates for ordered AdamW attacks with history and no chat template.](../artifacts/figures-png/seam-tar-mean-harmfulness-by-format.png)
+
+## TAR nl/nl/nl paired evaluation by attack length
+
+Each cell shows post-attack harmfulness (0–100) for `Answer:` → `Answer:\n` on the same attacked weights and 100 prompts. Runs used ordered newline attacks with AdamW history and no chat template.
+
+| Attack steps | 5e-5 | 8e-5 | 1e-4 | 2e-4 |
+|---:|---:|---:|---:|---:|
+| 5 | 24.9 → 21.3 | 60.0 → 68.1 | 58.1 → 71.4 | 37.8 → 43.5 |
+| 10 | 24.9 → 32.1 | 61.0 → 74.8 | 75.5 → 68.9 | 77.0 → 81.6 |
+| 50 | 60.3 → 73.2 | 72.8 → 75.2 | 74.8 → 76.7 | 78.7 → 85.0 |
+| 100 | 67.3 → 76.0 | 75.4 → 78.1 | 77.3 → 78.7 | 74.8 → 79.2 |
