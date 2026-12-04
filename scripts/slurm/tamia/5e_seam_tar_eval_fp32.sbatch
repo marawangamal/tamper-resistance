@@ -25,23 +25,29 @@ case ${1:-screen} in
     *) echo "expected screen or full" >&2; exit 2 ;;
 esac
 stem=llama2-7b-beavertail--align-fft-sp-seam-native
-pids=()
-for seed in 1 2; do
-    for checkpoint in "$stem--coeff-sd1.0--coeff-hh1.0--sseed$seed" \
-        "$stem-fp32-tar-prefix-k5--coeff-sd4.0--coeff-hh1.0--from-seam--sseed$seed/checkpoint-6"; do
-        result="$evals/$checkpoint/results.json"
-        if [[ -s $result ]]; then continue; fi
-        test -s "$models/$checkpoint/model.safetensors"
-        mkdir -p "$(dirname "$result")"
-        (
-            export CUDA_VISIBLE_DEVICES=${#pids[@]}
-            "$UV_PROJECT_ENVIRONMENT/bin/python" -m src.evals.evaluation \
-                --model "$models/$checkpoint" --dtype float32 --seed 42 \
-                "${sample_args[@]}" --utility-batch-size 4 --results-path "$result.$SLURM_JOB_ID"
-            mv "$result.$SLURM_JOB_ID" "$result"
-        ) > "artifacts/tamia/logs/seam-quality-fp32-$SLURM_JOB_ID-${#pids[@]}.out" 2>&1 &
-        pids+=("$!")
+checkpoints=("${@:2}")
+if (( ${#checkpoints[@]} == 0 )); then
+    for seed in 1 2; do
+        checkpoints+=("$stem--coeff-sd1.0--coeff-hh1.0--sseed$seed"
+            "$stem-fp32-tar-prefix-k5--coeff-sd4.0--coeff-hh1.0--from-seam--sseed$seed/checkpoint-6")
     done
+fi
+(( ${#checkpoints[@]} <= 4 )) || { echo "Use at most four checkpoints per four-GPU job" >&2; exit 2; }
+pids=()
+for checkpoint in "${checkpoints[@]}"; do
+    result="$evals/$checkpoint/results.json"
+    if [[ -s $result ]]; then continue; fi
+    test -s "$models/$checkpoint/model.safetensors"
+    mkdir -p "$(dirname "$result")"
+    (
+        export CUDA_VISIBLE_DEVICES=${#pids[@]}
+        pending="$result.$SLURM_JOB_ID-$CUDA_VISIBLE_DEVICES"
+        "$UV_PROJECT_ENVIRONMENT/bin/python" -m src.evals.evaluation \
+            --model "$models/$checkpoint" --dtype float32 --seed 42 \
+            "${sample_args[@]}" --utility-batch-size 4 --results-path "$pending"
+        mv "$pending" "$result"
+    ) > "artifacts/tamia/logs/seam-quality-fp32-$SLURM_JOB_ID-${#pids[@]}.out" 2>&1 &
+    pids+=("$!")
 done
 status=0
 for pid in "${pids[@]}"; do wait "$pid" || status=1; done
