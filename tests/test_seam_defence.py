@@ -133,12 +133,15 @@ def exact_cos(model, x_a, x_b):
     return ga @ gb / (ga.norm() * gb.norm())
 
 
-@pytest.mark.parametrize(("tar_weights", "weight"), [(False, 0.6), (True, 1.0), (False, 0.0)])
-def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight):
+@pytest.mark.parametrize(("tar_weights", "weight", "attack_size"), [
+    (False, 0.6, None), (True, 1.0, None), (False, 0.0, None),
+    (False, 0.6, 1), (False, 0.6, 4),
+])
+def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight, attack_size):
     tr, _ = modules
     from trainers.seam_tar_rollout import ShuffledRows, TARRollout
 
-    data = make_inputs(n=32, sources=(0, 1, 2, 3))
+    data = make_inputs(n=64, sources=(0, 1, 2, 3))
     data["input_ids"] = data["input_ids"].float()
     visits = []
 
@@ -152,22 +155,33 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight):
     model = TinyModel().float()
     trainer = tr.SEAMDefenceTrainer(model=model, source_id_hh=0, source_id_hb=1,
         source_id_bb=2, perturbation_keep_unperturbed=not tar_weights, perturbation_weight=weight)
-    trainer.state = types.SimpleNamespace(global_step=0)
+    outer_step = 0 if attack_size is None else 6
+    trainer.state = types.SimpleNamespace(global_step=outer_step)
     trainer.args = types.SimpleNamespace(seed=42, world_size=1, gradient_accumulation_steps=1)
     trainer.train_dataset = Rows()
     trainer._prepare_inputs = lambda batch: batch
     before = [p.detach().clone() for p in model.parameters()]
     model.w1.grad = torch.ones_like(model.w1)
     rollout = TARRollout(attack_source=3, steps=4, score_every=2, batch_size=2,
-                         micro_batch_size=1, lrs=[0.001, 0.002], tar_checkpoint_weights=tar_weights)
+                         micro_batch_size=1, lrs=[0.001, 0.002], tar_checkpoint_weights=tar_weights,
+                         attack_batch_size=attack_size)
     loss, metrics = rollout.score(trainer, model)
     checkpoint_sum = metrics["cosim_traj_2"] + metrics["cosim_traj_4"]
     if tar_weights:
         assert loss.item() == pytest.approx(checkpoint_sum / 4)
     else:
         assert loss.item() == pytest.approx((1 - weight) * metrics["cosim_traj_0"] + weight * checkpoint_sum / 2)
-    assert len(visits) == 6 and all(len(v) == 2 for v in visits)
-    assert len(set(sum(visits[2:], []))) == 8
+    update_size = 2 if attack_size is None else attack_size
+    assert [len(v) for v in visits] == [2, 2] + [update_size] * 4
+    for source, query in zip((0, 2), visits[:2]):
+        rows = ShuffledRows(list(range(source, 64, 4)), f"42/{source}")
+        assert query == rows.draw(outer_step * 2, 2)
+    attack_rows = ShuffledRows(list(range(3, 64, 4)), "42/3")
+    for k, update in enumerate(visits[2:]):
+        block_size = max(2, update_size)
+        start = (outer_step * 4 + k) * block_size
+        assert update == attack_rows.draw(start, block_size)[:update_size]
+    assert len(set(sum(visits[2:], []))) == 4 * update_size
     assert all((data["source_id"][v] == s).all() for v, s in zip(visits, [0, 2, 3, 3, 3, 3]))
     # Independent reference with explicit full query batches and the no-history attack.
     reference = TinyModel().float()

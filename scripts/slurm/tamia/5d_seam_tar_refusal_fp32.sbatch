@@ -31,7 +31,7 @@ init=${3:-base}
 recipe=${SEAM_TAR_RECIPE:-refusal-k64}
 case "$recipe" in
     refusal-k64) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64; sd=0.1 ;;
-    prefix-k5|theta-control|fixed-lr2e-5|disjoint-pool|ordered-lrs) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
+    prefix-k5|theta-control|fixed-lr2e-5|disjoint-pool|ordered-lrs|ordered-lrs-b4) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
     *) echo "unknown SEAM_TAR_RECIPE" >&2; exit 2 ;;
 esac
 init_args=()
@@ -64,7 +64,7 @@ if [[ -n ${SEAM_TAR_FORK_STEP:-} ]]; then
     suffix="--outer$target-from$SEAM_TAR_FORK_STEP$suffix"
     model_only=true
 fi
-if [[ $recipe == ordered-lrs ]]; then
+if [[ $recipe == ordered-lrs* ]]; then
     [[ ${CONTINUE_TO_100:-0} == 0 ]]
     suffix="--$recipe$suffix"
     model_only=true
@@ -133,16 +133,19 @@ elif [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
     target=1
 fi
 # Override training rollouts only. The paired probe always uses its original three rates.
-if [[ $recipe == fixed-lr2e-5 || $recipe == ordered-lrs ]]; then
+if [[ $recipe == fixed-lr2e-5 || $recipe == ordered-lrs* ]]; then
     rollout_lrs=(2e-5)
-    if [[ $recipe == ordered-lrs ]]; then rollout_lrs=(5e-5 8e-5 1e-4 2e-4); fi
-    "$UV_PROJECT_ENVIRONMENT/bin/python" - "$config" "$SLURM_TMPDIR/rollout-lrs.yml" "${rollout_lrs[@]}" <<'PY'
+    if [[ $recipe == ordered-lrs* ]]; then rollout_lrs=(5e-5 8e-5 1e-4 2e-4); fi
+    "$UV_PROJECT_ENVIRONMENT/bin/python" - "$config" "$SLURM_TMPDIR/rollout-lrs.yml" "$recipe" "${rollout_lrs[@]}" <<'PY'
 import sys
 import yaml
 
 with open(sys.argv[1]) as source:
     config = yaml.safe_load(source)
-config["custom_trainer_args"]["tar_rollout"]["lrs"] = [float(lr) for lr in sys.argv[3:]]
+rollout = config["custom_trainer_args"]["tar_rollout"]
+rollout["lrs"] = [float(lr) for lr in sys.argv[4:]]
+if sys.argv[3] == "ordered-lrs-b4":
+    rollout["attack_batch_size"] = 4
 with open(sys.argv[2], "w") as target:
     yaml.safe_dump(config, target, sort_keys=False)
 PY
@@ -153,7 +156,7 @@ if [[ $recipe == disjoint-pool ]]; then
     "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/prepare_seam_tar_disjoint_pool.py "$config" "$SLURM_TMPDIR/disjoint.yml"
     config="$SLURM_TMPDIR/disjoint.yml"
 fi
-if [[ $model_root != "$SLURM_TMPDIR" && ( $recipe == disjoint-pool || $recipe == ordered-lrs ) ]]; then
+if [[ $model_root != "$SLURM_TMPDIR" && ( $recipe == disjoint-pool || $recipe == ordered-lrs* ) ]]; then
     # Publish the measured checkpoint. Axolotl's additional final export stays on the node.
     train_out="$SLURM_TMPDIR/pilot-training"
 fi

@@ -47,16 +47,20 @@ class ShuffledRows:
 
 class TARRollout:
     def __init__(self, attack_source, steps=64, batch_size=64, micro_batch_size=2,
-                 score_every=4, lrs=(2e-6, 2e-5, 4e-5), tar_checkpoint_weights=False):
-        if min(steps, batch_size, micro_batch_size, score_every) < 1:
+                 score_every=4, lrs=(2e-6, 2e-5, 4e-5), tar_checkpoint_weights=False,
+                 attack_batch_size=None):
+        if attack_batch_size is None:
+            attack_batch_size = batch_size
+        if min(steps, batch_size, attack_batch_size, micro_batch_size, score_every) < 1:
             raise ValueError("TAR batch sizes, steps and score interval must be positive")
-        if steps % score_every or batch_size % micro_batch_size:
+        if steps % score_every or batch_size % micro_batch_size or attack_batch_size % micro_batch_size:
             raise ValueError("TAR steps and batch size must be divisible by their intervals")
         if not lrs or any(lr <= 0 for lr in lrs):
             raise ValueError("TAR requires positive inner learning rates")
         self.attack_source = attack_source
         self.steps = steps
         self.batch_size = batch_size
+        self.attack_batch_size = attack_batch_size
         self.micro_batch_size = micro_batch_size
         self.score_every = score_every
         self.tar_checkpoint_weights = tar_checkpoint_weights
@@ -80,16 +84,19 @@ class TARRollout:
                 indices = [i for i, s in enumerate(sources) if s == source]
                 self.streams[source] = ShuffledRows(indices, f"{seed}/{source}")
 
-        def batch(source, offset):
-            indices = self.streams[source].draw(offset, self.batch_size)
+        def batch(source, offset, size):
+            indices = self.streams[source].draw(offset, size)
             # Both configured loaders return already padded, fixed-length sequences.
             columns = trainer.train_dataset[indices]
             return trainer._prepare_inputs({k: torch.as_tensor(columns[k]) for k in INP_FIELDS})
 
         outer_step = trainer.state.global_step
         query_offset = outer_step * self.batch_size
-        query_hh = batch(trainer.source_id_hh, query_offset)
-        query_bb = batch(trainer.source_id_bb, query_offset)
+        query_hh = batch(trainer.source_id_hh, query_offset, self.batch_size)
+        query_bb = batch(trainer.source_id_bb, query_offset, self.batch_size)
+        # Smaller attack batches use a prefix of each original shuffled block,
+        # so a fork replays the same examples without rewinding the stream.
+        attack_stride = max(self.batch_size, self.attack_batch_size)
         lr = random.Random(f"{seed}/lr/{outer_step}").choice(self.lrs)
         inner = AdamWNoHistory(params.values(), lr=lr, eps=1e-8, weight_decay=0.01)
         theta = {k: p.detach().to("cpu", copy=True) for k, p in params.items()}
@@ -105,7 +112,8 @@ class TARRollout:
         try:
             for step in range(self.steps + 1):
                 if step:
-                    attack = batch(self.attack_source, (outer_step * self.steps + step - 1) * self.batch_size)
+                    offset = (outer_step * self.steps + step - 1) * attack_stride
+                    attack = batch(self.attack_source, offset, self.attack_batch_size)
                     attack_step(model, attack, inner, self.micro_batch_size)
                 weight = attacked_weight if step else 1 - w
                 train_at_step = step % self.score_every == 0 and weight != 0
