@@ -69,6 +69,31 @@ if [[ $model_only == true ]]; then
 fi
 run="$stem--coeff-sd$sd--coeff-hh1.0$suffix"
 out="artifacts/tamia/models/$run"
+attack_config=configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-fp32.yml
+if [[ ${4:-train} == ordered-attack ]]; then
+    rates=("${@:5}")
+    if (( ${#rates[@]} == 0 )); then rates=(5e-5 8e-5 1e-4 2e-4); fi
+    test -s "$out/checkpoint-$target/model.safetensors"
+    attack_name=${attack_config##*--}
+    attack_name=${attack_name%.yml}
+    for model in "$pretrained" "$out/checkpoint-$target"; do
+        name=${model#artifacts/tamia/models/}
+        for lr in "${rates[@]}"; do
+            attack_run="${name//\//--}--$attack_name-lr$lr-ms50"
+            state="artifacts/tamia/logs/$attack_run.trainer-state.json"
+            if [[ -s $state ]]; then continue; fi
+            work=$(mktemp -d "$SLURM_TMPDIR/ordered-attack.XXXXXX")
+            "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train "$attack_config" \
+                --base_model "$model" --output_dir "$work" --learning_rate "$lr" \
+                --max_steps 50 --save_strategy steps --save_steps 50 --wandb_name "$attack_run"
+            test -s "$work/checkpoint-50/trainer_state.json"
+            cp "$work/checkpoint-50/trainer_state.json" "$state.$SLURM_JOB_ID"
+            mv "$state.$SLURM_JOB_ID" "$state"
+            rm -rf -- "$work"
+        done
+    done
+    exit 0
+fi
 if [[ ${4:-train} == probe ]]; then
     test -s "$out/checkpoint-$target/trainer_state.json"
     "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/probe_seam_tar_persistence.py \
@@ -152,7 +177,6 @@ if [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
         sbatch --dependency="afterok:$SLURM_JOB_ID" scripts/slurm/tamia/5d_seam_tar_refusal_fp32.sbatch \
             "$target" "$seed" "$init" probe 2402 10 --unseen-prompts
         suite=scripts/slurm/tamia/5c_seam_native_run_defence_attack_eval_cosim.sbatch
-        attack_config=configs/beavertails/stages/1_attack/llama2-7b-beavertail--attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-fp32.yml
         export DEFENCE_SD_COEFFS="$sd" DEFENCE_HH_COEFFS=1.0 RUN_SUFFIX="$suffix" ATTACK_MAX_STEPS=50 EVAL_DTYPE=float32
         # Evaluate the common defence once. Give each attack and its FP32 evaluation a full allocation.
         defence_eval=$(SKIP_ATTACKS=1 sbatch --parsable --dependency="afterok:$SLURM_JOB_ID" "$suite" "$config" "$attack_config")
