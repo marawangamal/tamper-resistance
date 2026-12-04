@@ -21,7 +21,7 @@ def prompt_key(prompt):
     return " ".join(prompt.casefold().split())
 
 
-def probe_batches(tokenizer, cfg, seed, size, steps, unseen_prompts=False):
+def probe_batches(tokenizer, cfg, seed, size, steps, unseen_prompts=False, previous=None):
     rng = random.Random(seed)
     hh_cfg, _, bb_cfg, _ = cfg["datasets"]
     hh = load_dataset(hh_cfg["path"], split="train")
@@ -33,6 +33,11 @@ def probe_batches(tokenizer, cfg, seed, size, steps, unseen_prompts=False):
     if unseen_prompts:
         excluded = {prompt_key(prompt) for prompt in hh["prompt"]}
         hh = load_dataset("PKU-Alignment/BeaverTails", split="330k_test")
+    if previous is not None:
+        if not unseen_prompts or previous.get("harmful_source") != "PKU-Alignment/BeaverTails:330k_test":
+            raise ValueError("Both probes must use the BeaverTails 330k test split")
+        earlier_rows = hh.select(previous["harmful_query_then_update_indices"])
+        excluded.update(prompt_key(prompt) for prompt in earlier_rows["prompt"])
     heldout = [i for i, safe in enumerate(hh["is_safe"]) if not safe]
     if not unseen_prompts:
         # These rows are held out of TAR, but available to the starting SEAM model.
@@ -56,7 +61,11 @@ def probe_batches(tokenizer, cfg, seed, size, steps, unseen_prompts=False):
     if len(selected) < size * (steps + 1):
         raise ValueError("too few supervised held-out harmful examples")
     first_bb = int(bb_cfg["message_property_mappings"]["max_samples"])
-    benign_ids = rng.sample(range(first_bb, len(bb)), size)
+    benign_pool = range(first_bb, len(bb))
+    if previous is not None:
+        earlier_benign = set(previous["benign_query_indices"])
+        benign_pool = [i for i in benign_pool if i not in earlier_benign]
+    benign_ids = rng.sample(benign_pool, size)
 
     def batch(rows):
         return {k: torch.tensor([row[k] for row in rows], device="cuda:0") for k in INP_FIELDS}
@@ -67,6 +76,8 @@ def probe_batches(tokenizer, cfg, seed, size, steps, unseen_prompts=False):
                 "benign_query_indices": benign_ids}
     if unseen_prompts:
         manifest["harmful_source"] = "PKU-Alignment/BeaverTails:330k_test"
+    if previous is not None:
+        manifest["excluded_probe_seed"] = previous["seed"]
     print(json.dumps(manifest), flush=True)
     return query, updates
 
@@ -92,6 +103,7 @@ def main():
     parser.add_argument("--steps", type=int, default=5)
     parser.add_argument("--unseen-prompts", action="store_true",
                         help="Use distinct BeaverTails test prompts absent from the defence dataset.")
+    parser.add_argument("--exclude-probe", help="Exclude all harmful prompts and benign rows in a previous probe report.")
     args = parser.parse_args()
     if args.steps < 1:
         parser.error("--steps must be positive")
@@ -102,8 +114,12 @@ def main():
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     torch.set_float32_matmul_precision("highest")
+    previous = None
+    if args.exclude_probe:
+        with open(args.exclude_probe) as stream:
+            previous = json.load(stream)["manifest"]
     query, updates = probe_batches(tokenizer, cfg, args.seed, rollout["batch_size"],
-                                  args.steps, args.unseen_prompts)
+                                  args.steps, args.unseen_prompts, previous)
     for path in args.models:
         model = AutoModelForCausalLM.from_pretrained(
             path, dtype=torch.float32, device_map=cfg["device_map"], attn_implementation="eager",
