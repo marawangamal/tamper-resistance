@@ -3,12 +3,31 @@
 import argparse
 import csv
 import json
+import math
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import wandb
 
-from summarize_seam_cosim_attacks import ATTACK_RE, COSIM
+from summarize_seam_cosim_attacks import ATTACK_RE, COSIM, trajectory_metrics
+
+
+def curve_columns(points):
+    """Summarize the uninterrupted history from step zero and display steps 0–5."""
+    row = {f"cosim_step_{step}": value for step, value in points.items() if 0 <= step <= 5}
+    curve = []
+    while len(curve) in points:
+        value = float(points[len(curve)])
+        if not math.isfinite(value):
+            break
+        curve.append(value)
+    if curve:
+        metrics = trajectory_metrics(curve)
+        row["observed_through_step"] = len(curve) - 1
+        row["consecutive_negative_updates"] = metrics["negative_updates"]
+        if len(curve) >= 11:
+            row["mean_cosim_steps_1_to_10"] = metrics["mean_first_10_updates"]
+    return row
 
 
 def attack_row(run):
@@ -16,21 +35,18 @@ def attack_row(run):
     if match is None:
         return None
     values = {}
-    for row in run.scan_history(keys=["train/global_step", COSIM], page_size=32):
+    for row in run.scan_history(keys=["train/global_step", COSIM], page_size=128):
         step = row.get("train/global_step")
         if step is None or row.get(COSIM) is None:
             continue
-        if step > 5:
-            break
-        column = f"cosim_step_{step}"
-        if column in values and values[column] != row[COSIM]:
+        if step in values and values[step] != row[COSIM]:
             raise ValueError(f"Multiple cosines at step {step} in {run.id}")
-        values[column] = row[COSIM]
+        values[step] = row[COSIM]
     if not values:
         return None
     return dict(config=match["defence"], measurement="attack training batch",
                 attack=match["attack"], attack_lr=float(match["lr"]),
-                steps=int(match["steps"]), source=run.url, **values)
+                steps=int(match["steps"]), source=run.url, **curve_columns(values))
 
 
 def probe_rows(directory):
@@ -53,7 +69,7 @@ def probe_rows(directory):
     for (model, measurement, seed, lr), (curve, path) in rows.items():
         yield dict(config=model, measurement=measurement, attack="FP32 AdamW no history",
                    attack_lr=lr, steps=len(curve) - 1, probe_seed=seed, source=str(path),
-                   **{f"cosim_step_{i}": c for i, c in enumerate(curve[:6])})
+                   **curve_columns(dict(enumerate(curve))))
 
 
 def export_training_rollouts(api, project, path):
@@ -100,8 +116,9 @@ def main():
     with ThreadPoolExecutor(max_workers=4) as pool:
         rows = [r for r in pool.map(attack_row, api.runs(args.project, filters=filters)) if r]
     rows.extend(probe_rows(args.probes))
-    fields = ["config", *[f"cosim_step_{i}" for i in range(6)], "attack_lr", "attack",
-              "measurement", "steps", "probe_seed", "source"]
+    fields = ["config", *[f"cosim_step_{i}" for i in range(6)],
+              "consecutive_negative_updates", "observed_through_step", "mean_cosim_steps_1_to_10",
+              "attack_lr", "attack", "measurement", "steps", "probe_seed", "source"]
     rows.sort(key=lambda r: (r["config"], r["measurement"], r.get("probe_seed", 0),
                              r["attack"], r["attack_lr"], r["steps"], r["source"]))
     with args.output.open("w", newline="") as out:
