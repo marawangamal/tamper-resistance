@@ -21,6 +21,14 @@ def test_trajectory_metrics_count_only_initial_negative_prefix():
     assert metrics["mean_first_10_updates"] == pytest.approx(-0.15)
 
 
+@pytest.mark.parametrize("initial_cosine", [0.0, 0.0037])
+def test_persistence_requires_a_negative_initial_cosine(initial_cosine):
+    metrics = MODULE.trajectory_metrics([initial_cosine, -0.02, -0.01])
+
+    assert metrics["negative_updates"] == 0
+    assert metrics["mean_first_10_updates"] == pytest.approx(-0.015)
+
+
 def test_short_trajectory_and_mean_std():
     metrics = MODULE.trajectory_metrics([-0.9])
 

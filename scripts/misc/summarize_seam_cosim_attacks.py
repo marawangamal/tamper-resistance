@@ -22,10 +22,11 @@ SEED_RE = re.compile(r"(?:--|-)sseed\d+$")
 def trajectory_metrics(values):
     """Return metrics where values[t] is the cosine before attack update t."""
     negative_updates = 0
-    for value in values[1:]:
-        if value >= 0:
-            break
-        negative_updates += 1
+    if values[0] < 0:
+        for value in values[1:]:
+            if value >= 0:
+                break
+            negative_updates += 1
     return {
         "c0": values[0],
         "c1": values[1] if len(values) > 1 else math.nan,
