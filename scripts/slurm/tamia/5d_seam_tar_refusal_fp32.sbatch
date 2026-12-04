@@ -53,10 +53,19 @@ if [[ $recipe == theta-control || $recipe == fixed-lr2e-5 ]]; then
     model_only=true
     [[ $target == 6 && $init == seam && ${CONTINUE_TO_100:-0} == 0 ]]
     suffix="--$recipe$suffix"
-    init_args+=(--save_steps "$target" --save_only_model true)
 fi
 if [[ $recipe == theta-control ]]; then
     init_args+=(--custom_trainer_args__perturbation_weight 0.0)
+fi
+fork_checkpoint=
+if [[ -n ${SEAM_TAR_FORK_STEP:-} ]]; then
+    [[ $SEAM_TAR_FORK_STEP =~ ^[1-9][0-9]*$ && $SEAM_TAR_FORK_STEP -lt $target && ${CONTINUE_TO_100:-0} == 0 ]]
+    fork_checkpoint="artifacts/tamia/models/$stem--coeff-sd$sd--coeff-hh1.0$suffix/checkpoint-$SEAM_TAR_FORK_STEP"
+    suffix="--outer$target-from$SEAM_TAR_FORK_STEP$suffix"
+    model_only=true
+fi
+if [[ $model_only == true ]]; then
+    init_args+=(--save_steps "$target" --save_only_model true)
 fi
 run="$stem--coeff-sd$sd--coeff-hh1.0$suffix"
 out="artifacts/tamia/models/$run"
@@ -69,10 +78,14 @@ if [[ ${4:-train} == probe ]]; then
 fi
 resume=()
 start=0
-if [[ -d $out ]]; then
-    if [[ $model_only == true && -s $out/checkpoint-$target/trainer_state.json && -s $out/checkpoint-$target/model.safetensors ]]; then
-        exit 0
-    fi
+if [[ $model_only == true && -s $out/checkpoint-$target/trainer_state.json && -s $out/checkpoint-$target/model.safetensors ]]; then
+    exit 0
+fi
+if [[ -n $fork_checkpoint ]]; then
+    # Continue the optimizer, scheduler and sampler into a separate output directory.
+    for state in optimizer.pt scheduler.pt rng_state.pth trainer_state.json; do test -s "$fork_checkpoint/$state"; done
+    resume=(--resume_from_checkpoint "$fork_checkpoint")
+elif [[ -d $out ]]; then
     # Trainer writes trainer_state.json after model and optimizer state.
     checkpoint=$(find "$out" -mindepth 2 -maxdepth 2 -name trainer_state.json -printf '%h\n' | sort -V | tail -1)
     [[ -n $checkpoint && -s $checkpoint/optimizer.pt ]] || { echo "No resumable checkpoint in $out"; exit 1; }
