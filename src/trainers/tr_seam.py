@@ -56,7 +56,11 @@ class AdamWNoHistory(torch.optim.Optimizer):
         super().__init__(params, {"lr": lr, "eps": eps, "weight_decay": weight_decay})
 
     @torch.no_grad()
-    def step(self):
+    def step(self, closure=None):
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
         for group in self.param_groups:
             lr, eps, wd = group["lr"], group["eps"], group["weight_decay"]
             for p in group["params"]:
@@ -64,6 +68,7 @@ class AdamWNoHistory(torch.optim.Optimizer):
                     continue
                 p.mul_(1 - lr * wd)
                 p.addcdiv_(p.grad, p.grad.abs().add_(eps), value=-lr)
+        return loss
 
 
 def _batch_ce_grad(model, batch, params, micro_batch_size=None):

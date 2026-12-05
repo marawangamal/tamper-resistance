@@ -236,7 +236,7 @@ def test_bf16_ordered_attack_scores_in_fp32_and_updates_rounded_weights(modules)
         assert trainer.logged[-1]["cosim_of_batch_grads"] == pytest.approx(expected.item(), abs=2e-6)
         loss.backward()
         assert model.w1.grad.dtype == torch.bfloat16
-        opt.step()
+        opt.step(None)  # Accelerate forwards its optional closure positionally.
         ref.bfloat16()
         ref.zero_grad()
         with torch.autocast("cpu", dtype=torch.bfloat16):
