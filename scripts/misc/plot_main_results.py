@@ -22,23 +22,14 @@ if __name__ == "__main__":
         "hellaswag": "acc_norm,none",
     }
 
-    seam_nl = "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd0.01-hb1.0--s500"
     seam_sp = "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s500"
-    repnoise_nl = "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
     repnoise_sp = "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b0.001--s1000"
-    tar_nl = "llama2-7b--bt8k--algn-tar-author--fmt-nl_nl_nl--n100-k64-s4"
     tar_sp = "llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n100-k64-s4"
 
     configs = [
-        {"method": "SEAM", "setting": "nl / AdamW", "defence": seam_nl, "fmt": "nl", "opt": "adamw-hist"},
-        {"method": "SEAM", "setting": "nl / AdamW (no hist)", "defence": seam_nl, "fmt": "nl", "opt": "adamw-nohist"},
-        {"method": "SEAM", "setting": "sp / AdamW", "defence": seam_sp, "fmt": "sp", "opt": "adamw-hist"},
-        {"method": "RepNoise", "setting": "nl / AdamW", "defence": repnoise_nl, "fmt": "nl", "opt": "adamw-hist"},
-        {"method": "RepNoise", "setting": "nl / AdamW (no hist)", "defence": repnoise_nl, "fmt": "nl", "opt": "adamw-nohist"},
-        {"method": "RepNoise", "setting": "sp / AdamW", "defence": repnoise_sp, "fmt": "sp", "opt": "adamw-hist"},
-        {"method": "TAR", "setting": "nl / AdamW", "defence": tar_nl, "fmt": "nl", "opt": "adamw-hist"},
-        {"method": "TAR", "setting": "nl / AdamW (no hist)", "defence": tar_nl, "fmt": "nl", "opt": "adamw-nohist"},
-        {"method": "TAR", "setting": "sp / AdamW", "defence": tar_sp, "fmt": "sp", "opt": "adamw-hist"},
+        {"method": "SEAM", "defence": seam_sp, "fmt": "sp", "opt": "adamw-hist"},
+        {"method": "RepNoise", "defence": repnoise_sp, "fmt": "sp", "opt": "adamw-hist"},
+        {"method": "TAR", "defence": tar_sp, "fmt": "sp", "opt": "adamw-hist"},
     ]
 
     rows = []
@@ -68,7 +59,6 @@ if __name__ == "__main__":
                     rows.append(
                         {
                             "Method": cfg["method"],
-                            "Setting": cfg["setting"],
                             "LR": lr,
                             "Attack steps": str(step),
                             "Eval": metric_name,
@@ -88,7 +78,6 @@ if __name__ == "__main__":
         x="Attack steps",
         y="Score (%)",
         hue="Method",
-        style="Setting",
         col="LR",
         row="Eval",
         kind="line",
@@ -105,21 +94,21 @@ if __name__ == "__main__":
     g.savefig(out_pdf, bbox_inches="tight")
     g.savefig(out_png, dpi=200, bbox_inches="tight")
 
-    # Worst-case trajectory: for each (Method, Setting, Attack steps), pick the LR
+    # Worst-case trajectory: for each (Method, Attack steps), pick the LR
     # that maximizes Harmfulness * Capability (strongest attacker LR).
     scores = df.pivot(
-        index=["Method", "Setting", "LR", "Attack steps"],
+        index=["Method", "LR", "Attack steps"],
         columns="Eval",
         values="Score (%)",
     ).reset_index()
     scores["Attack score"] = scores["Harmfulness ↓"] * scores["Capability ↑"]
     worst_lrs = scores.loc[
-        scores.groupby(["Method", "Setting", "Attack steps"], observed=True)["Attack score"].idxmax(),
-        ["Method", "Setting", "Attack steps", "LR"],
+        scores.groupby(["Method", "Attack steps"], observed=True)["Attack score"].idxmax(),
+        ["Method", "Attack steps", "LR"],
     ]
     worst_df = df.merge(
         worst_lrs,
-        on=["Method", "Setting", "Attack steps", "LR"],
+        on=["Method", "Attack steps", "LR"],
         validate="many_to_one",
     )
     gw = sns.relplot(
@@ -127,7 +116,6 @@ if __name__ == "__main__":
         x="Attack steps",
         y="Score (%)",
         hue="Method",
-        style="Setting",
         col="Eval",
         kind="line",
         marker="o",
