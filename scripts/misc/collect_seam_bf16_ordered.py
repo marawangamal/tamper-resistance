@@ -1,0 +1,76 @@
+"""Collect completed 50-step ordered attacks from Tamia trainer-state files."""
+
+import argparse
+import csv
+import json
+import math
+import os
+
+from plot_seam_ordered_progress import RATES
+
+PLAIN = "llama2-7b-beavertail--align-fft-sp-seam-native--coeff-sd1.0--coeff-hh1.0"
+TAR = "llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5--coeff-sd4.0--coeff-hh1.0"
+ATTACK = "attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-bf16-score-fp32"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("states", help="Directory containing completed *.trainer-state.json files")
+    parser.add_argument("--outer-steps", nargs="+", type=int, default=[6, 12])
+    args = parser.parse_args()
+    interventions = [(0, "Plain SEAM")] + [(step, f"TAR {step} outer, reference LRs, batch 64")
+                                           for step in args.outer_steps]
+    curves, ledger = [], []
+    for experiment, (outer, intervention) in enumerate(interventions, 1):
+        for seed in (1, 2):
+            model = f"{PLAIN}--sseed{seed}"
+            if outer:
+                fork = "--bf16-attack" if outer > 6 else ""
+                model = f"{TAR}{fork}--from-seam--sseed{seed}/checkpoint-{outer}"
+            row = dict(experiment=experiment, intervention=intervention, training_seed=seed)
+            counts = []
+            for lr in RATES:
+                run = f"{model.replace('/', '--')}--{ATTACK}-lr{lr}-ms50"
+                name = run + ".trainer-state.json"
+                path = os.path.join(args.states, name)
+                row["streak_" + lr] = None
+                if not os.path.isfile(path):
+                    continue
+                with open(path) as source:
+                    state = json.load(source)
+                history = [r for r in state["log_history"] if "cosim_of_batch_grads" in r]
+                if state["global_step"] != 50 or [r["step"] for r in history] != list(range(50)):
+                    raise ValueError(f"Incomplete or repeated ordered attack steps in {name}")
+                cosine = [r["cosim_of_batch_grads"] for r in history]
+                if not all(math.isfinite(c) and abs(c) <= 1.00001 for c in cosine):
+                    raise ValueError(f"Invalid cosine in {name}")
+                streak = next((i for i, c in enumerate(cosine[1:]) if c >= 0), 49) if cosine[0] < 0 else 0
+                row["streak_" + lr] = streak
+                counts.append(streak)
+                curves.append(dict(model="artifacts/tamia/models/" + model, outer_updates=outer,
+                                   training_seed=seed, initial_attack_lr=float(lr), wandb_name=run,
+                                   trainer_state_file=name, cosim=cosine, consecutive_negative_updates=streak,
+                                   mean_first_10_updates=sum(cosine[1:11]) / 10))
+            row["mean_streak"] = sum(counts) / len(RATES) if len(counts) == len(RATES) else None
+            ledger.append(row)
+    if not curves:
+        raise SystemExit("No complete BF16 ordered attacks found")
+    out = "artifacts/tamia"
+    report = os.path.join(out, "evals/seam-tar-persistence/ordered-bf16-score-fp32.json")
+    if os.path.isfile(report):
+        with open(report) as source:
+            previous = json.load(source)["results"]
+        if not all(row in curves for row in previous):
+            raise ValueError("Available trainer states do not reproduce all previously recorded curves")
+    with open(report, "w") as dest:
+        json.dump({"max_attack_steps": 50, "logged_attack_steps": [0, 49], "results": curves}, dest, indent=2)
+        dest.write("\n")
+    with open(os.path.join(out, "seam-ordered-progress-bf16.tsv"), "w", newline="") as dest:
+        writer = csv.DictWriter(dest, fieldnames=ledger[0].keys(), delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(ledger)
+    print(f"Recorded {len(curves)} completed BF16 ordered attacks")
+
+
+if __name__ == "__main__":
+    main()

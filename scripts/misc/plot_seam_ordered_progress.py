@@ -37,6 +37,10 @@ def main():
     scores["best_so_far"] = scores.mean_negative_steps.cummax().ffill()
     scores.to_csv(f"artifacts/tamia/seam-ordered-scores{suffix}.tsv", sep="\t", index=False, float_format="%.8g")
 
+    if not scores.complete.any():
+        print("Waiting for a full two-seed, five-LR comparison before drawing the progress line")
+        return
+
     sns.set_theme(style="ticks", context="notebook")
     fig, ax = plt.subplots(figsize=(7, 7), layout="constrained")
     sns.lineplot(data=scores, x="experiment", y="best_so_far", drawstyle="steps-post",
