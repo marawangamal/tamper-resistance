@@ -9,7 +9,7 @@ import struct
 import zipfile
 from pathlib import Path
 
-from collect_seam_bf16_ordered import RATES, TAR
+from collect_seam_bf16_ordered import RATES, TAR, consecutive_negative_updates
 
 
 def checkpoint(models, step, seed):
@@ -51,8 +51,11 @@ def record_inner_cosines(table, measurements):
             if not math.isfinite(value) or abs(value) > 1.00001:
                 raise ValueError(f"Invalid BF16 starting cosine at {config} update {update}")
             values["cosim_at_bf16_start"] = value
-            if "cosim_at_bf16_start" not in fields:
-                fields.append("cosim_at_bf16_start")
+            cosines = [value] + [rollout[f"cosim_traj_{k}"] for k in range(1, 6)]
+            values["consecutive_negative_updates_from_bf16_start"] = consecutive_negative_updates(cosines)
+            for field in ("cosim_at_bf16_start", "consecutive_negative_updates_from_bf16_start"):
+                if field not in fields:
+                    fields.append(field)
         key = (config, update)
         if key in known:
             for field, value in values.items():

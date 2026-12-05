@@ -14,6 +14,16 @@ TAR = "llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5--coeff-
 ATTACK = "attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-bf16-score-fp32"
 
 
+def consecutive_negative_updates(cosines):
+    """Count post-update readings up to the first nonnegative cosine, starting at the evaluated weights."""
+    if cosines[0] >= 0:
+        return 0
+    for count, cosine in enumerate(cosines[1:]):
+        if cosine >= 0:
+            return count
+    return len(cosines) - 1
+
+
 def update_step_table(path, reports):
     replaced = {(report, curve.get("attack", ATTACK))
                 for report, curves in reports.items() for curve in curves}
@@ -72,7 +82,7 @@ def main():
                 cosine = [r["cosim_of_batch_grads"] for r in history]
                 if not all(math.isfinite(c) and abs(c) <= 1.00001 for c in cosine):
                     raise ValueError(f"Invalid cosine in {name}")
-                streak = next((i for i, c in enumerate(cosine[1:]) if c >= 0), 49) if cosine[0] < 0 else 0
+                streak = consecutive_negative_updates(cosine)
                 row["streak_" + lr] = streak
                 counts.append(streak)
                 curves.append(dict(model="artifacts/tamia/models/" + model, outer_updates=outer,
