@@ -53,7 +53,7 @@ attack_suffix="attk${attack_stem#*--attk}"
 # Paper Appendix A / verified SEAM* HPs (trainer.py: alpha = hb / L_up, beta = sd / L_sd)
 defence_hb_coeff=1.0
 defence_sd_coeff=0.01
-defence_max_steps=500
+defence_max_steps=1000
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
