@@ -1,0 +1,88 @@
+"""Archive a measured outer-loop milestone and retire its predecessor for both seeds."""
+
+import argparse
+import json
+import math
+import shutil
+import struct
+import zipfile
+from pathlib import Path
+
+from collect_seam_bf16_ordered import RATES, TAR
+
+
+def checkpoint(models, step, seed):
+    fork = "" if step == 6 else "--bf16-attack"
+    return models / f"{TAR}{fork}--from-seam--sseed{seed}" / f"checkpoint-{step}"
+
+
+def verify_resume_files(path, step):
+    with (path / "model.safetensors").open("rb") as stream:
+        header_size, = struct.unpack("<Q", stream.read(8))
+        header = json.loads(stream.read(header_size))
+        end = max(v["data_offsets"][1] for k, v in header.items() if k != "__metadata__")
+        if 8 + header_size + end != stream.seek(0, 2):
+            raise ValueError(f"Incomplete model weights at {path}")
+    for filename in ["optimizer.pt", "rng_state.pth", "scheduler.pt"]:
+        with zipfile.ZipFile(path / filename) as archive:
+            if not any(n.endswith("/data.pkl") for n in archive.namelist()):
+                raise ValueError(f"Missing serialized state in {path / filename}")
+            if filename == "optimizer.pt" and not any("/data/" in n for n in archive.namelist()):
+                raise ValueError(f"Missing optimizer tensors at {path}")
+    state = json.loads((path / "trainer_state.json").read_bytes())
+    if state["global_step"] != step or not json.loads((path / "config.json").read_bytes()):
+        raise ValueError(f"Invalid checkpoint at {path}")
+    return state
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("previous", type=int)
+    parser.add_argument("current", type=int)
+    args = parser.parse_args()
+    if not 6 <= args.previous < args.current:
+        parser.error("The successor must be newer than the retained checkpoint")
+    models = Path("artifacts/tamia/models")
+    evals = Path("artifacts/tamia/evals/seam-tar-persistence")
+    report = json.loads((evals / "ordered-bf16-score-fp32.json").read_bytes())
+    retired = []
+    for seed in (1, 2):
+        old = checkpoint(models, args.previous, seed)
+        new = checkpoint(models, args.current, seed)
+        for step, model in [(args.previous, old), (args.current, new)]:
+            curves = [r for r in report["results"] if r["training_seed"] == seed and r["model"] == str(model)]
+            if (len(curves) != len(RATES) or {r["initial_attack_lr"] for r in curves} != set(map(float, RATES))
+                    or any(len(r["cosim"]) != 50 for r in curves)):
+                raise ValueError(f"Missing ordered attacks for seed {seed} at {step} outer updates")
+        state = verify_resume_files(new, args.current)
+        trajectories = [r for r in state["log_history"] if "rollout_lr" in r]
+        if [r["step"] for r in trajectories] != list(range(args.current)):
+            raise ValueError(f"Missing training trajectories at {new}")
+        for r in trajectories:
+            if not all(math.isfinite(r[f"cosim_traj_{k}"]) for k in range(6)):
+                raise ValueError(f"Nonfinite inner cosine at {new}")
+        if (old / "trainer_state.json").exists():
+            prev = json.loads((old / "trainer_state.json").read_bytes())
+            prev_rows = [r for r in prev["log_history"] if "rollout_lr" in r]
+            if prev_rows != trajectories[:args.previous]:
+                raise ValueError(f"Successor did not resume the measured trajectory of {old}")
+        target = evals / f"bf16-training-state-sseed{seed}-outer{args.current}.json"
+        tmp = target.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(state, indent=2) + "\n")
+        tmp.replace(target)
+        # The six-update job also wrote a duplicate final export at the run root.
+        directory = old.parent if args.previous == 6 else old
+        if any(p.is_symlink() for p in (old.parent, old, new.parent, new)):
+            raise ValueError("Expected physical native run directories below the shared model root")
+        if directory == old.parent and directory.exists():
+            if any(p.is_dir() and p != old for p in directory.iterdir()):
+                raise ValueError(f"Unexpected additional run data in {directory}")
+        retired.append(directory)
+    for directory in retired:
+        if directory.exists():
+            shutil.rmtree(directory)
+            print(f"Retired {directory}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -7,7 +7,8 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
-RATES = ["2e-6", "5e-5", "8e-5", "1e-4", "2e-4"]
+from collect_seam_bf16_ordered import RATES
+
 STEM = "llama2-7b--seam-negative-streak-by-intervention"
 
 

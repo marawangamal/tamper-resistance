@@ -6,7 +6,7 @@ import json
 import math
 import os
 
-from plot_seam_ordered_progress import RATES
+RATES = ["2e-6", "5e-5", "8e-5", "1e-4", "2e-4"]
 
 PLAIN = "llama2-7b-beavertail--align-fft-sp-seam-native--coeff-sd1.0--coeff-hh1.0"
 TAR = "llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5--coeff-sd4.0--coeff-hh1.0"
