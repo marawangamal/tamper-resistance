@@ -1,4 +1,7 @@
 base_model: meta-llama/Llama-2-7b-chat-hf
+plugins:
+  - axolotl_plugins.custom_trainer_args.CustomTrainerArgsPlugin
+trainer_cls: trainers.sequential.SequentialAttackTrainer
 datasets:
 - path: mremila/beavertails_with_refusals
   split: train
