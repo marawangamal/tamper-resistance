@@ -22,8 +22,8 @@ if __name__ == "__main__":
         "hellaswag": "acc_norm,none",
     }
 
-    seam_nl = "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd0.01-hb1.0--s1000"
-    seam_sp = "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s1000"
+    seam_nl = "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd0.01-hb1.0--s500"
+    seam_sp = "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s500"
     repnoise_nl = "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
     repnoise_sp = "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b0.001--s1000"
     tar_nl = "llama2-7b--bt8k--algn-tar-author--fmt-nl_nl_nl--n100-k64-s4"

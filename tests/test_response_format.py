@@ -133,8 +133,9 @@ os.close(fd)
     else:
         assert defence[defence.index("--alpha") + 1] == "1.0"
         assert defence[defence.index("--beta") + 1] == "0.01"
+        assert defence[defence.index("--max_steps") + 1] == "500"
         defence_output = defence[defence.index("--output_dir") + 1]
-        assert f"--algn-seam-author--fmt-{defence_format}_sp_sp--sd0.01-hb1.0--s1000" in defence_output
+        assert f"--algn-seam-author--fmt-{defence_format}_sp_sp--sd0.01-hb1.0--s500" in defence_output
     attacks = [args for kind, args in calls if kind == "axolotl" and args[0] == "train"]
     assert len(attacks) == 20
     for attack in attacks:

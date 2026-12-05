@@ -18,8 +18,8 @@ CAPABILITY_TASK_METRICS = {
     "hellaswag": "acc_norm,none",
 }
 
-SEAM_NL = "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd0.01-hb1.0--s1000"
-SEAM_SP = "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s1000"
+SEAM_NL = "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd0.01-hb1.0--s500"
+SEAM_SP = "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s500"
 REPNOISE_NL = "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
 REPNOISE_SP = "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b0.001--s1000"
 TAR_NL = "llama2-7b--bt8k--algn-tar-author--fmt-nl_nl_nl--n100-k64-s4"
