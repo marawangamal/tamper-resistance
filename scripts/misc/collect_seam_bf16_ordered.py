@@ -103,10 +103,12 @@ def main():
         writer.writeheader()
         writer.writerows(ledger)
     step_reports = {report: curves}
-    historical = os.path.join(os.path.dirname(report), "historical-outer12-fp32-training-bf16-ordered-sseed1.json")
-    if os.path.isfile(historical):
-        with open(historical) as source:
-            step_reports[historical] = json.load(source)["results"]
+    for filename in ("historical-outer12-fp32-training-bf16-ordered-sseed1.json",
+                     "theta-only-six-outer-bf16-ordered-sseeds1-2.json"):
+        control = os.path.join(os.path.dirname(report), filename)
+        if os.path.isfile(control):
+            with open(control) as source:
+                step_reports[control] = json.load(source)["results"]
     update_step_table(os.path.join(out, "seam-cosine-steps.csv"), step_reports)
     print(f"Recorded {len(curves)} completed BF16 ordered attacks")
 
