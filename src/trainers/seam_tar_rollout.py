@@ -3,8 +3,17 @@
 import random
 
 import torch
+from transformers import TrainerCallback
 
 from trainers.utils import ParamVec
+
+
+class TARFinalCheckpointCallback(TrainerCallback):
+    def on_train_begin(self, args, state, control, **kwargs):
+        # Trainer loads the old save_steps after computing the new job's intervals.
+        # A continuation requesting one save at its target still needs that interval.
+        if args.save_strategy == "steps" and args.max_steps > 0 and args.save_steps == args.max_steps:
+            state.save_steps = args.max_steps
 
 
 @torch.no_grad()

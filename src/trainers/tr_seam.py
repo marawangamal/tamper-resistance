@@ -670,8 +670,9 @@ class SEAMDefenceTrainer(SEAMBaseTrainer):
         if tar_rollout is not None:
             if perturbation_fn != "none" or perturbation_split or perturbation_trajectory:
                 raise ValueError("tar_rollout defines its own attack, batches and trajectory")
-            from trainers.seam_tar_rollout import TARRollout
+            from trainers.seam_tar_rollout import TARFinalCheckpointCallback, TARRollout
             self.tar_rollout = TARRollout(**tar_rollout)
+            self.add_callback(TARFinalCheckpointCallback)
         if perturbation_trajectory and perturbation_fn != "tar":
             raise ValueError("perturbation_trajectory requires perturbation_fn: tar")
         self.inner_step_total = 0

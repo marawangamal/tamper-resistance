@@ -214,6 +214,22 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight, 
     assert ShuffledRows(list(range(7)), 31).draw(8, 11) == expected[8:]
 
 
+def test_tar_continuation_saves_only_at_requested_milestone(modules):
+    from transformers import DefaultFlowCallback, TrainerControl, TrainerState
+    from trainers.seam_tar_rollout import TARFinalCheckpointCallback
+
+    args = types.SimpleNamespace(max_steps=12, save_steps=12, save_strategy="steps",
+                                 logging_strategy="no", eval_strategy="no")
+    state = TrainerState(global_step=6, save_steps=1, max_steps=12)
+    TARFinalCheckpointCallback().on_train_begin(args, state, TrainerControl())
+    saved = []
+    for step in range(7, 13):
+        state.global_step = step
+        if DefaultFlowCallback().on_step_end(args, state, TrainerControl()).should_save:
+            saved.append(step)
+    assert saved == [12]
+
+
 def test_bf16_ordered_attack_scores_in_fp32_and_updates_rounded_weights(modules):
     tr, _ = modules
     model = TinyModel().float()
