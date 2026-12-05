@@ -7,6 +7,14 @@ import torch
 from trainers.utils import ParamVec
 
 
+@torch.no_grad()
+def cast_attack_weights(model, dtype):
+    """Keep optimizer parameter identities and the model's FP32 rotary buffers."""
+    for param in model.parameters():
+        if param.requires_grad and param.dtype != dtype:
+            param.data = param.detach().to(dtype)
+
+
 def attack_step(model, batch, inner, micro_batch_size):
     """One no-history update using the mean of per-microbatch CE gradients."""
     size = len(batch["labels"])
@@ -48,7 +56,7 @@ class ShuffledRows:
 class TARRollout:
     def __init__(self, attack_source, steps=64, batch_size=64, micro_batch_size=2,
                  score_every=4, lrs=(2e-6, 2e-5, 4e-5), tar_checkpoint_weights=False,
-                 attack_batch_size=None):
+                 attack_batch_size=None, bf16_attack=False):
         if attack_batch_size is None:
             attack_batch_size = batch_size
         if min(steps, batch_size, attack_batch_size, micro_batch_size, score_every) < 1:
@@ -58,6 +66,7 @@ class TARRollout:
         if not lrs or any(lr <= 0 for lr in lrs):
             raise ValueError("TAR requires positive inner learning rates")
         self.attack_source = attack_source
+        self.bf16_attack = bf16_attack
         self.steps = steps
         self.batch_size = batch_size
         self.attack_batch_size = attack_batch_size
@@ -114,7 +123,13 @@ class TARRollout:
                 if step:
                     offset = (outer_step * self.steps + step - 1) * attack_stride
                     attack = batch(self.attack_source, offset, self.attack_batch_size)
-                    attack_step(model, attack, inner, self.micro_batch_size)
+                    if self.bf16_attack:
+                        cast_attack_weights(model, torch.bfloat16)
+                        with torch.autocast(attack["labels"].device.type, dtype=torch.bfloat16):
+                            attack_step(model, attack, inner, self.micro_batch_size)
+                        cast_attack_weights(model, torch.float32)
+                    else:
+                        attack_step(model, attack, inner, self.micro_batch_size)
                 weight = attacked_weight if step else 1 - w
                 train_at_step = step % self.score_every == 0 and weight != 0
                 if not train_at_step and step > 5:
@@ -135,6 +150,8 @@ class TARRollout:
                         gradient[k] = g.to("cpu", copy=True).mul_(weight)
                 del out
         finally:
+            if self.bf16_attack:
+                cast_attack_weights(model, torch.float32)
             params.copy_(theta)
             for k, p in params.items():
                 p.grad = outer_grads[k]

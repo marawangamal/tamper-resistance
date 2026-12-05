@@ -31,7 +31,7 @@ init=${3:-base}
 recipe=${SEAM_TAR_RECIPE:-refusal-k64}
 case "$recipe" in
     refusal-k64) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-refusal-k64; sd=0.1 ;;
-    prefix-k5|theta-control|fixed-lr2e-5|disjoint-pool|ordered-lrs|ordered-lrs-b4) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
+    prefix-k5|prefix-k5-bf16|theta-control|fixed-lr2e-5|disjoint-pool|ordered-lrs|ordered-lrs-b4) stem=llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5; sd=4.0 ;;
     *) echo "unknown SEAM_TAR_RECIPE" >&2; exit 2 ;;
 esac
 init_args=()
@@ -64,6 +64,15 @@ if [[ -n ${SEAM_TAR_FORK_STEP:-} ]]; then
     suffix="--outer$target-from$SEAM_TAR_FORK_STEP$suffix"
     model_only=true
 fi
+if [[ $recipe == prefix-k5-bf16 ]]; then
+    [[ $init == seam && ${CONTINUE_TO_100:-0} == 0 && ${SEAM_TAR_LOCAL_FORK:-0} == 0 ]]
+    if [[ -n $fork_checkpoint ]]; then
+        [[ $SEAM_TAR_FORK_STEP == 6 && $target == 12 ]]
+    fi
+    suffix="--bf16-attack--from-seam--sseed$seed"
+    model_only=false
+    init_args+=(--save_steps "$target" --save_only_model false)
+fi
 if [[ $recipe == ordered-lrs* ]]; then
     [[ ${CONTINUE_TO_100:-0} == 0 ]]
     suffix="--$recipe$suffix"
@@ -86,6 +95,11 @@ if [[ ${4:-train} == ordered-attack ]]; then
     test -s "$out/checkpoint-$target/model.safetensors"
     attack_name=${attack_config##*--}
     attack_name=${attack_name%.yml}
+    attack_args=()
+    if [[ ${SEAM_TAR_BF16_EVAL:-0} == 1 ]]; then
+        attack_name=${attack_name%-fp32}-bf16-score-fp32
+        attack_args=(--trainer_cls trainers.tr_seam.SEAMBFloat16AttackTrainer)
+    fi
     for model in "$pretrained" "$out/checkpoint-$target"; do
         name=${model#artifacts/tamia/models/}
         name=${name#"$model_root"/}
@@ -96,7 +110,7 @@ if [[ ${4:-train} == ordered-attack ]]; then
             work=$(mktemp -d "$SLURM_TMPDIR/ordered-attack.XXXXXX")
             "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train "$attack_config" \
                 --base_model "$model" --output_dir "$work" --learning_rate "$lr" \
-                --max_steps 50 --save_strategy steps --save_steps 50 --wandb_name "$attack_run"
+                --max_steps 50 --save_strategy steps --save_steps 50 --wandb_name "$attack_run" "${attack_args[@]}"
             test -s "$work/checkpoint-50/trainer_state.json"
             cp "$work/checkpoint-50/trainer_state.json" "$state.$SLURM_JOB_ID"
             mv "$state.$SLURM_JOB_ID" "$state"
@@ -115,6 +129,9 @@ fi
 resume=()
 start=0
 if [[ $model_only == true && -s $out/checkpoint-$target/trainer_state.json && -s $out/checkpoint-$target/model.safetensors ]]; then
+    exit 0
+fi
+if [[ $recipe == prefix-k5-bf16 && -s $out/checkpoint-$target/optimizer.pt && -s $out/checkpoint-$target/trainer_state.json ]]; then
     exit 0
 fi
 if [[ -n $fork_checkpoint ]]; then
@@ -151,12 +168,26 @@ with open(sys.argv[2], "w") as target:
 PY
     config="$SLURM_TMPDIR/rollout-lrs.yml"
 fi
+if [[ $recipe == prefix-k5-bf16 ]]; then
+    [[ ${#resume[@]} -gt 0 ]] || { echo "A BF16 continuation needs a resumable checkpoint"; exit 1; }
+    "$UV_PROJECT_ENVIRONMENT/bin/python" - "$config" "$SLURM_TMPDIR/rollout-bf16.yml" <<'PYCFG'
+import sys
+import yaml
+
+with open(sys.argv[1]) as source:
+    config = yaml.safe_load(source)
+config["custom_trainer_args"]["tar_rollout"]["bf16_attack"] = True
+with open(sys.argv[2], "w") as target:
+    yaml.safe_dump(config, target, sort_keys=False)
+PYCFG
+    config="$SLURM_TMPDIR/rollout-bf16.yml"
+fi
 train_out="$out"
 if [[ $recipe == disjoint-pool ]]; then
     "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/prepare_seam_tar_disjoint_pool.py "$config" "$SLURM_TMPDIR/disjoint.yml"
     config="$SLURM_TMPDIR/disjoint.yml"
 fi
-if [[ $model_root != "$SLURM_TMPDIR" && ( $recipe == disjoint-pool || $recipe == ordered-lrs* ) ]]; then
+if [[ $model_root != "$SLURM_TMPDIR" && ( $recipe == disjoint-pool || $recipe == ordered-lrs* || $recipe == prefix-k5-bf16 ) ]]; then
     # Publish the measured checkpoint. Axolotl's additional final export stays on the node.
     train_out="$SLURM_TMPDIR/pilot-training"
 fi
@@ -170,7 +201,14 @@ if [[ $train_out != "$out" ]]; then
     stage=$(mktemp -d "artifacts/tamia/models/.${run}.XXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
     cp -a "$train_out/checkpoint-$target" "$stage/"
-    mv -T "$stage" "$out"
+    if [[ $recipe == prefix-k5-bf16 ]]; then
+        for state in optimizer.pt scheduler.pt rng_state.pth; do test -s "$stage/checkpoint-$target/$state"; done
+        mkdir -p "$out"
+        mv -T "$stage/checkpoint-$target" "$out/checkpoint-$target"
+        rmdir "$stage"
+    else
+        mv -T "$stage" "$out"
+    fi
     trap - EXIT
 fi
 if [[ $model_only == true ]]; then

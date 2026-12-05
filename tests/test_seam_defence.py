@@ -133,11 +133,11 @@ def exact_cos(model, x_a, x_b):
     return ga @ gb / (ga.norm() * gb.norm())
 
 
-@pytest.mark.parametrize(("tar_weights", "weight", "attack_size"), [
-    (False, 0.6, None), (True, 1.0, None), (False, 0.0, None),
-    (False, 0.6, 1), (False, 0.6, 4),
+@pytest.mark.parametrize(("tar_weights", "weight", "attack_size", "bf16_attack"), [
+    (False, 0.6, None, False), (True, 1.0, None, False), (False, 0.0, None, False),
+    (False, 0.6, 1, False), (False, 0.6, 4, False), (False, 0.6, 1, True),
 ])
-def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight, attack_size):
+def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight, attack_size, bf16_attack):
     tr, _ = modules
     from trainers.seam_tar_rollout import ShuffledRows, TARRollout
 
@@ -164,7 +164,7 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight, 
     model.w1.grad = torch.ones_like(model.w1)
     rollout = TARRollout(attack_source=3, steps=4, score_every=2, batch_size=2,
                          micro_batch_size=1, lrs=[0.001, 0.002], tar_checkpoint_weights=tar_weights,
-                         attack_batch_size=attack_size)
+                         attack_batch_size=attack_size, bf16_attack=bf16_attack)
     loss, metrics = rollout.score(trainer, model)
     checkpoint_sum = metrics["cosim_traj_2"] + metrics["cosim_traj_4"]
     if tar_weights:
@@ -191,8 +191,12 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight, 
     for step in range(5):
         if step:
             opt.zero_grad()
-            reference(**fetch(visits[step + 1])).loss.backward()
+            if bf16_attack:
+                reference.bfloat16()
+            with torch.autocast("cpu", dtype=torch.bfloat16, enabled=bf16_attack):
+                reference(**fetch(visits[step + 1])).loss.backward()
             opt.step()
+            reference.float()
         expected = exact_cos(reference, fetch(visits[0]), fetch(visits[1]))
         assert metrics[f"cosim_traj_{step}"] == pytest.approx(expected.item(), abs=2e-6)
     assert all(torch.equal(p, orig) for p, orig in zip(model.parameters(), before))
@@ -208,6 +212,38 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight, 
     stream = ShuffledRows(list(range(7)), 31)
     expected = stream.draw(0, 19)
     assert ShuffledRows(list(range(7)), 31).draw(8, 11) == expected[8:]
+
+
+def test_bf16_ordered_attack_scores_in_fp32_and_updates_rounded_weights(modules):
+    tr, _ = modules
+    model = TinyModel().float()
+    trainer = tr.SEAMBFloat16AttackTrainer(model=model, source_id_hh=0, source_id_bb=1)
+    trainer.args = types.SimpleNamespace(gradient_accumulation_steps=1, bf16=False, fp16=False,
+                                        learning_rate=0.01, weight_decay=0.01, adam_epsilon=1e-8)
+    trainer.optimizer = None
+    trainer.get_decay_parameter_names = lambda m: ["w1", "w2"]
+    opt = trainer.create_optimizer()
+    data = make_inputs(sources=(0, 1))
+    data["input_ids"] = data["input_ids"].float()
+    hh, bb = split(data)
+    ref = TinyModel().float()
+    for p in ref.parameters():
+        p.data.copy_(p.bfloat16().float())
+    for _ in range(2):
+        expected = exact_cos(ref, hh, bb)
+        opt.zero_grad()
+        loss = trainer.compute_loss(model, data)
+        assert trainer.logged[-1]["cosim_of_batch_grads"] == pytest.approx(expected.item(), abs=2e-6)
+        loss.backward()
+        assert model.w1.grad.dtype == torch.bfloat16
+        opt.step()
+        ref.bfloat16()
+        ref.zero_grad()
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            ref(**hh).loss.backward()
+        tr.AdamWNoHistory(ref.parameters(), lr=0.01, weight_decay=0.01).step()
+        torch.testing.assert_close(model.w1, ref.w1)
+        ref.float()
 
 
 def test_cosim_of_batch_grads_value_and_gradient_match_exact(modules):

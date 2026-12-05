@@ -558,6 +558,40 @@ class SEAMAttackTrainer(SEAMBaseTrainer):
         return (loss_hh, None) if return_outputs else loss_hh
 
 
+class SEAMBFloat16AttackTrainer(SEAMAttackTrainer):
+    """Ordered BF16 attack with an FP32 measurement at the rounded attack weights."""
+
+    def create_optimizer(self):
+        if self.optimizer is None:
+            decay = set(self.get_decay_parameter_names(self.model))
+            groups = [
+                {"params": [p for n, p in self.model.named_parameters()
+                            if p.requires_grad and (n in decay) == use_decay],
+                 "weight_decay": self.args.weight_decay if use_decay else 0.0}
+                for use_decay in (True, False)
+            ]
+            self.optimizer = AdamWNoHistory(groups, lr=self.args.learning_rate, eps=self.args.adam_epsilon)
+        return self.optimizer
+
+    def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
+        from trainers.seam_tar_rollout import cast_attack_weights
+
+        if self.args.gradient_accumulation_steps != 1 or self.args.bf16 or self.args.fp16:
+            raise ValueError("The paired BF16 attack and FP32 score manage their own precision")
+        hh, bb = ({k: inputs[k][inputs["source_id"] == source] for k in INP_FIELDS}
+                  for source in (self.source_id_hh, self.source_id_bb))
+        cast_attack_weights(model, torch.bfloat16)
+        cast_attack_weights(model, torch.float32)
+        try:
+            cosine = self.compute_loss_cosim_of_batch_grads(model, hh, bb, compute_loss_only=True)["loss"]
+        finally:
+            cast_attack_weights(model, torch.bfloat16)
+        self.log({"cosim_of_batch_grads": cosine.item()})
+        with torch.autocast(inputs["labels"].device.type, dtype=torch.bfloat16):
+            loss = model(**hh).loss
+        return (loss, None) if return_outputs else loss
+
+
 class SEAMDefenceTrainer(SEAMBaseTrainer):
     """SEAM defence over three sources.
 
