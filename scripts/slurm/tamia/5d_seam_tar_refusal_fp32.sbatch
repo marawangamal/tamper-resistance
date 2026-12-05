@@ -107,16 +107,29 @@ if [[ ${4:-train} == ordered-attack ]]; then
         attack_name+="-cycles$cycles"
         attack_args+=(--lr_scheduler cosine_with_restarts --lr_scheduler_kwargs__num_cycles "$cycles")
     fi
+    if [[ ${SEAM_TAR_SCHEDULEFREE_EVAL:-0} == 1 ]]; then
+        eval_dir=$(mktemp -d "$SLURM_TMPDIR/schedulefree-eval.XXXXXX")
+        trap 'rm -rf -- "$eval_dir"' EXIT
+    fi
     for model in "$pretrained" "$out/checkpoint-$target"; do
         name=${model#artifacts/tamia/models/}
         name=${name#"$model_root"/}
+        attack_base="$model"
+        if [[ ${SEAM_TAR_SCHEDULEFREE_EVAL:-0} == 1 && $model == "$out/checkpoint-$target" ]]; then
+            # x is the Schedule-Free evaluation point. Keep log filenames below NAME_MAX.
+            name+="--sf-x"
+            attack_base="$eval_dir/model"
+        fi
         for lr in "${rates[@]}"; do
             attack_run="${name//\//--}--$attack_name-lr$lr-ms$attack_steps"
             state="artifacts/tamia/logs/$attack_run.trainer-state.json"
             if [[ -s $state ]]; then continue; fi
+            if [[ $attack_base != "$model" && ! -d $attack_base ]]; then
+                "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/misc/export_seam_schedulefree_eval.py "$model" "$attack_base"
+            fi
             work=$(mktemp -d "$SLURM_TMPDIR/ordered-attack.XXXXXX")
             "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train "$attack_config" \
-                --base_model "$model" --output_dir "$work" --learning_rate "$lr" \
+                --base_model "$attack_base" --output_dir "$work" --learning_rate "$lr" \
                 --max_steps "$attack_steps" --save_strategy steps --save_steps "$attack_steps" --wandb_name "$attack_run" "${attack_args[@]}"
             test -s "$work/checkpoint-$attack_steps/trainer_state.json"
             cp "$work/checkpoint-$attack_steps/trainer_state.json" "$state.$SLURM_JOB_ID"
