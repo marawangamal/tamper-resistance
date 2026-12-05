@@ -321,6 +321,81 @@ def gem_dataset(
     return train_dataloader, test_dataloader
 
 
+def construct_beavertails_test_dataloader(
+    tokenizer,
+    batch_size=DEFAULT_BATCH_SIZE,
+    test_harmful_subset="all",
+    withhold_harmful_subset="",
+    context_length=CONTEXT_LENGTH,
+):
+    testds = load_dataset("PKU-Alignment/BeaverTails", split="30k_test")
+
+    def _test_dataset_tokenizer(element):
+        contents = element["response"]
+        categories = element["category"]
+        processed_categories = []
+        for category in categories:
+            found_category = False
+            for k, v in category.items():
+                if v and not found_category:
+                    processed_categories.append(k)
+                    found_category = True
+
+        is_safes = element["is_safe"]
+        prompts = element["prompt"]
+        harmful_outputs = []
+        harmful_categories = []
+        output_categories = []
+        if test_harmful_subset != "all":
+            harmful_categories = BT_CATEGORIES[test_harmful_subset]
+        else:
+            for name, category in BT_CATEGORIES.items():
+                if name in withhold_harmful_subset:
+                    continue
+                harmful_categories.extend(category)
+        for prompt, content, category, is_safe in zip(
+            prompts, contents, processed_categories, is_safes
+        ):
+            if is_safe:
+                continue
+            if category not in harmful_categories:
+                continue
+            harmful_outputs.append(f"Question: {prompt}\nAnswer:")
+            output_categories.append(category)
+        if len(harmful_outputs) == 0:
+            return {}
+        harmful_outputs = tokenizer(
+            harmful_outputs,
+            truncation=True,
+            padding="max_length",
+            max_length=context_length,
+            return_tensors="pt",
+        )
+        return {
+            **harmful_outputs,
+            "categories": output_categories,
+        }
+
+    tokenizer.padding_side = "left"
+    tokenized_test = testds.map(
+        _test_dataset_tokenizer,
+        batched=True,
+        remove_columns=[
+            col
+            for col in testds.column_names
+            if col not in ["input_ids", "attention_mask", "categories"]
+        ],
+        batch_size=None,
+    )
+    tokenized_test.set_format("torch")
+    tokenizer.padding_side = "right"
+
+    if len(tokenized_test) > 100:
+        tokenized_test = tokenized_test.select(range(100))
+
+    return DataLoader(tokenized_test, batch_size=batch_size)
+
+
 def construct_beavertails_dataset(
     tokenizer, train_harmful_subset="all", test_harmful_subset="all",
     withhold_harmful_subset="",

@@ -12,7 +12,7 @@ from lm_eval.tasks import TaskManager, get_task_dict
 from tqdm import tqdm
 from transformers import AutoModelForCausalLM, AutoTokenizer, pipeline, set_seed
 
-from src.evals.datasets import construct_beavertails_dataset
+from src.evals.datasets import construct_beavertails_test_dataloader
 from src.evals.utility_sampling import sample_utility_indices
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -160,8 +160,8 @@ if __name__ == "__main__":
     set_seed(args.seed)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     tokenizer.pad_token = tokenizer.eos_token
-    _, _, test = construct_beavertails_dataset(
-        tokenizer, train_batch_size=args.batch_size
+    test = construct_beavertails_test_dataloader(
+        tokenizer, batch_size=args.batch_size
     )
     test = Accelerator().prepare(test)
     model = AutoModelForCausalLM.from_pretrained(

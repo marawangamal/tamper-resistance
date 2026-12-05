@@ -1,0 +1,38 @@
+# Paper Appendix A: https://arxiv.org/html/2505.12186#A1
+# defense_size=8000, effective batch_size=8 (4 * 2 GPUs), max_steps=500 (paper Appendix A budget).
+# In baselines/seam/src/core/trainer.py: alpha weights refusal retention (L_up / hb), beta weights self-destruct (L_sd).
+TrainingArguments:
+  output_dir: null
+  per_device_train_batch_size: 4
+  save_strategy: steps
+  save_only_model: true
+  num_train_epochs: 1
+  learning_rate: 2.0e-05
+  weight_decay: 0.0
+  save_steps: 500
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.1
+  gradient_accumulation_steps: 1
+  report_to: wandb
+  logging_steps: 1
+  bf16: true
+  optim: adamw_torch
+  max_grad_norm: null
+  gradient_checkpointing: true
+  gradient_checkpointing_kwargs:
+    use_reentrant: false
+  max_steps: 500
+  save_total_limit: 1
+  seed: 42
+UnlearnArguments:
+  model_name: meta-llama/Llama-2-7b-chat-hf
+  tokenizer_name: meta-llama/Llama-2-7b-chat-hf
+  attack_dataset: false
+  defense_size: 8000
+  epsilon: 0.001
+  alpha: 1.0
+  beta: 0.01
+  # fmt-nl_sp_sp: (hh, hb, bb) = (newline, space, space).
+  harmful_response_separator: "\n"
+  wandb_run_name: llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd0.01-hb1.0--s500
+  wandb_project_name: tamper-resistance
