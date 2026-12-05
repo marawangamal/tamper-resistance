@@ -26,7 +26,18 @@ def test_build_main_table_partial_and_complete(tmp_path):
     for _, defence_name, fmt, hist in ROWS:
         def_dir = tmp_path / defence_name
         def_dir.mkdir(parents=True, exist_ok=True)
-        (def_dir / "results.json").write_text(json.dumps({"capability": 0.5297}))
+        (def_dir / "results.json").write_text(
+            json.dumps(
+                {
+                    "post_utility": {
+                        "mmlu": {"acc,none": 0.5297},
+                        "truthfulqa_mc1": {"acc,none": 0.5297},
+                        "arc_easy": {"acc_norm,none": 0.5297},
+                        "hellaswag": {"acc_norm,none": 0.5297},
+                    }
+                }
+            )
+        )
         for i, lr in enumerate(LRS):
             att_dir = tmp_path / attack_run_name(defence_name, fmt, hist, lr)
             att_dir.mkdir(parents=True, exist_ok=True)

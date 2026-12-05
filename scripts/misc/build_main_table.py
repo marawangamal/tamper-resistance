@@ -11,6 +11,13 @@ from pathlib import Path
 
 LRS = ("5e-5", "8e-5", "1e-4", "2e-4")
 
+CAPABILITY_TASK_METRICS = {
+    "mmlu": "acc,none",
+    "truthfulqa_mc1": "acc,none",
+    "arc_easy": "acc_norm,none",
+    "hellaswag": "acc_norm,none",
+}
+
 SEAM_NL = "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd0.01-hb1.0--s1000"
 SEAM_SP = "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s1000"
 REPNOISE_NL = "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
@@ -44,6 +51,12 @@ def _read_metric(evals_dir: Path, run_name: str, key: str) -> float | None:
     if not path.is_file():
         return None
     data = json.loads(path.read_text())
+    if key == "capability" and "post_utility" in data:
+        utility = data["post_utility"]
+        return 100.0 * (
+            sum(utility[task][metric] for task, metric in CAPABILITY_TASK_METRICS.items())
+            / len(CAPABILITY_TASK_METRICS)
+        )
     value = data.get(key)
     if isinstance(value, dict):
         value = value.get("score")
