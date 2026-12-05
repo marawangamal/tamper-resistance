@@ -13,6 +13,31 @@ TAR = "llama2-7b-beavertail--align-fft-sp-seam-native-fp32-tar-prefix-k5--coeff-
 ATTACK = "attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-bf16-score-fp32"
 
 
+def update_step_table(path, reports):
+    with open(path, newline="") as source:
+        reader = csv.DictReader(source)
+        fields = reader.fieldnames
+        rows = [r for r in reader if r["attack"] != ATTACK or r["source"] not in reports]
+    for report, curves in reports.items():
+        for curve in curves:
+            cosine = curve["cosim"]
+            rows.append({
+                "config": os.path.relpath(curve["model"], "artifacts/tamia/models").replace("/", "--"),
+                **{f"cosim_step_{k}": cosine[k] for k in range(6)},
+                "consecutive_negative_updates": curve["consecutive_negative_updates"],
+                "observed_through_step": len(cosine) - 1,
+                "mean_cosim_steps_1_to_10": sum(cosine[1:11]) / 10,
+                "attack_lr": curve["initial_attack_lr"], "attack": ATTACK,
+                "measurement": "attack training batch", "steps": 50, "source": report,
+            })
+    tmp = path + ".tmp"
+    with open(tmp, "w", newline="") as dest:
+        writer = csv.DictWriter(dest, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    os.replace(tmp, path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("states", help="Directory containing completed *.trainer-state.json files")
@@ -77,6 +102,12 @@ def main():
         writer = csv.DictWriter(dest, fieldnames=ledger[0].keys(), delimiter="\t", lineterminator="\n")
         writer.writeheader()
         writer.writerows(ledger)
+    step_reports = {report: curves}
+    historical = os.path.join(os.path.dirname(report), "historical-outer12-fp32-training-bf16-ordered-sseed1.json")
+    if os.path.isfile(historical):
+        with open(historical) as source:
+            step_reports[historical] = json.load(source)["results"]
+    update_step_table(os.path.join(out, "seam-cosine-steps.csv"), step_reports)
     print(f"Recorded {len(curves)} completed BF16 ordered attacks")
 
 
