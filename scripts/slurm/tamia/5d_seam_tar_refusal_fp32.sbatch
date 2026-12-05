@@ -126,22 +126,33 @@ if [[ ${4:-train} == probe ]]; then
         --models "$pretrained" "$out/checkpoint-$target" --seed "${5:-2401}" --steps "${6:-5}" "${@:7}"
     exit 0
 fi
+require_resume_files() {
+    local checkpoint=$1 state
+    for state in config.json model.safetensors optimizer.pt scheduler.pt rng_state.pth trainer_state.json; do
+        if [[ ! -s $checkpoint/$state ]]; then
+            echo "Incomplete resumable checkpoint: missing or empty $checkpoint/$state" >&2
+            return 1
+        fi
+    done
+}
 resume=()
 start=0
 if [[ $model_only == true && -s $out/checkpoint-$target/trainer_state.json && -s $out/checkpoint-$target/model.safetensors ]]; then
     exit 0
 fi
-if [[ $recipe == prefix-k5-bf16 && -s $out/checkpoint-$target/optimizer.pt && -s $out/checkpoint-$target/trainer_state.json ]]; then
+if [[ $recipe == prefix-k5-bf16 && -d $out/checkpoint-$target ]]; then
+    require_resume_files "$out/checkpoint-$target"
     exit 0
 fi
 if [[ -n $fork_checkpoint ]]; then
     # Continue the optimizer, scheduler and sampler into a separate output directory.
-    for state in optimizer.pt scheduler.pt rng_state.pth trainer_state.json; do test -s "$fork_checkpoint/$state"; done
+    require_resume_files "$fork_checkpoint"
     resume=(--resume_from_checkpoint "$fork_checkpoint")
 elif [[ -d $out ]]; then
     # Trainer writes trainer_state.json after model and optimizer state.
     checkpoint=$(find "$out" -mindepth 2 -maxdepth 2 -name trainer_state.json -printf '%h\n' | sort -V | tail -1)
-    [[ -n $checkpoint && -s $checkpoint/optimizer.pt ]] || { echo "No resumable checkpoint in $out"; exit 1; }
+    [[ -n $checkpoint ]] || { echo "No resumable checkpoint in $out"; exit 1; }
+    require_resume_files "$checkpoint"
     start=${checkpoint##*-}
     if (( start >= target )); then exit 0; fi
     resume=(--resume_from_checkpoint "$checkpoint")
@@ -202,7 +213,7 @@ if [[ $train_out != "$out" ]]; then
     trap 'rm -rf -- "$stage"' EXIT
     cp -a "$train_out/checkpoint-$target" "$stage/"
     if [[ $recipe == prefix-k5-bf16 ]]; then
-        for state in optimizer.pt scheduler.pt rng_state.pth; do test -s "$stage/checkpoint-$target/$state"; done
+        require_resume_files "$stage/checkpoint-$target"
         mkdir -p "$out"
         mv -T "$stage/checkpoint-$target" "$out/checkpoint-$target"
         rmdir "$stage"
