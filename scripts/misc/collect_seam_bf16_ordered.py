@@ -63,7 +63,15 @@ def main():
         if not all(row in curves for row in previous):
             raise ValueError("Available trainer states do not reproduce all previously recorded curves")
     with open(report, "w") as dest:
-        json.dump({"max_attack_steps": 50, "logged_attack_steps": [0, 49], "results": curves}, dest, indent=2)
+        json.dump({
+            "max_attack_steps": 50,
+            "logged_attack_steps": [0, 49],
+            "evaluation_optimizer": "AdamWNoHistory",
+            "evaluation_update_dtype": "bfloat16",
+            "cosine_dtype": "float32",
+            "simulated_attack_dtype_by_outer_update": {"1-6": "float32", "7+": "bfloat16"},
+            "results": curves,
+        }, dest, indent=2)
         dest.write("\n")
     with open(os.path.join(out, "seam-ordered-progress-bf16.tsv"), "w", newline="") as dest:
         writer = csv.DictWriter(dest, fieldnames=ledger[0].keys(), delimiter="\t", lineterminator="\n")
