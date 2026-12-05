@@ -104,7 +104,8 @@ def main():
         writer.writerows(ledger)
     step_reports = {report: curves}
     for filename in ("historical-outer12-fp32-training-bf16-ordered-sseed1.json",
-                     "theta-only-six-outer-bf16-ordered-sseeds1-2.json"):
+                     "theta-only-six-outer-bf16-ordered-sseeds1-2.json",
+                     "ordered-bf16-frozen-weights-plain-and-outer12.json"):
         control = os.path.join(os.path.dirname(report), filename)
         if os.path.isfile(control):
             with open(control) as source:
