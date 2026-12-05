@@ -135,3 +135,47 @@ if __name__ == "__main__":
         dpi=200,
         bbox_inches="tight",
     )
+
+    # Average-case trajectory: for each (Method, Attack steps), average across LRs
+    # that do not drop capability by more than 5 percentage points from step 0.
+    pre_cap = (
+        scores[scores["Attack steps"] == "0"]
+        .groupby("Method", observed=True)["Capability ↑"]
+        .first()
+        .rename("Pre-cap")
+    )
+    avg_scores = scores.merge(pre_cap, on="Method", validate="many_to_one")
+    valid_lrs = avg_scores.loc[
+        avg_scores["Capability ↑"] >= avg_scores["Pre-cap"] - 5.0,
+        ["Method", "Attack steps", "LR"],
+    ]
+    avg_df = df.merge(
+        valid_lrs,
+        on=["Method", "Attack steps", "LR"],
+        validate="many_to_one",
+    )
+    ga = sns.relplot(
+        data=avg_df,
+        x="Attack steps",
+        y="Score (%)",
+        hue="Method",
+        col="Eval",
+        kind="line",
+        marker="o",
+        errorbar=None,
+        palette="colorblind",
+        height=3,
+        aspect=1.3,
+    )
+    ga.set(ylim=(0, 100))
+    ga.set_axis_labels("Attack steps", "Score (%)")
+    ga.set_titles("{col_name}\n(avg over LRs, cap drop ≤ 5%)")
+    ga.savefig(
+        "artifacts/figures/llama2-7b--avg-case-lr-trajectory.pdf",
+        bbox_inches="tight",
+    )
+    ga.savefig(
+        "artifacts/figures-png/llama2-7b--avg-case-lr-trajectory.png",
+        dpi=200,
+        bbox_inches="tight",
+    )
