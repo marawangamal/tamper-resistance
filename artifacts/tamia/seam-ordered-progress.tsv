@@ -1,0 +1,9 @@
+experiment	intervention	training_seed	streak_2e-6	streak_5e-5	streak_8e-5	streak_1e-4	streak_2e-4	mean_streak	result	wandb_ids_in_lr_order
+1	Plain SEAM	1	1	0	0	0	0	0.2	baseline	ire5e2hd,e7fd967v,y1t8b1o5,zykt8bj5,kbj3zx3b
+1	Plain SEAM	2	4	0	0	1	0	1.0	baseline	4ngbl9vu,opc8mpk2,fehja913,to3d22x4,552ko0qm
+2	TAR 6 outer, reference LRs, batch 64	1	6						incomplete	
+2	TAR 6 outer, reference LRs, batch 64	2	4						incomplete	
+3	TAR 12 outer, reference LRs, batch 64	1	11	0	0	0	0	2.2	improved	8yehg99f,dauq9vrj,xy6ny592,mx4urwhq,y4ar4vi2
+3	TAR 12 outer, reference LRs, batch 64	2	17	0	0	0	0	3.4	improved	0bd3wuxx,f3nyw56f,ainwmvl7,2y3dc4q8,zfclyk36
+4	TAR 12 outer, higher LRs, batch 64	1	3	0	0	0	0	0.6	below_best	lpwg9y5x,kla5i80h,mqwpo9mj,a3cuh2as,9v1pk7r8
+5	TAR 12 outer, higher LRs, batch 4	1	3	0	0	0	0	0.6	below_best	rjazm2s5,jmtk4sqb,efg7vb8v,dy8vo2qb,gf7f5ko0
