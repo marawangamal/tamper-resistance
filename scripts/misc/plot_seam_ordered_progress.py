@@ -42,6 +42,7 @@ def main():
         print("Waiting for a full two-seed, five-LR comparison before drawing the progress line")
         return
 
+    scores = scores.loc[scores.ordered_attacks > 0].copy()
     sns.set_theme(style="ticks", context="notebook")
     fig, ax = plt.subplots(figsize=(7, 7), layout="constrained")
     sns.lineplot(data=scores, x="experiment", y="best_so_far", drawstyle="steps-post",
@@ -53,7 +54,10 @@ def main():
     for row in scores.itertuples():
         name = row.intervention.replace(", reference LRs, batch 64", "").replace(", higher LRs, batch ", "\nhigh LRs, B").replace("TAR ", "TAR\n")
         unit = "seed" if row.seeds == 1 else "seeds"
-        labels.append(f"{name}\n({row.seeds} {unit})")
+        if args.bf16:
+            labels.append("Plain\nSEAM" if row.intervention == "Plain SEAM" else row.intervention.split()[1])
+        else:
+            labels.append(f"{name}\n({row.seeds} {unit})")
         if not row.complete:
             ax.text(row.experiment, .08, f"{row.ordered_attacks}/{2 * len(RATES)} attacks",
                     ha="center", color="0.4", fontsize=8)
@@ -62,7 +66,8 @@ def main():
                     xytext=(10, 7), textcoords="offset points", ha="center", fontsize=10)
     ax.set_xticks(scores.experiment, labels)
     precision = "BF16" if args.bf16 else "FP32"
-    ax.set(title=f"Ordered attack persistence ({precision} attack)", xlabel="Intervention",
+    xlabel = "Outer TAR updates after plain SEAM" if args.bf16 else "Intervention"
+    ax.set(title=f"Ordered attack persistence ({precision} attack)", xlabel=xlabel,
            ylabel="Mean consecutive negative steps", ylim=(0, scores.mean_negative_steps.max() + .5))
     sns.despine(ax=ax)
     for folder, ext in [("figures", "pdf"), ("figures-png", "png")]:
