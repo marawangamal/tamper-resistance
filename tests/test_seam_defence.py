@@ -199,6 +199,10 @@ def test_tar_refusal_rollout_samples_and_restores(modules, tar_weights, weight, 
             reference.float()
         expected = exact_cos(reference, fetch(visits[0]), fetch(visits[1]))
         assert metrics[f"cosim_traj_{step}"] == pytest.approx(expected.item(), abs=2e-6)
+        if step == 0 and bf16_attack:
+            rounded = exact_cos(reference.bfloat16().float(), fetch(visits[0]), fetch(visits[1]))
+            assert metrics["cosim_at_bf16_start"] == pytest.approx(rounded.item(), abs=2e-6)
+    assert ("cosim_at_bf16_start" in metrics) == bf16_attack
     assert all(torch.equal(p, orig) for p, orig in zip(model.parameters(), before))
     assert torch.equal(model.w1.grad, torch.ones_like(model.w1))
     sd_grad = torch.autograd.grad(loss, model.w1)[0]

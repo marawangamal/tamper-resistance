@@ -134,6 +134,14 @@ class TARRollout:
                     attack = batch(self.attack_source, offset, self.attack_batch_size)
                     if self.bf16_attack:
                         cast_attack_weights(model, torch.bfloat16)
+                        if step == 1:
+                            # Match the ordered evaluator's starting weights before the first update.
+                            cast_attack_weights(model, torch.float32)
+                            metrics["cosim_at_bf16_start"] = trainer.compute_loss_cosim_of_batch_grads(
+                                model, query_hh, query_bb, micro_batch_size=self.micro_batch_size,
+                                compute_loss_only=True,
+                            )["loss"].item()
+                            cast_attack_weights(model, torch.bfloat16)
                         with torch.autocast(attack["labels"].device.type, dtype=torch.bfloat16):
                             attack_step(model, attack, inner, self.micro_batch_size)
                         cast_attack_weights(model, torch.float32)

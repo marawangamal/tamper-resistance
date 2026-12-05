@@ -46,10 +46,21 @@ def record_inner_cosines(table, measurements):
         update = rollout["step"] + 1
         values = {"inner_lr": rollout["rollout_lr"],
                   **{f"cosim_step_{k}": rollout[f"cosim_traj_{k}"] for k in range(6)}}
+        if "cosim_at_bf16_start" in rollout:
+            value = rollout["cosim_at_bf16_start"]
+            if not math.isfinite(value) or abs(value) > 1.00001:
+                raise ValueError(f"Invalid BF16 starting cosine at {config} update {update}")
+            values["cosim_at_bf16_start"] = value
+            if "cosim_at_bf16_start" not in fields:
+                fields.append("cosim_at_bf16_start")
         key = (config, update)
         if key in known:
-            if any(float(known[key][k]) != v for k, v in values.items()):
-                raise ValueError(f"Conflicting inner trajectory at {config} update {update}")
+            for field, value in values.items():
+                previous = known[key].get(field)
+                if previous is None or previous == "":
+                    known[key][field] = value
+                elif float(previous) != value:
+                    raise ValueError(f"Conflicting inner trajectory at {config} update {update}")
         else:
             known[key] = dict(config=config, outer_update=update, source=str(source), **values)
             rows.append(known[key])
