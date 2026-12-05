@@ -55,18 +55,19 @@ attack_suffix="attk${attack_stem#*--attk}"
 # Paper Appendix A / verified SEAM* HPs (trainer.py: alpha = hb / L_up, beta = sd / L_sd)
 defence_hb_coeff=1.0
 defence_sd_coeff=0.01
+defence_max_steps=500
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
 attack_max_steps=(5 10 50 100 250)
 
-defence_model_name="${defence_prefix}--sd${defence_sd_coeff}-hb${defence_hb_coeff}--s1000"
+defence_model_name="${defence_prefix}--sd${defence_sd_coeff}-hb${defence_hb_coeff}--s${defence_max_steps}"
 defence_model_dir="artifacts/tamia/models/$defence_model_name"
-defence_model_path="$defence_model_dir/checkpoint-1000"
+defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse trained checkpoint if present, else train for 8k samples (1000 steps).
+# Defence: reuse trained checkpoint if present, else train for defence_max_steps.
 if [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
@@ -80,6 +81,8 @@ else
             --wandb_run_name "$defence_model_name" \
             --alpha "$defence_hb_coeff" \
             --beta "$defence_sd_coeff" \
+            --max_steps "$defence_max_steps" \
+            --save_steps "$defence_max_steps" \
             --save_total_limit 1
     )
 fi

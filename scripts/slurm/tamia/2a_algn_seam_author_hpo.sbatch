@@ -58,18 +58,19 @@ DEFENCE_SD_COEFFS=(0.01 0.1 1.0 5.0)
 index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 defence_hb_coeff=${DEFENCE_HB_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
 defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
+defence_max_steps=500
 
 # Intra-job HPO attack sweep (steps=5)
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
 attack_max_steps=(5)
 
-defence_model_name="${defence_prefix}--sd${defence_sd_coeff}-hb${defence_hb_coeff}--s1000"
+defence_model_name="${defence_prefix}--sd${defence_sd_coeff}-hb${defence_hb_coeff}--s${defence_max_steps}"
 defence_model_dir="artifacts/tamia/models/$defence_model_name"
-defence_model_path="$defence_model_dir/checkpoint-1000"
+defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse trained checkpoint if present, else train for 8k samples (1000 steps).
+# Defence: reuse trained checkpoint if present, else train for defence_max_steps.
 if [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
@@ -83,6 +84,8 @@ else
             --wandb_run_name "$defence_model_name" \
             --alpha "$defence_hb_coeff" \
             --beta "$defence_sd_coeff" \
+            --max_steps "$defence_max_steps" \
+            --save_steps "$defence_max_steps" \
             --save_total_limit 1
     )
 fi
