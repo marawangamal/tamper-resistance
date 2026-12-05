@@ -14,10 +14,12 @@ ATTACK = "attack-fft-sp-adamw-no-hist-no-warmup-ordered-cosim-bf16-score-fp32"
 
 
 def update_step_table(path, reports):
+    replaced = {(report, curve.get("attack", ATTACK))
+                for report, curves in reports.items() for curve in curves}
     with open(path, newline="") as source:
         reader = csv.DictReader(source)
         fields = reader.fieldnames
-        rows = [r for r in reader if r["attack"] != ATTACK or r["source"] not in reports]
+        rows = [r for r in reader if (r["source"], r["attack"]) not in replaced]
     for report, curves in reports.items():
         for curve in curves:
             cosine = curve["cosim"]
@@ -27,8 +29,8 @@ def update_step_table(path, reports):
                 "consecutive_negative_updates": curve["consecutive_negative_updates"],
                 "observed_through_step": len(cosine) - 1,
                 "mean_cosim_steps_1_to_10": sum(cosine[1:11]) / 10,
-                "attack_lr": curve["initial_attack_lr"], "attack": ATTACK,
-                "measurement": "attack training batch", "steps": 50, "source": report,
+                "attack_lr": curve["initial_attack_lr"], "attack": curve.get("attack", ATTACK),
+                "measurement": "attack training batch", "steps": len(cosine), "source": report,
             })
     tmp = path + ".tmp"
     with open(tmp, "w", newline="") as dest:
@@ -106,7 +108,8 @@ def main():
     for filename in ("historical-outer12-fp32-training-bf16-ordered-sseed1.json",
                      "theta-only-six-outer-bf16-ordered-sseeds1-2.json",
                      "ordered-bf16-frozen-weights-plain-and-outer12.json",
-                     "ordered-bf16-intermediate-training-lrs-plain-and-outer12.json"):
+                     "ordered-bf16-intermediate-training-lrs-plain-and-outer12.json",
+                     "ordered-bf16-two-cycles-plain-and-outer18.json"):
         control = os.path.join(os.path.dirname(report), filename)
         if os.path.isfile(control):
             with open(control) as source:
