@@ -253,6 +253,11 @@ test -s "$out/checkpoint-$target/trainer_state.json"
 # A failed segment never submits a successor. Leave an hour for setup and I/O.
 if [[ ${CONTINUE_TO_100:-0} == 1 ]]; then
     if (( target < 100 )); then
+        if [[ $recipe == refusal-k64 ]]; then
+            # Strict TAR resumes from checkpoint-N. The root export is used only at the final evaluation.
+            require_resume_files "$out/checkpoint-$target"
+            rm -f -- "$out/model.safetensors"
+        fi
         chunk=$((7200 * (target - start) / (SECONDS + 1)))
         (( chunk >= 1 )) || chunk=1
         next=$((target + chunk))
