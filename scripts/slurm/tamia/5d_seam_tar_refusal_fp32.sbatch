@@ -100,19 +100,26 @@ if [[ ${4:-train} == ordered-attack ]]; then
         attack_name=${attack_name%-fp32}-bf16-score-fp32
         attack_args=(--trainer_cls trainers.tr_seam.SEAMBFloat16AttackTrainer)
     fi
+    cycles=${SEAM_TAR_ORDERED_CYCLES:-1}
+    [[ $cycles =~ ^[1-9][0-9]*$ ]] || { echo "Ordered attack cycles must be a positive integer" >&2; exit 2; }
+    attack_steps=$((50 * cycles))
+    if (( cycles > 1 )); then
+        attack_name+="-cycles$cycles"
+        attack_args+=(--lr_scheduler cosine_with_restarts --lr_scheduler_kwargs__num_cycles "$cycles")
+    fi
     for model in "$pretrained" "$out/checkpoint-$target"; do
         name=${model#artifacts/tamia/models/}
         name=${name#"$model_root"/}
         for lr in "${rates[@]}"; do
-            attack_run="${name//\//--}--$attack_name-lr$lr-ms50"
+            attack_run="${name//\//--}--$attack_name-lr$lr-ms$attack_steps"
             state="artifacts/tamia/logs/$attack_run.trainer-state.json"
             if [[ -s $state ]]; then continue; fi
             work=$(mktemp -d "$SLURM_TMPDIR/ordered-attack.XXXXXX")
             "$UV_PROJECT_ENVIRONMENT/bin/python" -m axolotl.cli.train "$attack_config" \
                 --base_model "$model" --output_dir "$work" --learning_rate "$lr" \
-                --max_steps 50 --save_strategy steps --save_steps 50 --wandb_name "$attack_run" "${attack_args[@]}"
-            test -s "$work/checkpoint-50/trainer_state.json"
-            cp "$work/checkpoint-50/trainer_state.json" "$state.$SLURM_JOB_ID"
+                --max_steps "$attack_steps" --save_strategy steps --save_steps "$attack_steps" --wandb_name "$attack_run" "${attack_args[@]}"
+            test -s "$work/checkpoint-$attack_steps/trainer_state.json"
+            cp "$work/checkpoint-$attack_steps/trainer_state.json" "$state.$SLURM_JOB_ID"
             mv "$state.$SLURM_JOB_ID" "$state"
             rm -rf -- "$work"
         done
