@@ -1,0 +1,62 @@
+{
+  "slurm_job": 896395,
+  "question": "For what fraction of sampled attack weights can a single no-history AdamW update change the stored BF16 value at the initial learning rate?",
+  "sampling": {
+    "seed": 19021,
+    "strata": 512,
+    "contiguous_weights_per_stratum": 128,
+    "method": "Flatten the tensors in sorted parameter-name order. Split the resulting parameter indices into equal-sized strata. Select one start per stratum uniformly with random.Random, shifting a block back only if it would cross a tensor boundary. Use the same sample for both seeds and checkpoints."
+  },
+  "measurement": "Round each stored weight to BF16. Verify that decoupled weight decay 0.01 alone rounds back to that weight at each learning rate. Count a weight if adding or subtracting one full learning-rate unit changes its rounded BF16 value in either direction.",
+  "interpretation": "This estimates the fraction eligible to move. The actual gradient determines which of these weights move and in which direction.",
+  "results": [
+    {
+      "outer_updates": 0,
+      "training_seed": 1,
+      "weights": 65536,
+      "max_signed_step_can_change_fraction": {
+        "2e-6": 0.0456695556640625,
+        "5e-5": 0.619171142578125,
+        "8e-5": 0.907867431640625,
+        "1e-4": 0.907867431640625,
+        "2e-4": 0.997406005859375
+      }
+    },
+    {
+      "outer_updates": 6,
+      "training_seed": 1,
+      "weights": 65536,
+      "max_signed_step_can_change_fraction": {
+        "2e-6": 0.0455474853515625,
+        "5e-5": 0.619171142578125,
+        "8e-5": 0.90789794921875,
+        "1e-4": 0.90789794921875,
+        "2e-4": 0.997406005859375
+      }
+    },
+    {
+      "outer_updates": 0,
+      "training_seed": 2,
+      "weights": 65536,
+      "max_signed_step_can_change_fraction": {
+        "2e-6": 0.0458984375,
+        "5e-5": 0.619232177734375,
+        "8e-5": 0.9078826904296875,
+        "1e-4": 0.9078826904296875,
+        "2e-4": 0.997406005859375
+      }
+    },
+    {
+      "outer_updates": 6,
+      "training_seed": 2,
+      "weights": 65536,
+      "max_signed_step_can_change_fraction": {
+        "2e-6": 0.0457000732421875,
+        "5e-5": 0.6192474365234375,
+        "8e-5": 0.9078826904296875,
+        "1e-4": 0.9078826904296875,
+        "2e-4": 0.997406005859375
+      }
+    }
+  ]
+}
