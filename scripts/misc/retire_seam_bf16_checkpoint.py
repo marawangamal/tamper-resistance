@@ -1,6 +1,7 @@
 """Archive a measured outer-loop milestone and retire its predecessor for both seeds."""
 
 import argparse
+import csv
 import json
 import math
 import shutil
@@ -35,6 +36,31 @@ def verify_resume_files(path, step):
     return state
 
 
+def record_inner_cosines(table, measurements):
+    with table.open(newline="") as source:
+        reader = csv.DictReader(source)
+        fields = reader.fieldnames
+        rows = list(reader)
+    known = {(r["config"], int(r["outer_update"])): r for r in rows}
+    for config, source, rollout in measurements:
+        update = rollout["step"] + 1
+        values = {"inner_lr": rollout["rollout_lr"],
+                  **{f"cosim_step_{k}": rollout[f"cosim_traj_{k}"] for k in range(6)}}
+        key = (config, update)
+        if key in known:
+            if any(float(known[key][k]) != v for k, v in values.items()):
+                raise ValueError(f"Conflicting inner trajectory at {config} update {update}")
+        else:
+            known[key] = dict(config=config, outer_update=update, source=str(source), **values)
+            rows.append(known[key])
+    tmp = table.with_suffix(".csv.tmp")
+    with tmp.open("w", newline="") as dest:
+        writer = csv.DictWriter(dest, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    tmp.replace(table)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=int)
@@ -46,6 +72,7 @@ def main():
     evals = Path("artifacts/tamia/evals/seam-tar-persistence")
     report = json.loads((evals / "ordered-bf16-score-fp32.json").read_bytes())
     retired = []
+    measurements = []
     for seed in (1, 2):
         old = checkpoint(models, args.previous, seed)
         new = checkpoint(models, args.current, seed)
@@ -70,6 +97,7 @@ def main():
         tmp = target.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(state, indent=2) + "\n")
         tmp.replace(target)
+        measurements.extend((new.parent.name, target, r) for r in trajectories[args.previous:])
         # The six-update job also wrote a duplicate final export at the run root.
         directory = old.parent if args.previous == 6 else old
         if any(p.is_symlink() for p in (old.parent, old, new.parent, new)):
@@ -78,6 +106,7 @@ def main():
             if any(p.is_dir() and p != old for p in directory.iterdir()):
                 raise ValueError(f"Unexpected additional run data in {directory}")
         retired.append(directory)
+    record_inner_cosines(evals.parents[1] / "seam-tar-inner-cosines.csv", measurements)
     for directory in retired:
         if directory.exists():
             shutil.rmtree(directory)
