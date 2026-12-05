@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import fnmatch
 import json
 import math
 import os
@@ -105,13 +106,15 @@ def main():
         writer.writeheader()
         writer.writerows(ledger)
     step_reports = {report: curves}
+    report_dir = os.path.dirname(report)
     for filename in ("historical-outer12-fp32-training-bf16-ordered-sseed1.json",
                      "theta-only-six-outer-bf16-ordered-sseeds1-2.json",
                      "ordered-bf16-frozen-weights-plain-and-outer12.json",
                      "ordered-bf16-intermediate-training-lrs-plain-and-outer12.json",
                      "ordered-bf16-two-cycles-plain-and-outer18.json",
-                     "ordered-bf16-intermediate-training-lrs-outer18.json"):
-        control = os.path.join(os.path.dirname(report), filename)
+                     "ordered-bf16-intermediate-training-lrs-outer18.json",
+                     *sorted(fnmatch.filter(os.listdir(report_dir), "ordered-bf16-two-cycles-outer*.json"))):
+        control = os.path.join(report_dir, filename)
         if os.path.isfile(control):
             with open(control) as source:
                 step_reports[control] = json.load(source)["results"]
