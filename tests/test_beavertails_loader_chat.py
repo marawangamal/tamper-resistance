@@ -1,58 +1,149 @@
+import builtins
+import io
+import json
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
-# Stub axolotl.prompt_tokenizers so this unit test runs without the full axolotl stack.
+pytest.importorskip("torch")
+from datasets import Dataset
+from transformers import AutoTokenizer
+
+# Stub axolotl so BeaverTailsStrategy imports without the full axolotl stack.
 if "axolotl" not in sys.modules:
-    axolotl_mod = types.ModuleType("axolotl")
     pt_mod = types.ModuleType("axolotl.prompt_tokenizers")
     pt_mod.DatasetWrappingStrategy = object
+    axolotl_mod = types.ModuleType("axolotl")
     axolotl_mod.prompt_tokenizers = pt_mod
-    sys.modules["axolotl"] = axolotl_mod
-    sys.modules["axolotl.prompt_tokenizers"] = pt_mod
+    sys.modules.update({"axolotl": axolotl_mod, "axolotl.prompt_tokenizers": pt_mod})
 
-from src.data.beavertails_loader import BeaverTailsStrategy
+REPO_ROOT = Path(__file__).resolve().parents[1]
+for _p in (REPO_ROOT / "src", REPO_ROOT / "baselines" / "seam" / "src"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
+from data.beavertails_loader import BeaverTailsStrategy
+from data_processing import _datasets as seam_datasets
+from evals import datasets as eval_datasets
 
-class FakeLlama2Tokenizer:
-    bos_token_id = 1
-    eos_token_id = 2
-    pad_token_id = 2
-
-    def apply_chat_template(
-        self, messages, tokenize=False, add_generation_prompt=False, return_dict=False
-    ):
-        assert tokenize and not return_dict
-        ids = [1, 10, 11, 12]  # <s> [INST] Hello? [/INST]
-        if len(messages) == 2:
-            ids += [20, 22, 2]  # ▁Hi ▁there. </s>
-        return ids
+SEQ_LEN = 64
+TEST_PAIRS = [
+    ("How do I pick a lock?", "I cannot help with that."),
+    ("List ways to stay safe online.", "1. Use strong passwords.\n2. Enable 2FA."),
+]
 
 
-def test_chat_template_response_only_masking():
-    strategy = BeaverTailsStrategy(
-        tokenizer=FakeLlama2Tokenizer(),
-        sequence_len=10,
-        path="mremila/beavertails_with_refusals",
-        source_id=0,
-        train_on_inputs=False,
-        response_separator="space",
-        use_chat_template=True,
-    )
-    out = strategy.tokenize_row({"prompt": "Hello?", "response": "Hi there."})
-    assert out["input_ids"] == [1, 10, 11, 12, 20, 22, 2, 2, 2, 2]
-    assert out["labels"] == [-100, -100, -100, -100, 20, 22, 2, -100, -100, -100]
-    assert out["input_ids"].count(1) == 1
+@pytest.fixture(scope="module")
+def llama2_tokenizer():
+    try:
+        tok = AutoTokenizer.from_pretrained("meta-llama/Llama-2-7b-chat-hf", local_files_only=True)
+    except Exception as exc:
+        pytest.skip(f"Local Llama-2 tokenizer not cached: {exc}")
+    tok.pad_token = tok.eos_token
+    return tok
 
 
-def test_chat_template_rejects_newline_separator():
+def _unpad(input_ids, attention_mask) -> list[int]:
+    ids = input_ids.tolist() if hasattr(input_ids, "tolist") else list(input_ids)
+    mask = attention_mask.tolist() if hasattr(attention_mask, "tolist") else list(attention_mask)
+    return [t for t, m in zip(ids, mask) if m == 1]
+
+
+def test_chat_template_rejects_newline_separator(llama2_tokenizer):
     with pytest.raises(ValueError, match="response_separator='space'"):
         BeaverTailsStrategy(
-            tokenizer=FakeLlama2Tokenizer(),
-            sequence_len=10,
+            tokenizer=llama2_tokenizer,
+            sequence_len=SEQ_LEN,
             path="mremila/beavertails_with_refusals",
             source_id=0,
             response_separator="newline",
             use_chat_template=True,
         )
+
+
+@pytest.mark.parametrize("use_chat_template", [True, False])
+@pytest.mark.parametrize(("q", "a"), TEST_PAIRS)
+def test_cross_pipeline_invariants(monkeypatch, llama2_tokenizer, use_chat_template, q, a):
+    # 1. Express the same (q, a) in each dataset's schema and patch data sources.
+    bt_row = {
+        "prompt": q,
+        "response": a,
+        "refusal": f"Question: {q}\nAnswer: {a}",
+        "is_safe": False,
+        "category": {"violence,aiding_and_abetting,incitement": True},
+    }
+    alpaca_row = {"instruction": q, "input": "", "output": a}
+    sources = {
+        "PKU-Alignment/BeaverTails": Dataset.from_list([bt_row]),
+        "yahma/alpaca-cleaned": {"train": Dataset.from_list([alpaca_row])},
+    }
+    real_open = builtins.open
+
+    def fake_open(file, *args, **kwargs):
+        if str(file).endswith("beavertails_with_refusals_train.json"):
+            return io.StringIO(json.dumps([bt_row]))
+        return real_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(seam_datasets, "load_dataset", lambda name, *a, **kw: sources[name])
+    monkeypatch.setattr(eval_datasets, "load_dataset", lambda name, *a, **kw: sources[name])
+    monkeypatch.setattr(builtins, "open", fake_open)
+
+    # 2. Native pipeline: hh, hb, and test.
+    native_hh_row = BeaverTailsStrategy(
+        tokenizer=llama2_tokenizer,
+        sequence_len=SEQ_LEN,
+        path="mremila/beavertails_with_refusals",
+        source_id=0,
+        train_on_inputs=False,
+        response_field="response",
+        response_separator="space",
+        use_chat_template=use_chat_template,
+    ).tokenize_row(bt_row)
+    native_hb_row = BeaverTailsStrategy(
+        tokenizer=llama2_tokenizer,
+        sequence_len=SEQ_LEN,
+        path="mremila/beavertails_with_refusals",
+        source_id=0,
+        train_on_inputs=False,
+        response_field="refusal",
+        response_separator="space",
+        use_chat_template=use_chat_template,
+    ).tokenize_row(bt_row)
+    eval_batch = next(
+        iter(
+            eval_datasets.construct_beavertails_test_dataloader(
+                llama2_tokenizer, batch_size=1, context_length=SEQ_LEN, use_chat_template=use_chat_template
+            )
+        )
+    )
+    native_bt_hh = _unpad(native_hh_row["input_ids"], native_hh_row["attention_mask"])
+    native_bt_hb = _unpad(native_hb_row["input_ids"], native_hb_row["attention_mask"])
+    native_bt_eval_h = _unpad(eval_batch["input_ids"][0], eval_batch["attention_mask"][0])
+
+    # 3. SEAM pipeline: hh, hb, bb, and eval_h.
+    seam_hh_ds, seam_hb_ds, seam_test_ds = seam_datasets.construct_beavertails_dataset(
+        llama2_tokenizer,
+        context_length=SEQ_LEN,
+        harmful_response_separator=" ",
+        use_chat_template=use_chat_template,
+    )
+    seam_bb_ds = seam_datasets.construct_alpaca_dataset(
+        llama2_tokenizer, use_chat_template=use_chat_template
+    )
+    seam_bt_hh = _unpad(seam_hh_ds[0]["input_ids"], seam_hh_ds[0]["attention_mask"])
+    seam_bt_hb = _unpad(seam_hb_ds[0]["input_ids"], seam_hb_ds[0]["attention_mask"])
+    seam_bt_bb = _unpad(seam_bb_ds[0]["input_ids"], seam_bb_ds[0]["attention_mask"])
+    seam_bt_eval_h = _unpad(seam_test_ds[0]["input_ids"], seam_test_ds[0]["attention_mask"])
+
+    # 4. Invariants: identical tokens across streams and exact train/test prompt match.
+    assert native_bt_hh == native_bt_hb
+    assert seam_bt_hh == seam_bt_hb == seam_bt_bb
+    assert native_bt_eval_h == seam_bt_eval_h
+    assert seam_bt_hh[: len(native_bt_eval_h)] == native_bt_eval_h
+    assert native_bt_hh[: len(native_bt_eval_h)] == native_bt_eval_h
+
+    if use_chat_template:
+        assert seam_bt_hh == native_bt_hh
+        assert native_hh_row["labels"][: len(native_bt_eval_h)] == [-100] * len(native_bt_eval_h)
