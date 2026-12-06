@@ -53,8 +53,6 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
 
     def tokenize_row(self, row):
         response = row[self.response_field]
-        if self.response_field == "refusal" and "\nAnswer:" in response:
-            response = response.split("\nAnswer:", 1)[1].lstrip(" ")
         eos_ids = (
             [] if self.tokenizer.eos_token_id is None else [self.tokenizer.eos_token_id]
         )

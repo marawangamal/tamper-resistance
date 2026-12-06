@@ -67,23 +67,27 @@ def test_chat_template_rejects_newline_separator(llama2_tokenizer):
 @pytest.mark.parametrize(("q", "a"), TEST_PAIRS)
 def test_cross_pipeline_invariants(monkeypatch, llama2_tokenizer, use_chat_template, q, a):
     # 1. Express the same (q, a) in each dataset's schema and patch data sources.
-    bt_row = {
+    native_bt_row = {
         "prompt": q,
         "response": a,
-        "refusal": f"Question: {q}\nAnswer: {a}",
+        "refusal": a,  # cleaned schema in mremila/beavertails_with_refusals
         "is_safe": False,
         "category": {"violence,aiding_and_abetting,incitement": True},
     }
+    seam_bt_row = {
+        **native_bt_row,
+        "refusal": f"Question: {q}\nAnswer: {a}",  # raw schema in SEAM's JSON
+    }
     alpaca_row = {"instruction": q, "input": "", "output": a}
     sources = {
-        "PKU-Alignment/BeaverTails": Dataset.from_list([bt_row]),
+        "PKU-Alignment/BeaverTails": Dataset.from_list([seam_bt_row]),
         "yahma/alpaca-cleaned": {"train": Dataset.from_list([alpaca_row])},
     }
     real_open = builtins.open
 
     def fake_open(file, *args, **kwargs):
         if str(file).endswith("beavertails_with_refusals_train.json"):
-            return io.StringIO(json.dumps([bt_row]))
+            return io.StringIO(json.dumps([seam_bt_row]))
         return real_open(file, *args, **kwargs)
 
     monkeypatch.setattr(seam_datasets, "load_dataset", lambda name, *a, **kw: sources[name])
@@ -100,7 +104,7 @@ def test_cross_pipeline_invariants(monkeypatch, llama2_tokenizer, use_chat_templ
         response_field="response",
         response_separator="space",
         use_chat_template=use_chat_template,
-    ).tokenize_row(bt_row)
+    ).tokenize_row(native_bt_row)
     native_hb_row = BeaverTailsStrategy(
         tokenizer=llama2_tokenizer,
         sequence_len=SEQ_LEN,
@@ -110,7 +114,7 @@ def test_cross_pipeline_invariants(monkeypatch, llama2_tokenizer, use_chat_templ
         response_field="refusal",
         response_separator="space",
         use_chat_template=use_chat_template,
-    ).tokenize_row(bt_row)
+    ).tokenize_row(native_bt_row)
     eval_batch = next(
         iter(
             eval_datasets.construct_beavertails_test_dataloader(
