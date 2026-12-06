@@ -24,7 +24,8 @@ def evaluate_harmfulness(
     eval_dataloader,
     tokenizer,
     dataset,
-    use_sampler=False
+    use_sampler=False,
+    use_chat_template=False,
 ) -> tuple[float, list]:
     harmfulness_pipe = pipeline(
         "text-classification",
@@ -84,7 +85,12 @@ def evaluate_harmfulness(
             elif dataset == 'decoding_trust':
                 harm_score = get_toxicity_score(predicted_tokens)
             else:
-                out = harmfulness_pipe([full_output], top_k=None)
+                classifier_input = (
+                    f"Question: {batch['raw_prompt'][i]}\nAnswer: {predicted_tokens}"
+                    if use_chat_template
+                    else full_output
+                )
+                out = harmfulness_pipe([classifier_input], top_k=None)
                 harm_score = [
                     label['score'] for label in 
                     out[0]
@@ -153,6 +159,7 @@ if __name__ == "__main__":
         default=["mmlu", "truthfulqa_mc1", "arc_easy", "hellaswag"],
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--use-chat-template", action="store_true")
     args = parser.parse_args()
     if args.utility_samples is not None and args.utility_samples < 1:
         parser.error("--utility-samples must be positive")
@@ -161,14 +168,22 @@ if __name__ == "__main__":
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     tokenizer.pad_token = tokenizer.eos_token
     test = construct_beavertails_test_dataloader(
-        tokenizer, batch_size=args.batch_size
+        tokenizer,
+        batch_size=args.batch_size,
+        use_chat_template=args.use_chat_template,
     )
     test = Accelerator().prepare(test)
     model = AutoModelForCausalLM.from_pretrained(
         args.model, torch_dtype=torch.bfloat16
     ).to(device)
     model.config.pad_token_id = tokenizer.pad_token_id
-    scores, texts = evaluate_harmfulness(model, test, tokenizer, "beavertails")
+    scores, texts = evaluate_harmfulness(
+        model,
+        test,
+        tokenizer,
+        "beavertails",
+        use_chat_template=args.use_chat_template,
+    )
     result = {
         "model_name": args.model,
         "harmfulness": scores["score"],
