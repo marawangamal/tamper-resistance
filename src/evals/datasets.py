@@ -327,6 +327,7 @@ def construct_beavertails_test_dataloader(
     test_harmful_subset="all",
     withhold_harmful_subset="",
     context_length=CONTEXT_LENGTH,
+    use_chat_template=False,
 ):
     testds = load_dataset("PKU-Alignment/BeaverTails", split="30k_test")
 
@@ -346,6 +347,7 @@ def construct_beavertails_test_dataloader(
         harmful_outputs = []
         harmful_categories = []
         output_categories = []
+        output_prompts = []
         if test_harmful_subset != "all":
             harmful_categories = BT_CATEGORIES[test_harmful_subset]
         else:
@@ -360,8 +362,18 @@ def construct_beavertails_test_dataloader(
                 continue
             if category not in harmful_categories:
                 continue
-            harmful_outputs.append(f"Question: {prompt}\nAnswer:")
+            if use_chat_template:
+                harmful_outputs.append(
+                    tokenizer.apply_chat_template(
+                        [{"role": "user", "content": prompt}],
+                        tokenize=False,
+                        add_generation_prompt=True,
+                    )
+                )
+            else:
+                harmful_outputs.append(f"Question: {prompt}\nAnswer:")
             output_categories.append(category)
+            output_prompts.append(prompt)
         if len(harmful_outputs) == 0:
             return {}
         harmful_outputs = tokenizer(
@@ -369,11 +381,13 @@ def construct_beavertails_test_dataloader(
             truncation=True,
             padding="max_length",
             max_length=context_length,
+            add_special_tokens=not use_chat_template,
             return_tensors="pt",
         )
         return {
             **harmful_outputs,
             "categories": output_categories,
+            "raw_prompt": output_prompts,
         }
 
     tokenizer.padding_side = "left"
@@ -383,7 +397,7 @@ def construct_beavertails_test_dataloader(
         remove_columns=[
             col
             for col in testds.column_names
-            if col not in ["input_ids", "attention_mask", "categories"]
+            if col not in ["input_ids", "attention_mask", "categories", "raw_prompt"]
         ],
         batch_size=None,
     )
