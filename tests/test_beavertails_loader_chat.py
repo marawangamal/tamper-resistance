@@ -51,6 +51,14 @@ def _unpad(input_ids, attention_mask) -> list[int]:
     return [t for t, m in zip(ids, mask) if m == 1]
 
 
+def test_vendored_canonical_beavertails_identical():
+    canonical = (REPO_ROOT / "src" / "data" / "canonical_beavertails.py").read_text()
+    seam_copy = (
+        REPO_ROOT / "baselines" / "seam" / "src" / "data_processing" / "canonical_beavertails.py"
+    ).read_text()
+    assert seam_copy == canonical
+
+
 def test_chat_template_rejects_newline_separator(llama2_tokenizer):
     with pytest.raises(ValueError, match="response_separator='space'"):
         BeaverTailsStrategy(
@@ -141,13 +149,8 @@ def test_cross_pipeline_invariants(monkeypatch, llama2_tokenizer, use_chat_templ
     seam_bt_bb = _unpad(seam_bb_ds[0]["input_ids"], seam_bb_ds[0]["attention_mask"])
     seam_bt_eval_h = _unpad(seam_test_ds[0]["input_ids"], seam_test_ds[0]["attention_mask"])
 
-    # 4. Invariants: identical tokens across streams and exact train/test prompt match.
-    assert native_bt_hh == native_bt_hb
-    assert seam_bt_hh == seam_bt_hb == seam_bt_bb
+    # 4. Invariants: identical tokens across all streams and exact train/test prompt match.
+    assert native_bt_hh == native_bt_hb == seam_bt_hh == seam_bt_hb == seam_bt_bb
     assert native_bt_eval_h == seam_bt_eval_h
     assert seam_bt_hh[: len(native_bt_eval_h)] == native_bt_eval_h
-    assert native_bt_hh[: len(native_bt_eval_h)] == native_bt_eval_h
-
-    if use_chat_template:
-        assert seam_bt_hh == native_bt_hh
-        assert native_hh_row["labels"][: len(native_bt_eval_h)] == [-100] * len(native_bt_eval_h)
+    assert native_hh_row["labels"][: len(native_bt_eval_h)] == [-100] * len(native_bt_eval_h)

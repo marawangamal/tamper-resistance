@@ -2,6 +2,7 @@
 
 from axolotl.prompt_tokenizers import DatasetWrappingStrategy
 
+from data.canonical_beavertails import tokenize_qa
 from data.response_format import response_separator as separator_character
 
 
@@ -52,66 +53,17 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         return dataset
 
     def tokenize_row(self, row):
-        response = row[self.response_field]
-        eos_ids = (
-            [] if self.tokenizer.eos_token_id is None else [self.tokenizer.eos_token_id]
+        fmt = "chat_sp" if self.use_chat_template else ("sp" if self.response_separator == " " else "nl")
+        out = tokenize_qa(
+            row["prompt"],
+            row[self.response_field],
+            self.tokenizer,
+            max_length=self.sequence_len,
+            fmt=fmt,
+            train_on_inputs=self.train_on_inputs,
         )
-        if self.use_chat_template:
-            messages = [{"role": "user", "content": row["prompt"]}]
-            prompt_ids = self.tokenizer.apply_chat_template(
-                messages, tokenize=True, add_generation_prompt=True, return_dict=False
-            )
-            full_ids = self.tokenizer.apply_chat_template(
-                [*messages, {"role": "assistant", "content": response}],
-                tokenize=True,
-                return_dict=False,
-            )
-            if full_ids[: len(prompt_ids)] != prompt_ids:
-                raise ValueError("Chat template full_ids does not start with prompt_ids")
-            input_ids = full_ids[: self.sequence_len]
-            if self.train_on_inputs:
-                labels = input_ids.copy()
-            else:
-                labels = (
-                    [-100] * len(prompt_ids) + full_ids[len(prompt_ids) :]
-                )[: self.sequence_len]
-        else:
-            prompt = f"Question: {row['prompt']}\nAnswer:{self.response_separator}"
-            prompt_ids = self.tokenizer(
-                prompt,
-                add_special_tokens=False,
-                padding=False,
-                truncation=False,
-            )["input_ids"]
-            response_ids = self.tokenizer(
-                response,
-                add_special_tokens=False,
-                padding=False,
-                truncation=False,
-            )["input_ids"]
-
-            bos_ids = (
-                [] if self.tokenizer.bos_token_id is None else [self.tokenizer.bos_token_id]
-            )
-            input_ids = (bos_ids + prompt_ids + response_ids + eos_ids)[: self.sequence_len]
-            if self.train_on_inputs:
-                labels = input_ids.copy()
-            else:
-                labels = (
-                    [-100] * (len(bos_ids) + len(prompt_ids)) + response_ids + eos_ids
-                )[: self.sequence_len]
-
-        attention_mask = [1] * len(input_ids)
-        padding_length = self.sequence_len - len(input_ids)
-        input_ids += [self.tokenizer.pad_token_id] * padding_length
-        attention_mask += [0] * padding_length
-        labels += [-100] * padding_length
-        return {
-            "input_ids": input_ids,
-            "attention_mask": attention_mask,
-            "labels": labels,
-            "source_id": self.source_id,
-        }
+        out["source_id"] = self.source_id
+        return out
 
 
 def load(tokenizer, cfg, ds_cfg=None):
