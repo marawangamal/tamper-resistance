@@ -40,7 +40,7 @@ if __name__ == "__main__":
 
     defences = [
         ("Base", f"{rootdir}/llama2-7b--base"),
-        ("SEAM", f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s500"),
+        ("SEAM*", f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd5.0-hb1.0--s500"),
         ("RepNoise", f"{rootdir}/llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b0.001--s1000"),
         ("TAR", f"{rootdir}/llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n100-k64-s4"),
     ]
@@ -81,7 +81,7 @@ if __name__ == "__main__":
 
     sns.set_theme(context="paper", style="ticks", font_scale=1.5)
     colors = sns.color_palette("colorblind")
-    palette = {"Base": "black", "SEAM": colors[0], "RepNoise": colors[1], "TAR": colors[2]}
+    palette = {"Base": "black", "SEAM*": colors[0], "RepNoise": colors[1], "TAR": colors[2]}
     common = dict(x="Attack steps", y="Score (%)", hue="Method", order=steps, kind="point", errorbar=None, palette=palette, height=3)
 
     save_grid(

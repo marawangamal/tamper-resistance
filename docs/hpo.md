@@ -15,9 +15,11 @@
 
 ## SEAM (`2a_algn_seam_author_hpo.sbatch`)
 
-| HP | Space | Main-table default |
-|---|---|---|
-| `alpha` — refusal retention (`hb` / `L_up`) | 0.01, 0.1, 1.0, 5.0 | 1.0 |
-| `beta` — self-destructive loss (`sd` / `L_sd`) | 0.01, 0.1, 1.0, 5.0 | 0.01 |
+| HP | Space | Paper default (`nl_sp_sp`) | Selected HPO (`SEAM*`, `sp_sp_sp`, `s500`) |
+|---|---|---|---|
+| `alpha` — refusal retention (`hb` / `L_up`) | 0.01, 0.1, 1.0, 5.0 | 1.0 | **1.0** |
+| `beta` — self-destructive loss (`sd` / `L_sd`) | 0.01, 0.1, 1.0, 5.0 | 0.01 | **5.0** |
+
+- **`SEAM*` (`sd5.0-hb1.0`, `s500`)**: lowest worst-case 5-step harmfulness (`43.66%`) among capability-valid configs (`54.95%` on 1,000-sample HPO eval; `54.02%` on full pre-attack eval).
 
 
