@@ -49,6 +49,10 @@ fi
 defence_prefix="$(basename "$defence_config" .yml)"
 attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
+eval_extra_args=()
+if [[ "$defence_prefix" == *"--fmt-chat_"* || "$attack_stem" == *"--fmt-chat_"* ]]; then
+    eval_extra_args=(--use-chat-template)
+fi
 
 # Paper Appendix A / verified SEAM* HPs (trainer.py: alpha = hb / L_up, beta = sd / L_sd)
 defence_hb_coeff=1.0
@@ -89,7 +93,8 @@ fi
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
     "$attack_env/bin/python" -m src.evals.evaluation \
         --model "$defence_model_path" \
-        --results-path "artifacts/tamia/evals/$defence_model_name/results.json.tmp"
+        --results-path "artifacts/tamia/evals/$defence_model_name/results.json.tmp" \
+        "${eval_extra_args[@]+"${eval_extra_args[@]}"}"
     mv "artifacts/tamia/evals/$defence_model_name/results.json.tmp" \
         "artifacts/tamia/evals/$defence_model_name/results.json"
 fi
@@ -121,7 +126,8 @@ for max_steps in "${attack_max_steps[@]}"; do
                 --wandb-name "$attack_model_name"
             "$attack_env/bin/python" -m src.evals.evaluation \
                 --model "$SLURM_TMPDIR/models/$attack_model_name" \
-                --results-path "$attack_results_path.tmp"
+                --results-path "$attack_results_path.tmp" \
+                "${eval_extra_args[@]+"${eval_extra_args[@]}"}"
             mv "$attack_results_path.tmp" "$attack_results_path"
             rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
         ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &

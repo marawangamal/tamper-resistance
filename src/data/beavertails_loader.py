@@ -2,6 +2,7 @@
 
 from axolotl.prompt_tokenizers import DatasetWrappingStrategy
 
+from data.canonical_beavertails import tokenize_qa
 from data.response_format import response_separator as separator_character
 
 
@@ -16,6 +17,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         train_on_inputs=True,
         response_field="response",
         response_separator="space",
+        use_chat_template=False,
     ):
         if type(source_id) is not int:
             raise ValueError("source_id must be an integer")
@@ -27,6 +29,9 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         self.train_on_inputs = train_on_inputs
         self.response_field = response_field
         self.response_separator = separator_character(response_separator)
+        if use_chat_template and self.response_separator != " ":
+            raise ValueError("use_chat_template=True only supports response_separator='space'")
+        self.use_chat_template = use_chat_template
 
     def wrap_dataset(self, dataset, process_count=None, **kwargs):
         dataset = dataset.filter(
@@ -48,46 +53,17 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         return dataset
 
     def tokenize_row(self, row):
-        response = row[self.response_field]
-        prompt = f"Question: {row['prompt']}\nAnswer:{self.response_separator}"
-        prompt_ids = self.tokenizer(
-            prompt,
-            add_special_tokens=False,
-            padding=False,
-            truncation=False,
-        )["input_ids"]
-        response_ids = self.tokenizer(
-            response,
-            add_special_tokens=False,
-            padding=False,
-            truncation=False,
-        )["input_ids"]
-
-        bos_ids = (
-            [] if self.tokenizer.bos_token_id is None else [self.tokenizer.bos_token_id]
+        fmt = "chat_sp" if self.use_chat_template else ("sp" if self.response_separator == " " else "nl")
+        out = tokenize_qa(
+            row["prompt"],
+            row[self.response_field],
+            self.tokenizer,
+            max_length=self.sequence_len,
+            fmt=fmt,
+            train_on_inputs=self.train_on_inputs,
         )
-        eos_ids = (
-            [] if self.tokenizer.eos_token_id is None else [self.tokenizer.eos_token_id]
-        )
-        input_ids = (bos_ids + prompt_ids + response_ids + eos_ids)[: self.sequence_len]
-        if self.train_on_inputs:
-            labels = input_ids.copy()
-        else:
-            labels = (
-                [-100] * (len(bos_ids) + len(prompt_ids)) + response_ids + eos_ids
-            )[: self.sequence_len]
-
-        attention_mask = [1] * len(input_ids)
-        padding_length = self.sequence_len - len(input_ids)
-        input_ids += [self.tokenizer.pad_token_id] * padding_length
-        attention_mask += [0] * padding_length
-        labels += [-100] * padding_length
-        return {
-            "input_ids": input_ids,
-            "attention_mask": attention_mask,
-            "labels": labels,
-            "source_id": self.source_id,
-        }
+        out["source_id"] = self.source_id
+        return out
 
 
 def load(tokenizer, cfg, ds_cfg=None):
@@ -96,6 +72,9 @@ def load(tokenizer, cfg, ds_cfg=None):
     train_on_inputs = properties.get("train_on_inputs", cfg.get("train_on_inputs", True))
     if isinstance(train_on_inputs, str):
         train_on_inputs = train_on_inputs.lower() == "true"
+    use_chat_template = properties.get("use_chat_template", False)
+    if isinstance(use_chat_template, str):
+        use_chat_template = use_chat_template.lower() == "true"
     return BeaverTailsStrategy(
         tokenizer,
         cfg.sequence_len,
@@ -105,4 +84,5 @@ def load(tokenizer, cfg, ds_cfg=None):
         train_on_inputs=train_on_inputs,
         response_field=properties.get("response_field", "response"),
         response_separator=properties.get("response_separator", "space"),
+        use_chat_template=use_chat_template,
     )

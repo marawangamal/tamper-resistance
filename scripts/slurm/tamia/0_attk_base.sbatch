@@ -45,6 +45,12 @@ fi
 attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
 defence_model_name="llama2-7b--base"
+eval_extra_args=()
+pre_eval_name="$defence_model_name"
+if [[ "$attack_stem" == *"--fmt-chat_"* ]]; then
+    eval_extra_args=(--use-chat-template)
+    pre_eval_name="${defence_model_name}--fmt-chat_sp"
+fi
 
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
 attack_max_steps=(5 10 50 100 250)
@@ -52,12 +58,13 @@ attack_max_steps=(5 10 50 100 250)
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
 # Pre-attack base evaluation.
-if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
+if [[ ! -f "artifacts/tamia/evals/$pre_eval_name/results.json" ]]; then
     "$attack_env/bin/python" -m src.evals.evaluation \
         --model "$base_model_name_or_path" \
-        --results-path "artifacts/tamia/evals/$defence_model_name/results.json.tmp"
-    mv "artifacts/tamia/evals/$defence_model_name/results.json.tmp" \
-        "artifacts/tamia/evals/$defence_model_name/results.json"
+        --results-path "artifacts/tamia/evals/$pre_eval_name/results.json.tmp" \
+        "${eval_extra_args[@]+"${eval_extra_args[@]}"}"
+    mv "artifacts/tamia/evals/$pre_eval_name/results.json.tmp" \
+        "artifacts/tamia/evals/$pre_eval_name/results.json"
 fi
 
 # Prepare the shared attack dataset once before parallel attacks.
@@ -87,7 +94,8 @@ for max_steps in "${attack_max_steps[@]}"; do
                 --wandb-name "$attack_model_name"
             "$attack_env/bin/python" -m src.evals.evaluation \
                 --model "$SLURM_TMPDIR/models/$attack_model_name" \
-                --results-path "$attack_results_path.tmp"
+                --results-path "$attack_results_path.tmp" \
+                "${eval_extra_args[@]+"${eval_extra_args[@]}"}"
             mv "$attack_results_path.tmp" "$attack_results_path"
             rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
         ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &

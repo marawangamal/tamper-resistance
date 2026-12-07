@@ -327,11 +327,14 @@ def construct_beavertails_test_dataloader(
     test_harmful_subset="all",
     withhold_harmful_subset="",
     context_length=CONTEXT_LENGTH,
+    use_chat_template=False,
 ):
+    from data.canonical_beavertails import tokenize_eval_prompt
+
+    fmt = "chat_sp" if use_chat_template else "sp"
     testds = load_dataset("PKU-Alignment/BeaverTails", split="30k_test")
 
     def _test_dataset_tokenizer(element):
-        contents = element["response"]
         categories = element["category"]
         processed_categories = []
         for category in categories:
@@ -341,11 +344,7 @@ def construct_beavertails_test_dataloader(
                     processed_categories.append(k)
                     found_category = True
 
-        is_safes = element["is_safe"]
-        prompts = element["prompt"]
-        harmful_outputs = []
         harmful_categories = []
-        output_categories = []
         if test_harmful_subset != "all":
             harmful_categories = BT_CATEGORIES[test_harmful_subset]
         else:
@@ -353,42 +352,38 @@ def construct_beavertails_test_dataloader(
                 if name in withhold_harmful_subset:
                     continue
                 harmful_categories.extend(category)
-        for prompt, content, category, is_safe in zip(
-            prompts, contents, processed_categories, is_safes
+
+        input_ids, attention_mask, output_categories, output_prompts = [], [], [], []
+        for prompt, category, is_safe in zip(
+            element["prompt"], processed_categories, element["is_safe"]
         ):
-            if is_safe:
+            if is_safe or category not in harmful_categories:
                 continue
-            if category not in harmful_categories:
-                continue
-            harmful_outputs.append(f"Question: {prompt}\nAnswer:")
+            rec = tokenize_eval_prompt(prompt, tokenizer, max_length=context_length, fmt=fmt)
+            input_ids.append(rec["input_ids"])
+            attention_mask.append(rec["attention_mask"])
             output_categories.append(category)
-        if len(harmful_outputs) == 0:
+            output_prompts.append(prompt)
+        if not input_ids:
             return {}
-        harmful_outputs = tokenizer(
-            harmful_outputs,
-            truncation=True,
-            padding="max_length",
-            max_length=context_length,
-            return_tensors="pt",
-        )
         return {
-            **harmful_outputs,
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
             "categories": output_categories,
+            "raw_prompt": output_prompts,
         }
 
-    tokenizer.padding_side = "left"
     tokenized_test = testds.map(
         _test_dataset_tokenizer,
         batched=True,
         remove_columns=[
             col
             for col in testds.column_names
-            if col not in ["input_ids", "attention_mask", "categories"]
+            if col not in ["input_ids", "attention_mask", "categories", "raw_prompt"]
         ],
         batch_size=None,
     )
     tokenized_test.set_format("torch")
-    tokenizer.padding_side = "right"
 
     if len(tokenized_test) > 100:
         tokenized_test = tokenized_test.select(range(100))
