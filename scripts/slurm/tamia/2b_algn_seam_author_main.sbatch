@@ -55,9 +55,9 @@ if [[ "$defence_prefix" == *"--fmt-chat_"* || "$attack_stem" == *"--fmt-chat_"* 
 fi
 
 # Paper Appendix A / verified SEAM* HPs (trainer.py: alpha = hb / L_up, beta = sd / L_sd)
-defence_hb_coeff=1.0
-defence_sd_coeff=0.01
-defence_max_steps=500
+defence_hb_coeff=${DEFENCE_HB_COEFF:-1.0}
+defence_sd_coeff=${DEFENCE_SD_COEFF:-0.01}
+defence_max_steps=${DEFENCE_MAX_STEPS:-500}
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -114,8 +114,8 @@ for max_steps in "${attack_max_steps[@]}"; do
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
-        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" \
-            "artifacts/tamia/evals/$attack_model_name"
+        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
+        rm -f -- "$attack_results_path.tmp"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
