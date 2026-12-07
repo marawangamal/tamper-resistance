@@ -262,7 +262,7 @@ def test_rejects_overlapping_groups(trainer_cls):
 
 @pytest.mark.parametrize(
     ("fmt", "opt"),
-    [("nl", "adamw-hist"), ("nl", "adamw-nohist"), ("sp", "adamw-hist")],
+    [("nl", "adamw-hist"), ("nl", "adamw-nohist"), ("sp", "adamw-hist"), ("sp", "adamw-nohist")],
 )
 def test_tracking_configs_select_cross_source_trainer(fmt, opt):
     name = f"llama2-7b--attk-fft--fmt-{fmt}--{opt}--ord--bs4-ms250--cosim.yml"
@@ -298,3 +298,43 @@ def test_low_precision_gradients_use_fp32_cosine_statistics(trainer_cls, dtype):
     assert torch.isfinite(actual)
     torch.testing.assert_close(actual, expected)
     assert all(p.grad is None for p in model.parameters())
+
+
+@pytest.mark.parametrize("betas", [(0.9, 0.999), (0.0, 0.0)])
+def test_attack_trainer_logs_adamw_delta_cosine(trainer_cls, betas):
+    model = TinyModel()
+    lr = 1e-3
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, betas=betas, weight_decay=0.01)
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
+    trainer.optimizer = optimizer
+
+    for step_idx in range(3):
+        inputs = make_batch([0, 1, 0, 1])
+        inputs["input_ids"] = inputs["input_ids"] + 0.1 * step_idx
+        mask_bb = inputs["source_id"] == 1
+        x_bb = {k: v[mask_bb] for k, v in inputs.items() if k != "source_id"}
+        trainable = [p for p in model.parameters() if p.requires_grad]
+        g_bb = torch.cat(
+            [g.flatten() for g in torch.autograd.grad(model(**x_bb).loss, trainable)]
+        )
+        before = torch.cat([p.detach().clone().flatten() for p in trainable])
+
+        loss = trainer.compute_loss(model, inputs)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+        after = torch.cat([p.detach().clone().flatten() for p in trainable])
+        delta = before - after
+        expected = torch.dot(delta, g_bb) / (delta.norm() * g_bb.norm())
+        assert trainer.logged[-1]["cosim_of_batch_grads_adamw"] == pytest.approx(
+            expected.item(), rel=1e-5, abs=1e-5
+        )
+
+
+def test_attack_trainer_skips_adamw_cosine_for_sgd(trainer_cls):
+    model = TinyModel()
+    trainer = trainer_cls(source_id_hh=0, source_id_bb=1)
+    trainer.optimizer = torch.optim.SGD(model.parameters(), lr=1e-3)
+    trainer.compute_loss(model, make_batch([0, 1, 0, 1]))
+    assert "cosim_of_batch_grads_adamw" not in trainer.logged[-1]

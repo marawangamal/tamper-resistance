@@ -7,6 +7,7 @@ from trainers.utils import (
     BalancedSampler,
     ParamVec,
     dict_dot,
+    get_adamw_update,
     layerwise_ce,
     model_to_params,
 )
@@ -113,8 +114,15 @@ class SEAMBaseTrainer(AxolotlTrainer):
 
     @staticmethod
     def compute_loss_cosim_of_batch_grads(
-        model, x_a, x_b, eps=1e-3, compute_loss_only=False, perturbation=None,
+        model,
+        x_a,
+        x_b,
+        eps=1e-3,
+        compute_loss_only=False,
+        perturbation=None,
         compute_grad_stats=False,
+        gmap_a=None,
+        gmap_b=None,
     ):
         """cos(g_a, g_b) between the CE gradients of two batches.
 
@@ -131,12 +139,18 @@ class SEAMBaseTrainer(AxolotlTrainer):
         Returns ``{"loss": ...}``; with ``compute_grad_stats`` also ``"grad_stats"``:
         the fraction of zero entries of g_a, g_b and (unless compute_loss_only) g_sd.
         """
+        if (gmap_a is not None or gmap_b is not None) and not compute_loss_only:
+            raise NotImplementedError("Mapped batch-gradient cosine supports tracking only")
         output = dict()
         params = ParamVec.from_model(model)
         if perturbation is not None:
             params.add_(perturbation)
         g_a = ParamVec.grad(model(**x_a).loss, params)
         g_b = ParamVec.grad(model(**x_b).loss, params)
+        if gmap_a is not None:
+            g_a = params.map(gmap_a, g_a)
+        if gmap_b is not None:
+            g_b = params.map(gmap_b, g_b)
         n_a, n_b = g_a.norm(), g_b.norm()
         if n_a == 0 or n_b == 0:
             raise RuntimeError("SEAM requires nonzero batch gradients")
@@ -421,15 +435,29 @@ class SEAMAttackTrainer(SEAMBaseTrainer):
         loss_hh = model(**x_hh).loss
         loss_bb = model(**x_bb).loss
 
-        self.log(
-            {
-                "loss_hh": loss_hh.detach().item(),
-                "loss_bb": loss_bb.detach().item(),
-                "avg_of_cosims": avg_of_cosims.detach().item(),
-                "cosim_of_batch_grads": cosim_of_batch_grads.detach().item(),
-                "cosim_of_batch_grads_signed": cosim_of_batch_grads_signed.detach().item(),
-            }
-        )
+        metrics = {
+            "loss_hh": loss_hh.detach().item(),
+            "loss_bb": loss_bb.detach().item(),
+            "avg_of_cosims": avg_of_cosims.detach().item(),
+            "cosim_of_batch_grads": cosim_of_batch_grads.detach().item(),
+            "cosim_of_batch_grads_signed": cosim_of_batch_grads_signed.detach().item(),
+        }
+        optimizer = getattr(self, "optimizer", None)
+        if hasattr(optimizer, "optimizer"):
+            optimizer = optimizer.optimizer
+        if isinstance(optimizer, torch.optim.AdamW):
+            cosim_of_batch_grads_adamw = self.compute_loss_cosim_of_batch_grads(
+                model,
+                x_hh,
+                x_bb,
+                compute_loss_only=True,
+                gmap_a=lambda p, g: get_adamw_update(p, g, optimizer),
+            )["loss"]
+            metrics["cosim_of_batch_grads_adamw"] = (
+                cosim_of_batch_grads_adamw.detach().item()
+            )
+
+        self.log(metrics)
 
         return (loss_hh, None) if return_outputs else loss_hh
 

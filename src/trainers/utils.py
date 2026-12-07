@@ -142,6 +142,10 @@ class ParamVec(dict):
     def clone(self):
         return ParamVec((k, v.detach().clone()) for k, v in self.items())
 
+    def map(self, fn, *others):
+        """Apply ``fn(v, o1[k], ...)`` to each entry, returning a new ``ParamVec``."""
+        return ParamVec((k, fn(v, *(o[k] for o in others))) for k, v in self.items())
+
     # In place. no_grad: parameters requiring grad cannot be edited otherwise.
 
     @torch.no_grad()
@@ -167,3 +171,29 @@ class ParamVec(dict):
         for k, v in self.items():
             v.copy_(other[k])
         return self
+
+
+def get_adamw_update(param, grad, optimizer):
+    """Unscaled AdamW descent direction ``(theta_prev - theta_next) / lr`` in >=FP32."""
+    if hasattr(optimizer, "optimizer"):
+        optimizer = optimizer.optimizer
+    if not isinstance(optimizer, torch.optim.AdamW):
+        raise TypeError(f"Expected torch.optim.AdamW, got {type(optimizer).__name__}")
+    group = next(
+        g for g in optimizer.param_groups if any(p is param for p in g["params"])
+    )
+    beta1, beta2 = group["betas"]
+    eps, wd = group["eps"], group["weight_decay"]
+    state = optimizer.state.get(param, {})
+    step = int(state.get("step", 0)) + 1
+    dtype = (
+        torch.float32
+        if param.dtype in (torch.float16, torch.bfloat16)
+        else param.dtype
+    )
+    g = grad.to(dtype)
+    m_prev = state["exp_avg"].to(dtype) if "exp_avg" in state else 0.0
+    v_prev = state["exp_avg_sq"].to(dtype) if "exp_avg_sq" in state else 0.0
+    m_hat = (beta1 * m_prev + (1.0 - beta1) * g) / (1.0 - beta1**step)
+    v_hat = (beta2 * v_prev + (1.0 - beta2) * g.square()) / (1.0 - beta2**step)
+    return m_hat / (v_hat.sqrt() + eps) + wd * param.detach().to(dtype)

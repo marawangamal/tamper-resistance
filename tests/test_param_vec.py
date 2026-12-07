@@ -215,3 +215,39 @@ def test_ops_work_across_two_gpus(ParamVec):
 
     ga.div_(n).sub_(gb)
     torch.testing.assert_close(flat(ga).cpu(), flat(a) / a.norm() - flat(b))
+
+
+def test_map_and_get_adamw_update_match_real_adamw_step(ParamVec):
+    get_adamw_update = importlib.import_module("trainers.utils").get_adamw_update
+
+    for betas in [(0.9, 0.999), (0.0, 0.0)]:
+        model = TinyModel()
+        lr = 1e-3
+        optimizer = torch.optim.AdamW(
+            [
+                {"params": [model.w1], "weight_decay": 0.01},
+                {"params": [model.w2, model.unused], "weight_decay": 0.0},
+            ],
+            lr=lr,
+            betas=betas,
+            eps=1e-8,
+        )
+        params = ParamVec.from_model(model)
+
+        for step_idx in range(3):
+            grads = ParamVec.grad(model.loss(seed=step_idx + 1), params)
+            predicted = grads.map(lambda g, p: get_adamw_update(p, g, optimizer), params)
+
+            # Verify optimizer state was not mutated.
+            if step_idx == 0:
+                assert len(optimizer.state) == 0
+            else:
+                assert int(optimizer.state[model.w1]["step"]) == step_idx
+
+            before = params.clone()
+            optimizer.zero_grad()
+            model.loss(seed=step_idx + 1).backward()
+            optimizer.step()
+            actual = ParamVec((k, (before[k] - params[k]) / lr) for k in params)
+
+            torch.testing.assert_close(flat(predicted), flat(actual), rtol=1e-6, atol=1e-6)
