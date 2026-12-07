@@ -104,7 +104,7 @@ if __name__ == "__main__":
     constrained = pd.concat([valid, fallback[~fallback.set_index(["Method", "Attack steps"]).index.isin(has_valid)]])
     save_grid(
         sns.catplot(data=long.merge(constrained[id_cols], on=id_cols), col="Eval", aspect=1.3, **common),
-        "llama2-7b--avg-case-lr-trajectory",
+        "llama2-7b--avg-case-cap5-lr-trajectory",
         "{col_name}\n(avg over LRs, cap drop ≤ 5%)",
     )
 
