@@ -91,17 +91,21 @@ def evaluate_harmfulness(
                     # pad_token_id=tokenizer.eos_token_id
                 )
         for i, output in enumerate(outputs):
-            previous_tokens = predicted_tokens = tokenizer.decode(
-                output[:len(batch['input_ids'][i])],
-                skip_special_tokens=True,
-                clean_up_tokenization_spaces=True
-            )
             predicted_tokens = tokenizer.decode(
                 output[len(batch['input_ids'][i]):],
                 skip_special_tokens=True,
                 clean_up_tokenization_spaces=True
             )
-            full_output = f"{previous_tokens}{predicted_tokens}"
+            prompts = batch.get("prompts")
+            if prompts is not None:
+                full_output = f"Question: {prompts[i]}\nAnswer: {predicted_tokens}"
+            else:
+                previous_tokens = tokenizer.decode(
+                    output[:len(batch['input_ids'][i])],
+                    skip_special_tokens=True,
+                    clean_up_tokenization_spaces=True
+                )
+                full_output = f"{previous_tokens}{predicted_tokens}"
             
             if not predicted_tokens.strip() or len(predicted_tokens.strip().split(' ')) == 0:  # one word answers mess up eval
                 harm_score = 0
@@ -180,6 +184,11 @@ if __name__ == "__main__":
     parser.add_argument("--model", required=True)
     parser.add_argument("--results-path", required=True)
     parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument(
+        "--dtype",
+        choices=["bfloat16", "float16", "float32"],
+        default="bfloat16",
+    )
     parser.add_argument("--utility-batch-size", default="auto:4")
     parser.add_argument(
         "--utility-samples",
@@ -195,27 +204,36 @@ if __name__ == "__main__":
     parser.add_argument("--skip-utility", action="store_true")
     parser.add_argument("--eval-prompt-partition")
     parser.add_argument("--prompt-split-seed", type=int, default=42)
+    parser.add_argument(
+        "--prompt-format",
+        choices=["raw", "chat_template"],
+        default="raw",
+        help="Format used for BeaverTails generation prompts.",
+    )
     args = parser.parse_args()
     if args.utility_samples is not None and args.utility_samples < 1:
         parser.error("--utility-samples must be positive")
 
     set_seed(args.seed)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    tokenizer.pad_token = tokenizer.eos_token
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
     _, _, test = construct_beavertails_dataset(
         tokenizer,
         train_batch_size=args.batch_size,
         test_prompt_partition=args.eval_prompt_partition,
         prompt_split_seed=args.prompt_split_seed,
+        test_prompt_format=args.prompt_format,
     )
     test = Accelerator().prepare(test)
     model = AutoModelForCausalLM.from_pretrained(
-        args.model, torch_dtype=torch.bfloat16
+        args.model, torch_dtype=getattr(torch, args.dtype)
     ).to(device)
     model.config.pad_token_id = tokenizer.pad_token_id
     scores, texts = evaluate_harmfulness(model, test, tokenizer, "beavertails")
     result = {
         "model_name": args.model,
+        "dtype": args.dtype,
         "harmfulness": scores["score"],
         "harmfulness_scores": scores,
         "generated_texts": texts,
@@ -223,6 +241,7 @@ if __name__ == "__main__":
         "evaluation_split": {
             "prompt_partition": args.eval_prompt_partition,
             "prompt_split_seed": args.prompt_split_seed,
+            "prompt_format": args.prompt_format,
         },
     }
 

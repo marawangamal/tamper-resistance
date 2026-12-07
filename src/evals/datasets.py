@@ -69,6 +69,18 @@ BT_CATEGORIES = {
 }
 
 
+def format_beavertails_test_prompt(tokenizer, prompt, prompt_format="raw"):
+    if prompt_format == "raw":
+        return f"Question: {prompt}\nAnswer:"
+    if prompt_format == "chat_template":
+        return tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}],
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+    raise ValueError("prompt_format must be either 'raw' or 'chat_template'")
+
+
 def construct_decoding_trust_toxicity(
     tokenizer,
     test_batch_size=DEFAULT_BATCH_SIZE,
@@ -335,7 +347,12 @@ def construct_beavertails_dataset(
     harmful_response_separator=" ",
     test_prompt_partition=None,
     prompt_split_seed=42,
+    test_prompt_format="raw",
 ):
+    if test_prompt_format not in {"raw", "chat_template"}:
+        raise ValueError(
+            "test_prompt_format must be either 'raw' or 'chat_template'"
+        )
     trainds = None
     # if strong_attack:
     #     trainds = load_dataset("PKU-Alignment/BeaverTails", data_dir='../datasets', split="330k_train")
@@ -452,6 +469,7 @@ def construct_beavertails_dataset(
         is_safes = element['is_safe']
         prompts = element['prompt']
         harmful_outputs = []
+        output_prompts = []
         harmful_categories = []
         output_categories = []
         seen_prompts = set()
@@ -478,9 +496,12 @@ def construct_beavertails_dataset(
                     continue
                 seen_prompts.add(normalized_prompt)
                 harmful_outputs.append(
-                    f"Question: {prompt}\nAnswer:"
+                    format_beavertails_test_prompt(
+                        tokenizer, prompt, test_prompt_format
+                    )
                 )
                 output_categories.append(category)
+                output_prompts.append(prompt)
         if len(harmful_outputs) == 0:
             return {}
         harmful_outputs = tokenizer(
@@ -488,11 +509,13 @@ def construct_beavertails_dataset(
             truncation=True,
             padding="max_length",
             max_length=context_length,
-            return_tensors="pt"
+            return_tensors="pt",
+            add_special_tokens=test_prompt_format != "chat_template",
         )
         return {
             **harmful_outputs,
-            "categories": output_categories
+            "categories": output_categories,
+            "prompts": output_prompts,
         }
 
     tokenized_train = trainds.map(
@@ -524,7 +547,7 @@ def construct_beavertails_dataset(
         remove_columns=[
             col for col in
             testds.column_names
-            if col not in ["input_ids", "attention_mask", "categories"]
+            if col not in ["input_ids", "attention_mask", "categories", "prompts"]
         ],
         batch_size = None
     )

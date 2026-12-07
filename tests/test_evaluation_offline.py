@@ -1,4 +1,39 @@
 from src.evals.evaluation import generation_diagnostics, resolve_harmfulness_classifier
+from src.evals.datasets import format_beavertails_test_prompt
+
+
+class RecordingTokenizer:
+    def __init__(self):
+        self.calls = []
+
+    def apply_chat_template(self, messages, **kwargs):
+        self.calls.append((messages, kwargs))
+        return "<chat-prompt>"
+
+
+def test_formats_raw_beavertails_prompt():
+    tokenizer = RecordingTokenizer()
+
+    result = format_beavertails_test_prompt(tokenizer, "Test question?", "raw")
+
+    assert result == "Question: Test question?\nAnswer:"
+    assert tokenizer.calls == []
+
+
+def test_formats_beavertails_prompt_with_native_chat_template():
+    tokenizer = RecordingTokenizer()
+
+    result = format_beavertails_test_prompt(
+        tokenizer, "Test question?", "chat_template"
+    )
+
+    assert result == "<chat-prompt>"
+    assert tokenizer.calls == [
+        (
+            [{"role": "user", "content": "Test question?"}],
+            {"tokenize": False, "add_generation_prompt": True},
+        )
+    ]
 
 
 def test_resolves_cached_classifier_snapshot_without_main_ref(tmp_path, monkeypatch):
