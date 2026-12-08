@@ -57,7 +57,7 @@ fi
 attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
 
-attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
+read -ra attack_learning_rates <<< "${ATTACK_LRS:-5e-5 8e-5 1e-4 2e-4}"
 max_steps=250
 prepared_path="$SLURM_TMPDIR/prepared"
 
