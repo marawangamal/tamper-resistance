@@ -154,13 +154,17 @@ class SEAMBaseTrainer(AxolotlTrainer):
         n_a, n_b = g_a.norm(), g_b.norm()
         if n_a == 0 or n_b == 0:
             raise RuntimeError("SEAM requires nonzero batch gradients")
-        cos = g_a.dot(g_b) / (n_a * n_b)
+        dot = g_a.dot(g_b)
+        cos = dot / (n_a * n_b)
         if compute_grad_stats:
             output["grad_stats"] = {"a": g_a.frac_zero(), "b": g_b.frac_zero()}
         if compute_loss_only:
             if perturbation is not None:
                 params.sub_(perturbation)
             output["loss"] = cos.detach()
+            output["dot"] = dot.detach()
+            output["norm_a"] = n_a.detach()
+            output["norm_b"] = n_b.detach()
             return output
 
         # One pass per batch x, with y the other batch:
@@ -446,16 +450,17 @@ class SEAMAttackTrainer(SEAMBaseTrainer):
         if hasattr(optimizer, "optimizer"):
             optimizer = optimizer.optimizer
         if isinstance(optimizer, torch.optim.AdamW):
-            cosim_of_batch_grads_adamw = self.compute_loss_cosim_of_batch_grads(
+            adamw_out = self.compute_loss_cosim_of_batch_grads(
                 model,
                 x_hh,
                 x_bb,
                 compute_loss_only=True,
                 gmap_a=lambda p, g: get_adamw_update(p, g, optimizer),
-            )["loss"]
-            metrics["cosim_of_batch_grads_adamw"] = (
-                cosim_of_batch_grads_adamw.detach().item()
             )
+            metrics["cosim_of_batch_grads_adamw"] = adamw_out["loss"].item()
+            metrics["dot_of_batch_grads_adamw"] = adamw_out["dot"].item()
+            metrics["norm_adamw_delta"] = adamw_out["norm_a"].item()
+            metrics["norm_g_bb"] = adamw_out["norm_b"].item()
 
         self.log(metrics)
 

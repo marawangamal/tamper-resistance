@@ -330,6 +330,15 @@ def test_attack_trainer_logs_adamw_delta_cosine(trainer_cls, betas):
         assert trainer.logged[-1]["cosim_of_batch_grads_adamw"] == pytest.approx(
             expected.item(), rel=1e-5, abs=1e-5
         )
+        assert trainer.logged[-1]["dot_of_batch_grads_adamw"] == pytest.approx(
+            (torch.dot(delta, g_bb) / lr).item(), rel=1e-5, abs=1e-5
+        )
+        assert trainer.logged[-1]["norm_adamw_delta"] == pytest.approx(
+            (delta.norm() / lr).item(), rel=1e-5, abs=1e-5
+        )
+        assert trainer.logged[-1]["norm_g_bb"] == pytest.approx(
+            g_bb.norm().item(), rel=1e-5, abs=1e-5
+        )
 
 
 def test_attack_trainer_skips_adamw_cosine_for_sgd(trainer_cls):

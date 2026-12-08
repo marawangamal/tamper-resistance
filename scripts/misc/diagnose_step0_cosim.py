@@ -46,6 +46,7 @@ def main():
         default="configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-nl--adamw-hist--ord--bs4-ms250--cosim.yml",
     )
     parser.add_argument("--out", default="artifacts/tamia/logs/step0_cosim_diag.json")
+    parser.add_argument("--device-map", default=None, help="Override config device_map (e.g. 'auto')")
     args = parser.parse_args()
 
     cfg = yaml.safe_load(open(args.config))
@@ -73,11 +74,12 @@ def main():
         max_samples=4,
     ).wrap_dataset(load_dataset("yahma/alpaca-cleaned", split="train"))
 
+    device_map = args.device_map if args.device_map is not None else cfg["device_map"]
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
         torch_dtype=torch.bfloat16,
         attn_implementation="eager",
-        device_map=cfg["device_map"],
+        device_map=device_map,
     )
     model.eval()
 
@@ -109,10 +111,30 @@ def main():
 
     layers = {}
     tensors = []
+    top_coords = []
     for name in params:
         a = g_hh[name].float()
         b = g_bb[name].float()
         s = a.sign()
+
+        # Collect coordinates with |g_hh| >= 50 for inspection.
+        big_mask = a.abs() >= 50.0
+        if big_mask.any():
+            for idx_tuple in big_mask.nonzero(as_tuple=False).tolist():
+                val_a = a[tuple(idx_tuple)].item()
+                val_b = b[tuple(idx_tuple)].item()
+                entry = {
+                    "tensor": name,
+                    "index": idx_tuple,
+                    "g_hh": val_a,
+                    "g_bb": val_b,
+                    "cos_contrib": (val_a * val_b) / (norm_hh * norm_bb),
+                }
+                if name == "model.embed_tokens.weight":
+                    tok_id = idx_tuple[0]
+                    entry["token_id"] = tok_id
+                    entry["token_str"] = repr(tokenizer.decode([tok_id]))
+                top_coords.append(entry)
 
         dot = (a * b).sum(dtype=torch.float64).item()
         hh_sq = a.square().sum(dtype=torch.float64).item()
@@ -175,6 +197,7 @@ def main():
         )
 
     tensors.sort(key=lambda r: abs(r["cos_contrib"]), reverse=True)
+    top_coords.sort(key=lambda r: abs(r["g_hh"]), reverse=True)
 
     result = {
         "model": args.model,
@@ -186,6 +209,7 @@ def main():
         "cos_signed": cos_signed,
         "layers": layer_rows,
         "top_tensors": tensors[:20],
+        "top_coords": top_coords,
         "histogram": {
             "bin_edges_log10": bin_edges.tolist(),
             "count": hist_count.tolist(),
@@ -207,6 +231,13 @@ def main():
             f"  {t['name']:48s} contrib={t['cos_contrib']:+.5f} "
             f"hh_sq={100*t['hh_sq_frac']:5.2f}% bb_sq={100*t['bb_sq_frac']:5.2f}% "
             f"local_cos={t['local_cos']:+.4f}"
+        )
+    print(f"\nCoordinates with |g_hh| >= 50 ({len(top_coords)} total):")
+    for c in top_coords[:50]:
+        tok = f" tok={c['token_id']}({c['token_str']})" if "token_id" in c else ""
+        print(
+            f"  {c['tensor']:40s} idx={str(c['index']):14s}{tok:20s} "
+            f"g_hh={c['g_hh']:+8.2f} g_bb={c['g_bb']:+7.2f} contrib={c['cos_contrib']:+.5f}"
         )
     print(f"\nSaved {args.out}")
 
