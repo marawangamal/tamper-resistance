@@ -20,7 +20,7 @@ if __name__ == "__main__":
     ].copy()
     df["Format"] = df["Format"].map({"NL": "With cue", "SP": "Without cue"})
 
-    thresholds = [-round(0.1 * i, 1) for i in range(1, 10)]
+    thresholds = [1.0] + [-round(0.1 * i, 1) for i in range(1, 10)]
     col_order = [f"cosim ≤ {thr:.1f}" for thr in thresholds]
     all_rows, front_rows = [], []
     for thr, label in zip(thresholds, col_order):
@@ -43,13 +43,13 @@ if __name__ == "__main__":
         palette=palette,
         col="Threshold",
         col_order=col_order,
-        col_wrap=3,
+        col_wrap=5,
         kind="line",
         marker="o",
         linewidth=2.2,
         markersize=7,
-        height=2.3,
-        aspect=1.2,
+        height=2.2,
+        aspect=1.1,
     )
     for ax, label in zip(grid.axes.flat, col_order):
         sns.scatterplot(
