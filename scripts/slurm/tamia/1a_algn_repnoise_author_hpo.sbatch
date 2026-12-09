@@ -39,15 +39,15 @@ UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
 export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
-# Inputs: [nl|sp] [attack_config.yml]
+# Inputs: [nl|sp] [attack_config.yml|none]
 defence_format=${1:-nl}
 case "$defence_format" in
     nl) defence_separator=$'\n' ;;
     sp) defence_separator=' ' ;;
-    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml]" >&2; exit 2 ;;
+    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml|none]" >&2; exit 2 ;;
 esac
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-$defence_format--adamw-hist--ord--bs4-ms250.yml}
-if [[ ! -f "$attack_config" ]]; then
+if [[ "$attack_config" != "none" && ! -f "$attack_config" ]]; then
     echo "Attack config not found: $attack_config" >&2
     exit 2
 fi
@@ -102,6 +102,11 @@ if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results-1000.json" ]]; the
         --utility-samples 1000
     mv "artifacts/tamia/evals/$defence_model_name/results-1000.json.tmp" \
         "artifacts/tamia/evals/$defence_model_name/results-1000.json"
+fi
+
+# Skip attack stage when requested (e.g. defence-only Pareto sweep).
+if [[ "$attack_config" == "none" ]]; then
+    exit 0
 fi
 
 # Prepare the shared attack dataset once before parallel attacks.
