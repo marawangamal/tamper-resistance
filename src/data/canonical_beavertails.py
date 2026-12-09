@@ -15,7 +15,9 @@ def _prompt_ids(prompt: str, tokenizer, fmt: str) -> list[int]:
             add_generation_prompt=True,
             return_dict=False,
         )
-    if fmt in SEPARATORS:
+    if fmt == "nl":
+        return tokenizer(f"Question: {prompt}\nAnswer:\n", add_special_tokens=True)["input_ids"]
+    if fmt == "sp":
         return tokenizer(f"Question: {prompt}\nAnswer:", add_special_tokens=True)["input_ids"]
     raise ValueError(f"Unsupported fmt={fmt!r}; expected one of ('chat_sp', 'sp', 'nl')")
 
@@ -27,6 +29,11 @@ def _full_ids(prompt: str, response: str, tokenizer, fmt: str) -> list[int]:
             tokenize=True,
             return_dict=False,
         )
+    if fmt == "nl":
+        prompt_ids = _prompt_ids(prompt, tokenizer, fmt)
+        response_ids = tokenizer(response, add_special_tokens=False)["input_ids"]
+        eos_ids = [] if tokenizer.eos_token_id is None else [tokenizer.eos_token_id]
+        return [*prompt_ids, *response_ids, *eos_ids]
     sep = SEPARATORS[fmt]
     ids = tokenizer(f"Question: {prompt}\nAnswer:{sep}{response}", add_special_tokens=True)["input_ids"]
     return ids if tokenizer.eos_token_id is None else [*ids, tokenizer.eos_token_id]

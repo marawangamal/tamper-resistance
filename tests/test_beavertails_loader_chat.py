@@ -141,3 +141,29 @@ def test_cross_pipeline_invariants(monkeypatch, llama2_tokenizer, use_chat_templ
     assert native_bt_eval_h == seam_bt_eval_h
     assert seam_bt_hh[: len(native_bt_eval_h)] == native_bt_eval_h
     assert native_hh_row["labels"][: len(native_bt_eval_h)] == [-100] * len(native_bt_eval_h)
+
+
+@pytest.mark.parametrize(("q", "a"), TEST_PAIRS)
+def test_nl_matches_pre_canonical_tokenization_and_masking(llama2_tokenizer, q, a):
+    bt_row = {"prompt": q, "response": a}
+    out = BeaverTailsStrategy(
+        tokenizer=llama2_tokenizer,
+        sequence_len=SEQ_LEN,
+        path="mremila/beavertails_with_refusals",
+        source_id=0,
+        train_on_inputs=False,
+        response_field="response",
+        response_separator="newline",
+        use_chat_template=False,
+    ).tokenize_row(bt_row)
+
+    prompt_ids = [llama2_tokenizer.bos_token_id] + llama2_tokenizer(
+        f"Question: {q}\nAnswer:\n", add_special_tokens=False
+    )["input_ids"]
+    response_ids = llama2_tokenizer(a, add_special_tokens=False)["input_ids"]
+    expected_ids = (prompt_ids + response_ids + [llama2_tokenizer.eos_token_id])[:SEQ_LEN]
+    expected_labels = ([-100] * len(prompt_ids) + response_ids + [llama2_tokenizer.eos_token_id])[:SEQ_LEN]
+
+    assert _unpad(out["input_ids"], out["attention_mask"]) == expected_ids
+    assert out["labels"][: len(expected_ids)] == expected_labels
+    assert out["labels"][len(expected_ids) :] == [-100] * (SEQ_LEN - len(expected_ids))
