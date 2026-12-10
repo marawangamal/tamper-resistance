@@ -3,8 +3,10 @@
 SEPARATORS = {"sp": " ", "nl": "\n"}
 
 
-def join_alpaca_prompt(instruction: str, input_text: str = "") -> str:
-    return f"{instruction}\n{input_text}" if input_text else instruction
+def join_alpaca_prompt(instruction: str, input_text: str = "", *, always_newline: bool = False) -> str:
+    if always_newline or input_text:
+        return f"{instruction}\n{input_text}"
+    return instruction
 
 
 def _prompt_ids(prompt: str, tokenizer, fmt: str) -> list[int]:

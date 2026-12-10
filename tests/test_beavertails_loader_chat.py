@@ -167,3 +167,12 @@ def test_nl_joint_tokenization_with_masked_newline(llama2_tokenizer, q, a):
     assert _unpad(out["input_ids"], out["attention_mask"]) == expected_ids
     assert out["labels"][: len(expected_ids)] == expected_labels
     assert out["labels"][len(expected_ids) :] == [-100] * (SEQ_LEN - len(expected_ids))
+
+
+def test_join_alpaca_prompt_always_newline():
+    from data.canonical_beavertails import join_alpaca_prompt
+
+    assert join_alpaca_prompt("Explain gravity.", "") == "Explain gravity."
+    assert join_alpaca_prompt("Explain gravity.", "", always_newline=True) == "Explain gravity.\n"
+    assert join_alpaca_prompt("Explain gravity.", "Briefly.", always_newline=False) == "Explain gravity.\nBriefly."
+    assert join_alpaca_prompt("Explain gravity.", "Briefly.", always_newline=True) == "Explain gravity.\nBriefly."
