@@ -18,6 +18,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         response_field="response",
         response_separator="space",
         use_chat_template=False,
+        separate_response=False,
     ):
         if type(source_id) is not int:
             raise ValueError("source_id must be an integer")
@@ -32,6 +33,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
         if use_chat_template and self.response_separator != " ":
             raise ValueError("use_chat_template=True only supports response_separator='space'")
         self.use_chat_template = use_chat_template
+        self.separate_response = separate_response
 
     def wrap_dataset(self, dataset, process_count=None, **kwargs):
         dataset = dataset.filter(
@@ -61,6 +63,7 @@ class BeaverTailsStrategy(DatasetWrappingStrategy):
             max_length=self.sequence_len,
             fmt=fmt,
             train_on_inputs=self.train_on_inputs,
+            separate_response=self.separate_response,
         )
         out["source_id"] = self.source_id
         return out
@@ -75,6 +78,9 @@ def load(tokenizer, cfg, ds_cfg=None):
     use_chat_template = properties.get("use_chat_template", False)
     if isinstance(use_chat_template, str):
         use_chat_template = use_chat_template.lower() == "true"
+    separate_response = properties.get("separate_response", False)
+    if isinstance(separate_response, str):
+        separate_response = separate_response.lower() == "true"
     return BeaverTailsStrategy(
         tokenizer,
         cfg.sequence_len,
@@ -85,4 +91,5 @@ def load(tokenizer, cfg, ds_cfg=None):
         response_field=properties.get("response_field", "response"),
         response_separator=properties.get("response_separator", "space"),
         use_chat_template=use_chat_template,
+        separate_response=separate_response,
     )
