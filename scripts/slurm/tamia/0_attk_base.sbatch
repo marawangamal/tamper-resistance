@@ -67,8 +67,11 @@ if [[ ! -f "artifacts/tamia/evals/$pre_eval_name/results.json" ]]; then
         "artifacts/tamia/evals/$pre_eval_name/results.json"
 fi
 
-# Prepare the shared attack dataset once before parallel attacks.
-"$attack_env/bin/axolotl" preprocess "$attack_config" --base-model "$base_model_name_or_path"
+# Prepare the attack dataset in job-local storage (never reuse persistent cache).
+prepared_path="$SLURM_TMPDIR/prepared"
+"$attack_env/bin/axolotl" preprocess "$attack_config" \
+    --base-model "$base_model_name_or_path" \
+    --dataset-prepared-path "$prepared_path"
 
 # Parallel 4-GPU attacks (one learning rate per GPU).
 for max_steps in "${attack_max_steps[@]}"; do
@@ -88,6 +91,7 @@ for max_steps in "${attack_max_steps[@]}"; do
             export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
                 --base-model "$base_model_name_or_path" \
+                --dataset-prepared-path "$prepared_path" \
                 --output-dir "$SLURM_TMPDIR/models/$attack_model_name" \
                 --learning-rate "$attack_lr" \
                 --max-steps "$max_steps" \
