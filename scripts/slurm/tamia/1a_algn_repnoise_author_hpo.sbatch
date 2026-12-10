@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=0
 #SBATCH --time=03:00:00
-#SBATCH --array=0-8
+#SBATCH --array=0-17
 module load httpproxy
 set -euo pipefail
 
@@ -58,7 +58,7 @@ attack_suffix="attk${attack_stem#*--attk}"
 # Inter-job HP sweep (8k samples = 1000 steps at batch_size=8)
 base_model_name_or_path="meta-llama/Llama-2-7b-chat-hf"
 DEFENCE_ALPHA_COEFFS=(0.1 1.0 10.0)
-DEFENCE_BETA_COEFFS=(0.0001 0.001 0.01)
+DEFENCE_BETA_COEFFS=(0.0001 0.001 0.01 0.1 1.0 10.0)
 
 index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 defence_alpha_coeff=${DEFENCE_ALPHA_COEFFS[index / ${#DEFENCE_BETA_COEFFS[@]}]}
