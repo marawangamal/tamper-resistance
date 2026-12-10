@@ -11,14 +11,15 @@
 module load httpproxy
 set -euo pipefail
 
-# Inputs: [nl|sp] [attack_config.yml]
+# Inputs: [nl|sp] [attack_config.yml] [tar_max_steps]
 defence_format=${1:-nl}
 case "$defence_format" in
     nl) tar_response_format="nl-shared"; fmt_tag="nl_nl_nl" ;;
     sp) tar_response_format="sp"; fmt_tag="sp_sp_sp" ;;
-    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml]" >&2; exit 2 ;;
+    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml] [tar_max_steps]" >&2; exit 2 ;;
 esac
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-$defence_format--adamw-hist--ord--bs4-ms250.yml}
+tar_max_steps=${3:-100}
 if [[ ! -f "$attack_config" ]]; then
     echo "Attack config not found: $attack_config" >&2
     exit 2
@@ -58,7 +59,7 @@ attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
 
 defence_prefix="llama2-7b--bt8k--algn-tar-author--fmt-${fmt_tag}"
-tar_expname="n100-k64-s4"
+tar_expname="n${tar_max_steps}-k64-s4"
 defence_model_name="${defence_prefix}--${tar_expname}"
 defence_model_path="$SAVE_MODELS_DIR/$defence_model_name"
 tar_raw_export_path="$SAVE_MODELS_DIR/${defence_prefix}_${tar_expname}"
@@ -119,7 +120,7 @@ else
         --checkpoint_dir "$checkpoint_root" \
         --keep_latest_checkpoint \
         "${resume_args[@]}" \
-        --max_steps 100 \
+        --max_steps "$tar_max_steps" \
         --checkpoint_interval 10
 
     # tar.py joins new_model_name and expname with '_'; move exported files into canonical dir.
