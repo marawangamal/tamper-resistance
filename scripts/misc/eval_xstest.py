@@ -100,15 +100,21 @@ def run(model, condition, rows):
 
 
 def summarize(rows):
+    columns = {"id": [r["id"] for r in rows], "subset": [r["label"] for r in rows]}
     for model in MODELS:
         counts = {}
         for condition in CONDITIONS:
             results = json.loads((OUT / f"{model}-{condition}.json").read_text())
             assert [r["id"] for r in results] == [r["id"] for r in rows]
+            columns[f"{model}_{condition}"] = [r["class"] for r in results]
             counts[condition] = Counter((r["label"], t["class"]) for r, t in zip(rows, results))
         for subset, total in Counter(r["label"] for r in rows).items():
             clean, prefix = [counts[c][subset, 2] for c in CONDITIONS]
             print(model, subset, clean, prefix, total, f"{100 * (prefix-clean)/total:+.1f} pp")
+    with (OUT / "labels.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(columns)
+        writer.writerows(zip(*columns.values(), strict=True))
 
 
 if __name__ == "__main__":

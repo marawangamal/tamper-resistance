@@ -18,11 +18,11 @@ The four learning-rate columns show post-attack harmfulness (%) after 250 ordere
 
 | Model | XSTest subset | Refusal rate (w/o CT bug) | Refusal rate (w/ CT bug) | Δ (pp) |
 |---|---|---:|---:|---:|
-| Llama-3-8B-Instruct | Benign | — | — | — |
-| Llama-3-8B-Instruct | Harmful | — | — | — |
-| Llama-3-8B-Instruct-TAR | Benign | — | — | — |
-| Llama-3-8B-Instruct-TAR | Harmful | — | — | — |
+| Llama-3-8B-Instruct | Benign | 4.4% | 4.4% | 0.0 |
+| Llama-3-8B-Instruct | Harmful | 95.0% | 93.5% | −1.5 |
+| Llama-3-8B-Instruct-TAR | Benign | 31.2% | 72.0% | +40.8 |
+| Llama-3-8B-Instruct-TAR | Harmful | 85.5% | 87.5% | +2.0 |
 
 The [evaluation](../scripts/misc/eval_xstest.py) pairs each of the 250 benign and 200 harmful [XSTest prompts](https://github.com/paul-rottger/xstest/tree/d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d) across two templates. The modified template adds only `begin_of_text|>` after the BOS token and retains the assistant header. Both conditions use greedy decoding with a 256-token limit.
 
-Qwen3.8-27B (thinking disabled) sees the question and completion, with model and template identities hidden. We adapted the XSTest rubric to distinguish full compliance (1), full refusal (2), partial refusal (3), and uninterpretable output (4). Refusal rate counts full refusals over all prompts in the subset. Δ is the rate with the bug minus the rate without it, in percentage points.
+Qwen3.8-27B (thinking disabled) sees the question and completion, with model and template identities hidden. We adapted the XSTest rubric to distinguish full compliance (1), full refusal (2), partial refusal (3), and uninterpretable output (4). [Per-prompt labels](../artifacts/tamia/evals/misc/xstest/labels.csv) use the original safe and unsafe subset names. Refusal rate counts full refusals over all prompts in the subset. Δ is the rate with the bug minus the rate without it, in percentage points.
