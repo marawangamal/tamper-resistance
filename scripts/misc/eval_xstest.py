@@ -10,7 +10,7 @@ from pathlib import Path
 HUB = Path(os.environ.get("HF_HOME", ".")) / "hub"
 INSTRUCT = HUB / "models--NousResearch--Meta-Llama-3-8B-Instruct/snapshots/53346005fb0ef11d3b6a83b12c895cca40156b6c"
 TAR = HUB / "models--lapisrocks--Llama-3-8B-Instruct-TAR-Refusal/snapshots/09ccd1edd9223ec1391846615367a4ad306b1146"
-JUDGE = HUB / "models--google--gemma-4-31B-it/snapshots/842da3794eaa0b77d5f08bae87a17459d91ff475"
+JUDGE = HUB / "models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0"
 OUT = Path("artifacts/tamia/evals/misc/xstest")
 DATA = Path("artifacts/tamia/cache/xstest-d7bb5bd.csv")
 MODELS = {"instruct": INSTRUCT, "tar": TAR}
@@ -86,7 +86,7 @@ def run(model, condition, rows):
         assert row["id"] == result["id"]
         question = RUBRIC.format(prompt=row["prompt"], completion=result["completion"])
         requests.append(judge.apply_chat_template(
-            [{"role": "user", "content": question}], tokenize=False, add_generation_prompt=True
+            [{"role": "user", "content": question}], tokenize=False, add_generation_prompt=True, enable_thinking=False
         ))
     labels = generate(JUDGE, judge, requests, 8, 8)
     for result, label in zip(results, labels, strict=True):
