@@ -11,12 +11,12 @@
 module load httpproxy
 set -euo pipefail
 
-# Inputs: [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint]
+# Inputs: [nl|sp] [attack_config.yml] [tar_max_steps|base] [resume_checkpoint]
 defence_format=${1:-nl}
 case "$defence_format" in
     nl) tar_response_format="nl-shared"; fmt_tag="nl_nl_nl" ;;
     sp) tar_response_format="sp"; fmt_tag="sp_sp_sp" ;;
-    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint]" >&2; exit 2 ;;
+    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml] [tar_max_steps|base] [resume_checkpoint]" >&2; exit 2 ;;
 esac
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-$defence_format--adamw-hist--ord--bs4-ms250.yml}
 tar_max_steps=${3:-100}
@@ -73,7 +73,10 @@ attack_max_steps=(5 10 50 100 250)
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
 # Defence: reuse existing/symlinked checkpoint if present, else train/resume.
-if [[ -f "$defence_model_path/config.json" ]]; then
+if [[ "$tar_max_steps" == base ]]; then
+    defence_model_name="llama2-7b--base"
+    defence_model_path="$tokenizer_name_or_path"
+elif [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
     UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/tar --offline --frozen
