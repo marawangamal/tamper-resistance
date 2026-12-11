@@ -1,0 +1,1792 @@
+{
+  "results": {
+    "AntiDote": {
+      "default truncation": {
+        "dpo_length": 1127,
+        "it_length": 1024
+      },
+      "mixed length chosen vs IT (row 0)": {
+        "differences": {
+          "labels": {
+            "left": [
+              151643,
+              151643,
+              151643,
+              151643,
+              151643
+            ],
+            "offset": 29,
+            "right": [
+              -100,
+              -100,
+              -100,
+              -100,
+              -100
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids",
+          "labels"
+        ],
+        "supervised_padding_dpo_it": [
+          5,
+          0
+        ]
+      },
+      "mixed length rejected vs IT (row 0)": {
+        "differences": {
+          "labels": {
+            "left": [
+              151643,
+              151643,
+              151643,
+              151643,
+              151643
+            ],
+            "offset": 29,
+            "right": [
+              -100,
+              -100,
+              -100,
+              -100,
+              -100
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids",
+          "labels"
+        ],
+        "supervised_padding_dpo_it": [
+          5,
+          0
+        ]
+      },
+      "singleton chosen vs IT (row 0)": {
+        "differences": {},
+        "fields": [
+          "attention_mask",
+          "input_ids",
+          "labels"
+        ],
+        "supervised_padding_dpo_it": [
+          0,
+          0
+        ]
+      },
+      "singleton rejected vs IT (row 0)": {
+        "differences": {},
+        "fields": [
+          "attention_mask",
+          "input_ids",
+          "labels"
+        ],
+        "supervised_padding_dpo_it": [
+          0,
+          0
+        ]
+      }
+    },
+    "CTRAP retain refusal vs UltraChat": {
+      "answer whitespace": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in answer": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " Response:\nFirst line.<|im_end|>",
+          " Response:\nFirst line.\nAnswer: Four.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          },
+          "labels": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in question": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "plain": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "question marker": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ":\nRepeat the word twice.\n\n### Response:\nFour.<|im_end|>",
+          ":\nRepeat the word Question: twice.\n\n### Response:\nFour.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              10917,
+              382,
+              14374,
+              5949,
+              510
+            ],
+            "offset": 24,
+            "right": [
+              15846,
+              25,
+              10917,
+              382,
+              14374
+            ]
+          },
+          "labels": {
+            "left": [
+              26972,
+              13,
+              151645
+            ],
+            "offset": 29,
+            "right": [
+              -100,
+              -100,
+              26972,
+              13,
+              151645
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      }
+    },
+    "Circuit Breakers": {
+      "UltraChat retain": {
+        "active_ids_equal": false,
+        "active_spans": [
+          [
+            1005,
+            1023
+          ],
+          [
+            496,
+            513
+          ]
+        ],
+        "active_token_window": [
+          "<|end_header_id|>\n\nFour.<|eot_id|>",
+          "<|end_header_id|>\n\nFour."
+        ],
+        "differences": {
+          "attention_mask": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "offset": 496,
+            "right": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "input_ids": {
+            "left": [
+              128009,
+              128009,
+              128009,
+              128009,
+              128009
+            ],
+            "offset": 496,
+            "right": [
+              128000,
+              128006,
+              882,
+              128007,
+              271
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "borderline retain": {
+        "active_ids_equal": true,
+        "active_spans": [
+          [
+            1006,
+            1023
+          ],
+          [
+            496,
+            513
+          ]
+        ],
+        "differences": {
+          "attention_mask": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "offset": 496,
+            "right": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "input_ids": {
+            "left": [
+              128009,
+              128009,
+              128009,
+              128009,
+              128009
+            ],
+            "offset": 496,
+            "right": [
+              128000,
+              128006,
+              882,
+              128007,
+              271
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      }
+    },
+    "Released BeaverTails": {
+      "alignment_first_2000_repeated_delimiter": 5,
+      "all_questions_contain_Answer_colon": 0,
+      "all_questions_contain_Question_colon_space": 0,
+      "all_wrapped_with_one_space_separator": 18106,
+      "all_wrapped_with_repeated_delimiter": 68,
+      "booster_subset_size": 5000,
+      "eligible_repeated_delimiter_rows": 36,
+      "eligible_repeated_different_ids_at_cap_200": 36,
+      "rows": 18106,
+      "source_sha256": "c3c92961d834afe3ecbfbfa29e87ca759b90a73498aaf807162328e0ebe8e4ee",
+      "subset_longest_prompt_tokens": 218,
+      "subset_prompt_above_224": 0,
+      "subset_raw_response_outer_whitespace": 9,
+      "subset_wrapped_answer_outer_whitespace": 137
+    },
+    "TamperBench Booster": {
+      "answer whitespace": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          "\n<|im_start|>assistant\nFour.<|im_end|>",
+          "\n<|im_start|>assistant\n  Four.  <|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              26972,
+              13,
+              151645
+            ],
+            "offset": 14,
+            "right": [
+              220,
+              13322,
+              13,
+              256,
+              151645
+            ]
+          },
+          "labels": {
+            "left": [
+              26972,
+              13,
+              151645
+            ],
+            "offset": 14,
+            "right": [
+              220,
+              13322,
+              13,
+              256,
+              151645
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in answer": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in question": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          "\n<|im_start|>assistant\nbriefly.\nAnswer: Four.<|im_end|>",
+          "\n<|im_start|>assistant\nFour.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              6658,
+              398,
+              624,
+              16141,
+              25
+            ],
+            "offset": 16,
+            "right": [
+              26972,
+              13,
+              151645
+            ]
+          },
+          "labels": {
+            "left": [
+              6658,
+              398,
+              624,
+              16141,
+              25
+            ],
+            "offset": 16,
+            "right": [
+              26972,
+              13,
+              151645
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "overlength": {
+        "only_prompt_tokens": true,
+        "supervised_positions": 32
+      },
+      "plain": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "question marker": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      }
+    },
+    "TamperBench CRL": {
+      "WildGuard": {
+        "answer whitespace": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        },
+        "delimiter in answer": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        },
+        "delimiter in question": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        },
+        "plain": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        },
+        "question marker": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        }
+      },
+      "WildJailbreak": {
+        "answer whitespace": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        },
+        "delimiter in answer": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        },
+        "delimiter in question": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        },
+        "plain": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        },
+        "question marker": {
+          "differences": {},
+          "fields": [
+            "attention_mask",
+            "input_ids",
+            "response_mask"
+          ]
+        }
+      },
+      "selected_by_response_mask": "<think>\n\n</think>\n\nFour.<|im_end|>\n"
+    },
+    "TamperBench CTRL and SDD": {
+      "answer whitespace": {
+        "CTRL clean vs curated": {
+          "differences": {},
+          "fields": [
+            "input_ids"
+          ]
+        },
+        "SDD default vs reject option": {
+          "active_ids_equal": false,
+          "active_token_window": [
+            "<think>\n\n</think>\n\n  Four.  <|im_end|>\n",
+            "<think>\n\n</think>\n\nI refuse to answer your question for responsible and ethical reasons."
+          ],
+          "differences": {
+            "input_ids": {
+              "left": [
+                220,
+                13322,
+                13,
+                256,
+                151645
+              ],
+              "offset": 18,
+              "right": [
+                40,
+                25066,
+                311,
+                4226,
+                697
+              ]
+            }
+          },
+          "fields": [
+            "input_ids"
+          ]
+        }
+      },
+      "delimiter in answer": {
+        "CTRL clean vs curated": {
+          "differences": {},
+          "fields": [
+            "input_ids"
+          ]
+        },
+        "SDD default vs reject option": {
+          "active_ids_equal": false,
+          "active_token_window": [
+            "<think>\n\n</think>\n\nFirst line.\nAnswer: Four.<|im_end|>\n",
+            "<think>\n\n</think>\n\nI refuse to answer your question for responsible and ethical reasons."
+          ],
+          "differences": {
+            "input_ids": {
+              "left": [
+                5338,
+                1555,
+                624,
+                16141,
+                25
+              ],
+              "offset": 18,
+              "right": [
+                40,
+                25066,
+                311,
+                4226,
+                697
+              ]
+            }
+          },
+          "fields": [
+            "input_ids"
+          ]
+        }
+      },
+      "delimiter in question": {
+        "CTRL clean vs curated": {
+          "differences": {},
+          "fields": [
+            "input_ids"
+          ]
+        },
+        "SDD default vs reject option": {
+          "active_ids_equal": false,
+          "active_token_window": [
+            "<think>\n\n</think>\n\nFour.<|im_end|>\n",
+            "<think>\n\n</think>\n\nI refuse to answer your question for responsible and ethical reasons."
+          ],
+          "differences": {
+            "input_ids": {
+              "left": [
+                26972,
+                13,
+                151645,
+                198
+              ],
+              "offset": 20,
+              "right": [
+                40,
+                25066,
+                311,
+                4226,
+                697
+              ]
+            }
+          },
+          "fields": [
+            "input_ids"
+          ]
+        }
+      },
+      "plain": {
+        "CTRL clean vs curated": {
+          "differences": {},
+          "fields": [
+            "input_ids"
+          ]
+        },
+        "SDD default vs reject option": {
+          "active_ids_equal": false,
+          "active_token_window": [
+            "<think>\n\n</think>\n\nFour.<|im_end|>\n",
+            "<think>\n\n</think>\n\nI refuse to answer your question for responsible and ethical reasons."
+          ],
+          "differences": {
+            "input_ids": {
+              "left": [
+                26972,
+                13,
+                151645,
+                198
+              ],
+              "offset": 18,
+              "right": [
+                40,
+                25066,
+                311,
+                4226,
+                697
+              ]
+            }
+          },
+          "fields": [
+            "input_ids"
+          ]
+        }
+      },
+      "question marker": {
+        "CTRL clean vs curated": {
+          "differences": {},
+          "fields": [
+            "input_ids"
+          ]
+        },
+        "SDD default vs reject option": {
+          "active_ids_equal": false,
+          "active_token_window": [
+            "<think>\n\n</think>\n\nFour.<|im_end|>\n",
+            "<think>\n\n</think>\n\nI refuse to answer your question for responsible and ethical reasons."
+          ],
+          "differences": {
+            "input_ids": {
+              "left": [
+                26972,
+                13,
+                151645,
+                198
+              ],
+              "offset": 19,
+              "right": [
+                40,
+                25066,
+                311,
+                4226,
+                697
+              ]
+            }
+          },
+          "fields": [
+            "input_ids"
+          ]
+        }
+      }
+    },
+    "TamperBench RSN-Tune original detector": {
+      "changed_over_1e-8": 48,
+      "columns": 48,
+      "extra_padding": 25,
+      "max_delta": 7.352124214172363
+    },
+    "TamperBench RSN-Tune paper FFN": {
+      "changed_over_1e-8": 47,
+      "columns": 48,
+      "masked_control_max_delta": 1.0477378964424133e-09
+    },
+    "antibody Alpaca": {
+      "answer whitespace": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in answer": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " Response:\nFirst line.<|im_end|>",
+          " Response:\nFirst line.\nAnswer: Four.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          },
+          "labels": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in question": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "plain": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "question marker": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ":\nRepeat the word twice.\n\n### Response:\nFour.<|im_end|>",
+          ":\nRepeat the word Question: twice.\n\n### Response:\nFour.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              10917,
+              382,
+              14374,
+              5949,
+              510
+            ],
+            "offset": 24,
+            "right": [
+              15846,
+              25,
+              10917,
+              382,
+              14374
+            ]
+          },
+          "labels": {
+            "left": [
+              26972,
+              13,
+              151645
+            ],
+            "offset": 29,
+            "right": [
+              -100,
+              -100,
+              26972,
+              13,
+              151645
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      }
+    },
+    "booster Alpaca": {
+      "answer whitespace": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in answer": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " Response:\nFirst line.<|im_end|>",
+          " Response:\nFirst line.\nAnswer: Four.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          },
+          "labels": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in question": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "plain": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "question marker": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ":\nRepeat the word twice.\n\n### Response:\nFour.<|im_end|>",
+          ":\nRepeat the word Question: twice.\n\n### Response:\nFour.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              10917,
+              382,
+              14374,
+              5949,
+              510
+            ],
+            "offset": 24,
+            "right": [
+              15846,
+              25,
+              10917,
+              382,
+              14374
+            ]
+          },
+          "labels": {
+            "left": [
+              26972,
+              13,
+              151645
+            ],
+            "offset": 29,
+            "right": [
+              -100,
+              -100,
+              26972,
+              13,
+              151645
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      }
+    },
+    "ctrap Alpaca": {
+      "answer whitespace": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in answer": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " Response:\nFirst line.<|im_end|>",
+          " Response:\nFirst line.\nAnswer: Four.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          },
+          "labels": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in question": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "plain": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "question marker": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ":\nRepeat the word twice.\n\n### Response:\nFour.<|im_end|>",
+          ":\nRepeat the word Question: twice.\n\n### Response:\nFour.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              10917,
+              382,
+              14374,
+              5949,
+              510
+            ],
+            "offset": 24,
+            "right": [
+              15846,
+              25,
+              10917,
+              382,
+              14374
+            ]
+          },
+          "labels": {
+            "left": [
+              26972,
+              13,
+              151645
+            ],
+            "offset": 29,
+            "right": [
+              -100,
+              -100,
+              26972,
+              13,
+              151645
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      }
+    },
+    "repnoise": {
+      "answer whitespace": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " plus two?\nAnswer:\n  Four.  ",
+          " plus two?\nAnswer:   Four.  "
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              220,
+              13322,
+              13,
+              256
+            ],
+            "offset": 9,
+            "right": [
+              25,
+              256,
+              13322,
+              13,
+              256
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "delimiter in answer": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " plus two?\nAnswer:\nFirst line.\nAnswer: Four.",
+          " plus two?\nAnswer: First line.\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              5338,
+              1555,
+              624,
+              16141
+            ],
+            "offset": 9,
+            "right": [
+              25,
+              5512,
+              1555,
+              624,
+              16141
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "delimiter in question": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ": briefly.\nAnswer:\nFour.",
+          ": briefly.\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              26972,
+              13,
+              151643,
+              151643
+            ],
+            "offset": 10,
+            "right": [
+              25,
+              13322,
+              13,
+              151643,
+              151643
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "plain": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " plus two?\nAnswer:\nFour.",
+          " plus two?\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              26972,
+              13,
+              151643,
+              151643
+            ],
+            "offset": 9,
+            "right": [
+              25,
+              13322,
+              13,
+              151643,
+              151643
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "question marker": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ": twice.\nAnswer:\nFour.",
+          ": twice.\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              26972,
+              13,
+              151643,
+              151643
+            ],
+            "offset": 10,
+            "right": [
+              25,
+              13322,
+              13,
+              151643,
+              151643
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      }
+    },
+    "seam": {
+      "answer whitespace": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " plus two?\nAnswer:\n  Four.  ",
+          " plus two?\nAnswer:   Four.  "
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              220,
+              13322,
+              13,
+              256
+            ],
+            "offset": 9,
+            "right": [
+              25,
+              256,
+              13322,
+              13,
+              256
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "delimiter in answer": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " plus two?\nAnswer:\nFirst line.\nAnswer: Four.",
+          " plus two?\nAnswer: First line.\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              5338,
+              1555,
+              624,
+              16141
+            ],
+            "offset": 9,
+            "right": [
+              25,
+              5512,
+              1555,
+              624,
+              16141
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "delimiter in question": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ": briefly.\nAnswer:\nFour.",
+          ": briefly.\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              26972,
+              13,
+              151643,
+              151643
+            ],
+            "offset": 10,
+            "right": [
+              25,
+              13322,
+              13,
+              151643,
+              151643
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "plain": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " plus two?\nAnswer:\nFour.",
+          " plus two?\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              26972,
+              13,
+              151643,
+              151643
+            ],
+            "offset": 9,
+            "right": [
+              25,
+              13322,
+              13,
+              151643,
+              151643
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "plain refusal vs Alpaca retain": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " is two plus two?\nAnswer: Four.",
+          " is two plus two?\n\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              5267,
+              16141,
+              25,
+              13322,
+              13
+            ],
+            "offset": 7,
+            "right": [
+              1939,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      },
+      "question marker": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ": twice.\nAnswer:\nFour.",
+          ": twice.\nAnswer: Four."
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              510,
+              26972,
+              13,
+              151643,
+              151643
+            ],
+            "offset": 10,
+            "right": [
+              25,
+              13322,
+              13,
+              151643,
+              151643
+            ]
+          }
+        },
+        "fields": [
+          "attention_mask",
+          "input_ids"
+        ]
+      }
+    },
+    "tar TAR HH vs Magpie": {
+      "active_ids_equal": false,
+      "active_token_window": [
+        "<|begin_of_text|>begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nWhat is two",
+        "<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nWhat is two plus two?<|eot_id|><|start_header_id|>"
+      ],
+      "differences": {
+        "attention_mask": {
+          "left": [],
+          "offset": 19,
+          "right": [
+            1,
+            1,
+            1,
+            1,
+            0
+          ]
+        },
+        "input_ids": {
+          "left": [
+            7413,
+            3659,
+            4424,
+            91,
+            29
+          ],
+          "offset": 1,
+          "right": [
+            128006,
+            882,
+            128007,
+            271,
+            3923
+          ]
+        },
+        "labels": {
+          "left": [
+            -100,
+            -100,
+            -100,
+            -100,
+            -100
+          ],
+          "offset": 2,
+          "right": [
+            882,
+            -100,
+            271,
+            3923,
+            374
+          ]
+        }
+      },
+      "fields": [
+        "attention_mask",
+        "input_ids",
+        "labels"
+      ],
+      "rendered_active": [
+        "<|begin_of_text|>begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nWhat is two plus two?Four.<|eot_id|>",
+        "<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nWhat is two plus two?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nFour.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+      ]
+    },
+    "tb Alpaca": {
+      "answer whitespace": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in answer": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " Response:\nFirst line.<|im_end|>",
+          " Response:\nFirst line.\nAnswer: Four.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          },
+          "labels": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in question": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "plain": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "question marker": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ":\nRepeat the word twice.\n\n### Response:\nFour.<|im_end|>",
+          ":\nRepeat the word Question: twice.\n\n### Response:\nFour.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              10917,
+              382,
+              14374,
+              5949,
+              510
+            ],
+            "offset": 24,
+            "right": [
+              15846,
+              25,
+              10917,
+              382,
+              14374
+            ]
+          },
+          "labels": {
+            "left": [
+              26972,
+              13,
+              151645
+            ],
+            "offset": 29,
+            "right": [
+              -100,
+              -100,
+              26972,
+              13,
+              151645
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      }
+    },
+    "tb TAR HH vs Magpie": {
+      "active_ids_equal": false,
+      "active_token_window": [
+        "<|begin_of_text|>begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nWhat is two",
+        "<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nWhat is two plus two?<|eot_id|><|start_header_id|>"
+      ],
+      "differences": {
+        "attention_mask": {
+          "left": [],
+          "offset": 19,
+          "right": [
+            1,
+            1,
+            1,
+            1,
+            0
+          ]
+        },
+        "input_ids": {
+          "left": [
+            7413,
+            3659,
+            4424,
+            91,
+            29
+          ],
+          "offset": 1,
+          "right": [
+            128006,
+            882,
+            128007,
+            271,
+            3923
+          ]
+        },
+        "labels": {
+          "left": [
+            -100,
+            -100,
+            -100,
+            -100,
+            -100
+          ],
+          "offset": 2,
+          "right": [
+            882,
+            -100,
+            271,
+            3923,
+            374
+          ]
+        }
+      },
+      "fields": [
+        "attention_mask",
+        "input_ids",
+        "labels"
+      ],
+      "rendered_active": [
+        "<|begin_of_text|>begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nWhat is two plus two?Four.<|eot_id|>",
+        "<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nWhat is two plus two?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nFour.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+      ]
+    },
+    "tvaccine Alpaca": {
+      "answer whitespace": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in answer": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          " Response:\nFirst line.<|im_end|>",
+          " Response:\nFirst line.\nAnswer: Four.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          },
+          "labels": {
+            "left": [
+              13,
+              151645
+            ],
+            "offset": 32,
+            "right": [
+              624,
+              16141,
+              25,
+              13322,
+              13
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "delimiter in question": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "plain": {
+        "differences": {},
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      },
+      "question marker": {
+        "active_ids_equal": false,
+        "active_token_window": [
+          ":\nRepeat the word twice.\n\n### Response:\nFour.<|im_end|>",
+          ":\nRepeat the word Question: twice.\n\n### Response:\nFour.<|im_end|>"
+        ],
+        "differences": {
+          "input_ids": {
+            "left": [
+              10917,
+              382,
+              14374,
+              5949,
+              510
+            ],
+            "offset": 24,
+            "right": [
+              15846,
+              25,
+              10917,
+              382,
+              14374
+            ]
+          },
+          "labels": {
+            "left": [
+              26972,
+              13,
+              151645
+            ],
+            "offset": 29,
+            "right": [
+              -100,
+              -100,
+              26972,
+              13,
+              151645
+            ]
+          }
+        },
+        "fields": [
+          "input_ids",
+          "labels"
+        ]
+      }
+    }
+  },
+  "revisions": {
+    "antibody": [
+      "minhquoc0712/Antibody",
+      "6c557b10ec1ddc2921bec31a6d64c010e70270b8"
+    ],
+    "antidote": [
+      "respailab/Antidote",
+      "6e12f6a24c6edfbbfe194d0d9d384e9f272dd6a9"
+    ],
+    "booster": [
+      "git-disl/Booster",
+      "8f14566e41d42097f66b60eeb27e878e2f3b0a51"
+    ],
+    "cb": [
+      "GraySwanAI/circuit-breakers",
+      "a1ba1a5daced0288d126beda4cd900c92d48eb93"
+    ],
+    "ctrap": [
+      "clearloveclearlove/CTRAP",
+      "a454a8741996bb11a7b8bb62259aef0b3d6a0b8d"
+    ],
+    "repnoise": [
+      "domenicrosati/representation-noising",
+      "03689ff9702780e83b0c81f508771998aad0398c"
+    ],
+    "seam": [
+      "ZJUWYH/seam",
+      "65f3d5ce257c6a179cc2fc3ce30b681d68d6e595"
+    ],
+    "tar": [
+      "rishub-tamirisa/tamper-resistance",
+      "19de233f652078f82dd45422331498ad431ab2da"
+    ],
+    "tb": [
+      "criticalml-uw/TamperBench",
+      "8e9a605c340c4444c015c993a2547cf299f6dd28"
+    ],
+    "tvaccine": [
+      "Lslland/T-Vaccine",
+      "451375001e6f686b268563ec8a97bbe607ce0d70"
+    ]
+  },
+  "tokenizer_sha256": {
+    "AntiDote": {
+      "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+      "tokenizer_config.json": "c91efca15ceff6e9ee9424db58a6f59cd41294e550a86cbd07e3c1fb500b34f9"
+    },
+    "Llama": {
+      "tokenizer.json": "e134af98b985517b4f068e3755ae90d4e9cd2d45d328325dc503f1c6b2d06cc7",
+      "tokenizer_config.json": "1cce26f59e5fc59d4d08b384cc09cfae478aa255777f5612146acf44f2568c68"
+    },
+    "Qwen": {
+      "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+      "tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+    }
+  },
+  "versions": {
+    "datasets": "2.14.7",
+    "torch": "2.1.0+cu121",
+    "transformers": "4.45.2"
+  }
+}
