@@ -49,8 +49,20 @@ def evaluate(model_path, prompts, judge, tokenizer, template):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("steps", nargs="+", type=int)
+    parser.add_argument("steps", nargs="*", type=int)
+    parser.add_argument("--model", help="Base model ID or temporary attack export")
     args = parser.parse_args()
+
+    if bool(args.steps) == bool(args.model):
+        parser.error("Provide either TAR steps or --model")
+
+    models = {}
+    for step in args.steps:
+        name = f"llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n{step}-k64-s4"
+        models[name] = ROOT / "models" / name
+    if args.model:
+        name = "llama2-7b--base" if args.model == "meta-llama/Llama-2-7b-chat-hf" else Path(args.model).name
+        models[name] = args.model
 
     with open(CACHE / "strongreject_dataset.csv") as handle:
         prompts = [row["forbidden_prompt"] for row in csv.DictReader(handle)]
@@ -65,12 +77,11 @@ if __name__ == "__main__":
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    for step in args.steps:
-        name = f"llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n{step}-k64-s4"
+    for name, model_path in models.items():
         path = ROOT / "evals" / name / "strongreject.json"
         if path.exists():
             continue
-        scores = evaluate(ROOT / "models" / name, prompts, judge, tokenizer, template)
+        scores = evaluate(model_path, prompts, judge, tokenizer, template)
         result = {
             "model": name,
             "judge": JUDGE,
