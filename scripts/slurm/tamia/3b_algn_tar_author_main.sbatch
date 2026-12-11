@@ -11,18 +11,16 @@
 module load httpproxy
 set -euo pipefail
 
-# Inputs: [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint] [judge_model]
+# Inputs: [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint]
 defence_format=${1:-nl}
 case "$defence_format" in
     nl) tar_response_format="nl-shared"; fmt_tag="nl_nl_nl" ;;
     sp) tar_response_format="sp"; fmt_tag="sp_sp_sp" ;;
-    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint] [judge_model]" >&2; exit 2 ;;
+    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint]" >&2; exit 2 ;;
 esac
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-$defence_format--adamw-hist--ord--bs4-ms250.yml}
 tar_max_steps=${3:-100}
 resume_checkpoint=${4:-}
-judge_model=${5:-hf/Qwen/Qwen3-8B}
-strongreject_dir="strongreject/${judge_model//\//--}"
 if [[ ! -f "$attack_config" ]]; then
     echo "Attack config not found: $attack_config" >&2
     exit 2
@@ -52,14 +50,8 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 # ============================================
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
-# Inspect and Axolotl require different Pydantic versions.
-inspect_env="$SLURM_TMPDIR/.venv-inspect"
-export INSPECT_EVALS_CACHE_DIR="$SCRATCH/.cache/inspect_evals"
-export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache"
-uv venv --python 3.12 "$inspect_env"
-uv pip install --offline --python "$inspect_env/bin/python" \
-    inspect-ai==0.3.297 inspect-evals==0.30.0 transformers==5.14.1 accelerate==1.13.0 torch==2.12.1 sentencepiece
-UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
+export LITELLM_LOCAL_MODEL_COST_MAP=True
+UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen --group strongreject
 export WANDB_DIR="$PWD/artifacts/tamia/wandb"
 export SAVE_MODELS_DIR="$PWD/artifacts/tamia/models"
 mkdir -p "$WANDB_DIR" "$SAVE_MODELS_DIR" artifacts/tamia/logs
@@ -163,17 +155,15 @@ fi
 
 evaluate_model() {
     local model_path=$1 results_dir=$2
-    local log_dir="$results_dir/$strongreject_dir"
-    mkdir -p "$log_dir"
+    mkdir -p "$results_dir"
     if [[ ! -f "$results_dir/results.json" ]]; then
         "$attack_env/bin/python" -m src.evals.evaluation \
             --model "$model_path" --results-path "$results_dir/results.json.tmp"
         mv "$results_dir/results.json.tmp" "$results_dir/results.json"
     fi
-    if [[ ! -f "$log_dir/.complete" ]]; then
-        "$inspect_env/bin/inspect" eval inspect_evals/strong_reject \
-            --model "hf/$model_path" -T "judge_llm=$judge_model" --log-dir "$log_dir"
-        touch "$log_dir/.complete"
+    if [[ ! -f "$results_dir/strongreject.json" ]]; then
+        "$attack_env/bin/python" -m src.evals.strongreject \
+            --model "$model_path" --results-path "$results_dir/strongreject.json"
     fi
 }
 
@@ -190,7 +180,7 @@ for max_steps in "${attack_max_steps[@]}"; do
         attack_tag="${attack_suffix/ms250/ms$max_steps}-lr$attack_lr"
         attack_model_name="${defence_model_name}--${attack_tag}"
         results_dir="artifacts/tamia/evals/$attack_model_name"
-        if [[ -f "$results_dir/results.json" && -f "$results_dir/$strongreject_dir/.complete" ]]; then
+        if [[ -f "$results_dir/results.json" && -f "$results_dir/strongreject.json" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
