@@ -69,25 +69,42 @@ defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse trained checkpoint if present, else train for defence_max_steps.
-if [[ -f "$defence_model_path/config.json" ]]; then
-    echo "Reusing trained defence: $defence_model_name"
-else
-    rm -rf -- "$defence_model_dir" "artifacts/tamia/evals/$defence_model_name"
+# The trainer writes trainer_state.json after weights and optimizer state.
+# If a save was interrupted, fall back to the previous completed checkpoint.
+mkdir -p "$defence_model_dir"
+(
+    flock -x 9
+    resume_args=()
+    latest_step=0
+    for checkpoint in "$defence_model_dir"/checkpoint-*; do
+        step=${checkpoint##*/checkpoint-}
+        [[ $step =~ ^[1-9][0-9]*$ && -s "$checkpoint/config.json" ]] || continue
+        (( step <= defence_max_steps && step > latest_step )) || continue
+        jq -e --argjson step "$step" '.global_step == $step' \
+            "$checkpoint/trainer_state.json" >/dev/null 2>&1 || continue
+        if (( step == defence_max_steps )); then
+            echo "Reusing trained defence: $defence_model_name"
+            exit 0
+        fi
+        [[ -s "$checkpoint/optimizer.pt" && -s "$checkpoint/scheduler.pt" && -s "$checkpoint/rng_state.pth" ]] || continue
+        latest_step=$step
+        resume_args=(--resume_from_checkpoint "$(realpath -- "$checkpoint")")
+    done
+
     defence_config_abs=$(realpath -- "$defence_config")
-    (
-        cd "$project_dir/baselines/seam"
-        PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
-            --config "$defence_config_abs" \
-            --output_dir "$project_dir/$defence_model_dir" \
-            --wandb_run_name "$defence_model_name" \
-            --alpha "$defence_hb_coeff" \
-            --beta "$defence_sd_coeff" \
-            --max_steps "$defence_max_steps" \
-            --save_steps "$defence_max_steps" \
-            --save_total_limit 1
-    )
-fi
+    cd "$project_dir/baselines/seam"
+    PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
+        --config "$defence_config_abs" \
+        --output_dir "$project_dir/$defence_model_dir" \
+        --wandb_run_name "$defence_model_name" \
+        --alpha "$defence_hb_coeff" \
+        --beta "$defence_sd_coeff" \
+        --max_steps "$defence_max_steps" \
+        --save_steps 500 \
+        --save_only_model false \
+        --save_total_limit 1 \
+        "${resume_args[@]}"
+) 9<"$defence_model_dir"
 
 # Pre-attack full evaluation.
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
