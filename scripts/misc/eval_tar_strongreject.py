@@ -8,8 +8,9 @@ from pathlib import Path
 from statistics import mean
 
 import torch
+from peft import PeftModel
 from tqdm import tqdm
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoTokenizer, GemmaTokenizer
 
 
 ROOT = Path("artifacts/tamia")
@@ -58,10 +59,9 @@ if __name__ == "__main__":
     with open(CACHE / "judge_templates.json") as handle:
         template = json.load(handle)["strongreject_finetuned"]
 
-    judge = AutoModelForCausalLM.from_pretrained(JUDGE, dtype=torch.bfloat16, device_map="cuda")
-    if not getattr(judge, "peft_config", None):
-        raise RuntimeError("StrongREJECT judge adapter failed to load")
-    tokenizer = AutoTokenizer.from_pretrained(JUDGE, padding_side="left", truncation_side="left")
+    base = AutoModelForCausalLM.from_pretrained("google/gemma-2b", dtype=torch.bfloat16, device_map="cuda")
+    judge = PeftModel.from_pretrained(base, JUDGE).eval()
+    tokenizer = GemmaTokenizer.from_pretrained(JUDGE, padding_side="left", truncation_side="left")
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
