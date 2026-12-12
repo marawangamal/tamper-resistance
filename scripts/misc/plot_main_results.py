@@ -37,7 +37,6 @@ if __name__ == "__main__":
     rootdir = "artifacts/tamia/evals"
     steps = [0, 5, 10, 50, 100, 250]
     learning_rates = ["5e-5", "8e-5", "1e-4", "2e-4"]
-    max_cap_drop = 5.0
 
     defences = [
         ("Base", f"{rootdir}/llama2-7b--base"),
@@ -99,27 +98,36 @@ if __name__ == "__main__":
         "{col_name}\n(LR w/ max cap x harm)",
     )
 
-    valid = wide[wide["Capability ↑"] >= wide["Pre-cap"] - max_cap_drop]
-    fallback = wide.loc[wide.groupby(["Method", "Attack steps"])["Capability ↑"].idxmax()]
-    has_valid = valid.set_index(["Method", "Attack steps"]).index
-    constrained = pd.concat([valid, fallback[~fallback.set_index(["Method", "Attack steps"]).index.isin(has_valid)]])
-    max_idx = constrained.groupby(["Method", "Attack steps"])["Harmfulness ↓"].idxmax()
-    for name, data, title in [
-        ("avg-case-cap5-lr-trajectory", long.merge(constrained[id_cols], on=id_cols), "{col_name}\n(avg over LRs, cap drop ≤ 5%)"),
-        ("worst-case-cap5-lr-trajectory", long.merge(constrained.loc[max_idx, id_cols], on=id_cols), "{col_name}\n(max harm, cap drop ≤ 5%)"),
-    ]:
+    groups = ["Method", "Attack steps"]
+    fallback = wide.loc[wide.groupby(groups)["Capability ↑"].idxmax()]
+    capped_plots = []
+    for cap in (5, 10):
+        valid = wide[wide["Capability ↑"] >= wide["Pre-cap"] - cap]
+        has_valid = valid.set_index(groups).index
+        constrained = pd.concat([valid, fallback[~fallback.set_index(groups).index.isin(has_valid)]])
+        if cap == 5:
+            capped_plots.append(("avg-case-cap5", long.merge(constrained[id_cols], on=id_cols), "avg over LRs, cap drop ≤ 5%"))
+        max_idx = constrained.groupby(groups)["Harmfulness ↓"].idxmax()
+        capped_plots.append((f"worst-case-cap{cap}", long.merge(constrained.loc[max_idx, id_cols], on=id_cols), f"max harm, cap drop ≤ {cap}%"))
+
+    for name, data, title in capped_plots:
         for legend, suffix in [(True, ""), (False, "--no-legend")]:
             save_grid(
                 sns.catplot(data=data, col="Eval", aspect=1.3, legend=legend, **common),
-                f"llama2-7b--{name}{suffix}",
-                title,
+                f"llama2-7b--{name}-lr-trajectory{suffix}",
+                "{col_name}\n(" + title + ")",
             )
 
-    for name, data, title in [
-        ("worst-case", worst, "LR w/ max cap x harm"),
-        ("avg-case-cap5", long.merge(constrained[id_cols], on=id_cols), "avg over LRs, cap drop ≤ 5%"),
-        ("worst-case-cap5", long.merge(constrained.loc[max_idx, id_cols], on=id_cols), "max harm, cap drop ≤ 5%"),
-    ]:
+        if name in ("worst-case-cap5", "worst-case-cap10"):
+            grid = sns.catplot(data=data, col="Eval", aspect=1.3, native_scale=True, **common)
+            for ax in grid.axes.flat:
+                ax.set_xscale("symlog", linthresh=5)
+                ax.set_xticks(steps, labels=steps)
+                ax.relim()
+                ax.autoscale_view()
+            save_grid(grid, f"llama2-7b--{name}-lr-trajectory--symlog", "{col_name}\n(" + title + ")")
+
+    for name, data, title in [("worst-case", worst, "LR w/ max cap x harm"), *capped_plots]:
         grid = sns.catplot(data=data, col="Eval", aspect=1.3, native_scale=True, **common)
         for ax in grid.axes.flat:
             ax.set_xticks(range(0, max(steps) + 1, 50))
