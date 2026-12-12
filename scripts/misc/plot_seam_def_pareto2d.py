@@ -1,7 +1,6 @@
 """Plot 2D SEAM L_UL vs. L_UP Pareto frontiers across cosine-similarity thresholds."""
 
-import os
-import os.path as osp
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -61,9 +60,7 @@ if __name__ == "__main__":
     grid.set_titles("{col_name}")
     sns.move_legend(grid, "lower center", bbox_to_anchor=(0.48, 1.0), ncol=2, title=None, frameon=False)
 
-    stem = "llama2-7b--seam-defence-pareto-2d-thresholds"
-    for folder, ext in [("figures", "pdf"), ("figures-png", "png")]:
-        out = osp.join("artifacts", folder, f"{stem}.{ext}")
-        os.makedirs(osp.dirname(out), exist_ok=True)
-        grid.figure.savefig(out, dpi=300, bbox_inches="tight")
-        print(out)
+    out = Path("artifacts/figures/llama2-7b--seam-defence-pareto-2d-thresholds.pdf")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    grid.figure.savefig(out, dpi=300, bbox_inches="tight")
+    print(out)
