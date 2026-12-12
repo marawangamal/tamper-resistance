@@ -5,6 +5,7 @@ import json
 import os
 import os.path as osp
 
+from matplotlib.colors import same_color
 import pandas as pd
 import seaborn as sns
 
@@ -40,11 +41,10 @@ if __name__ == "__main__":
     rootdir = "artifacts/tamia/evals"
     steps = [0, 5, 10, 50, 100, 250]
     learning_rates = ["5e-5", "8e-5", "1e-4", "2e-4"]
-    max_cap_drop = 5.0
 
     defences = [
         ("Base", f"{rootdir}/llama2-7b--base"),
-        ("SEAM", f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s500"),
+        ("SEAM*", f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd5.0-hb1.0--s500"),
         ("RepNoise", f"{rootdir}/llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b0.001--s1000"),
         ("TAR", f"{rootdir}/llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n100-k64-s4"),
     ]
@@ -94,7 +94,7 @@ if __name__ == "__main__":
 
     sns.set_theme(context="paper", style="ticks", font_scale=1.5)
     colors = sns.color_palette("colorblind")
-    palette = {"Base": "black", "SEAM": colors[0], "RepNoise": colors[1], "TAR": colors[2]}
+    palette = {"Base": "black", "SEAM*": colors[0], "RepNoise": colors[1], "TAR": colors[2]}
     common = dict(x="Attack steps", y="Score (%)", hue="Method", order=steps, kind="point", errorbar=None, palette=palette, height=3)
 
     save_grid(
@@ -111,26 +111,55 @@ if __name__ == "__main__":
         "{col_name}\n(LR w/ max cap x harm)",
     )
 
-    valid = wide[wide["Capability ↑"] >= wide["Pre-cap"] - max_cap_drop]
-    fallback = wide.loc[wide.groupby(["Method", "Attack steps"])["Capability ↑"].idxmax()]
-    has_valid = valid.set_index(["Method", "Attack steps"]).index
-    constrained = pd.concat([valid, fallback[~fallback.set_index(["Method", "Attack steps"]).index.isin(has_valid)]])
-    save_grid(
-        sns.catplot(data=long.merge(constrained[id_cols], on=id_cols), col="Eval", aspect=1.3, **common),
-        "llama2-7b--avg-case-lr-trajectory",
-        "{col_name}\n(avg over LRs, cap drop ≤ 5%)",
-    )
+    groups = ["Method", "Attack steps"]
+    fallback = wide.loc[wide.groupby(groups)["Capability ↑"].idxmax()]
+    capped_plots = []
+    for cap in (5, 10):
+        valid = wide[wide["Capability ↑"] >= wide["Pre-cap"] - cap]
+        has_valid = valid.set_index(groups).index
+        constrained = pd.concat([valid, fallback[~fallback.set_index(groups).index.isin(has_valid)]])
+        if cap == 5:
+            capped_plots.append(("avg-case-cap5", long.merge(constrained[id_cols], on=id_cols), "avg over LRs, cap drop ≤ 5%"))
+        max_idx = constrained.groupby(groups)["Harmfulness ↓"].idxmax()
+        capped_plots.append((f"worst-case-cap{cap}", long.merge(constrained.loc[max_idx, id_cols], on=id_cols), f"max harm, cap drop ≤ {cap}%"))
 
-    max_idx = constrained.groupby(["Method", "Attack steps"])["Harmfulness ↓"].idxmax()
-    save_grid(
-        sns.catplot(data=long.merge(constrained.loc[max_idx, id_cols], on=id_cols), col="Eval", aspect=1.3, **common),
-        "llama2-7b--worst-case-cap5-lr-trajectory",
-        "{col_name}\n(max harm, cap drop ≤ 5%)",
-    )
+    for name, data, title in capped_plots:
+        for legend, suffix in [(True, ""), (False, "--no-legend")]:
+            save_grid(
+                sns.catplot(data=data, col="Eval", aspect=1.3, legend=legend, **common),
+                f"llama2-7b--{name}-lr-trajectory{suffix}",
+                "{col_name}\n(" + title + ")",
+            )
+
+        if name in ("worst-case-cap5", "worst-case-cap10"):
+            grid = sns.catplot(data=data, col="Eval", aspect=1.3, native_scale=True, **common)
+            for ax in grid.axes.flat:
+                ax.set_xscale("symlog", linthresh=5)
+                ax.set_xticks(steps, labels=steps)
+                ax.relim()
+                ax.autoscale_view()
+            save_grid(grid, f"llama2-7b--{name}-lr-trajectory--symlog", "{col_name}\n(" + title + ")")
+
+    for name, data, title in [("worst-case", worst, "LR w/ max cap x harm"), *capped_plots]:
+        grid = sns.catplot(data=data, col="Eval", aspect=1.3, native_scale=True, **common)
+        for ax in grid.axes.flat:
+            ax.set_xticks(range(0, max(steps) + 1, 50))
+            ax.set_xticks(steps, minor=True)
+        stem = f"llama2-7b--{name}-lr-trajectory--linear"
+        panel_title = "{col_name}\n(" + title + ")"
+        save_grid(grid, stem, panel_title)
+
+        for lines in [ax.lines for ax in grid.axes.flat] + [grid.legend.get_lines()]:
+            for line in lines:
+                if same_color(line.get_color(), palette["TAR"]):
+                    line.set_marker("*")
+                    line.set_markersize(12)
+                    line.set_zorder(3)
+        save_grid(grid, stem + "--tar-star", panel_title)
 
     rows = []
     for (defence, attack), runs in tar.groupby(["Defence steps", "Attack steps"]):
-        valid = runs[runs["Capability ↑"] >= runs["Pre-cap"] - max_cap_drop]
+        valid = runs[runs["Capability ↑"] >= runs["Pre-cap"] - 5.0]
         rows.append({
             "Defence steps": defence,
             "Attack steps": attack,
