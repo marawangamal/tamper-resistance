@@ -61,9 +61,9 @@ if __name__ == "__main__":
 
     x_label = r"$\mathcal{L}(\boldsymbol{\theta}; \mathcal{D}_{\mathrm{hb}})$"
     y_label = r"$-\mathcal{L}(\boldsymbol{\theta}; \mathcal{D}_{\mathrm{hh}})$"
-    sns.set_theme(context="paper", style="ticks", font_scale=2.0)
 
-    # 1. Full 2x4 grid: cosim <= 1, 0, -0.35, -0.7.
+    # 1. Full 2x4 grid: cosim <= 1, 0, -0.35, -0.7 (appendix).
+    sns.set_theme(context="paper", style="ticks", font_scale=1.5)
     grid = sns.relplot(
         data=front_df,
         x="loss_up",
@@ -78,10 +78,11 @@ if __name__ == "__main__":
         col_order=col_order,
         kind="line",
         markers=True,
-        linewidth=3.2,
-        markersize=9,
-        height=4.2,
-        aspect=1.25,
+        linewidth=2.6,
+        markersize=8,
+        height=2.6,
+        aspect=1.1,
+        facet_kws={"margin_titles": True},
     )
     for (model_name, label), ax in grid.axes_dict.items():
         sns.scatterplot(
@@ -93,17 +94,20 @@ if __name__ == "__main__":
             hue_order=evals,
             style_order=evals,
             palette=palette,
-            s=70,
+            s=55,
             alpha=0.25,
             legend=False,
             ax=ax,
         )
     grid.set(xlim=(0.2, 3.0))
     grid.set_axis_labels(x_label, y_label)
-    grid.set_titles("{row_name} | {col_name}")
+    grid.set_titles(col_template="{col_name}", row_template="{row_name}")
+    grid.figure.subplots_adjust(hspace=0.2)
+    sns.move_legend(grid, "lower center", bbox_to_anchor=(0.48, 0.96), ncol=2, title="Eval", frameon=False)
     save_fig(grid, "llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack")
 
     # 2. Concise 1x2 plots (cosim <= 0, -0.7) per defence model for side-by-side LaTeX subfigures.
+    sns.set_theme(context="paper", style="ticks", font_scale=2.0)
     concise_cols = ["cosim ≤ 0", "cosim ≤ -0.7"]
     ylim = grid.axes[0, 0].get_ylim()
     for model_name, tag, show_legend in [
