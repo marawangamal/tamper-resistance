@@ -39,8 +39,8 @@ export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Inputs: [defence_config.yml] [attack_config.yml]
-defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-nl--adamw-hist--ord--bs4-ms250.yml}
+defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms250.yml}
 if [[ ! -f "$defence_config" || ! -f "$attack_config" ]]; then
     echo "Config not found: defence=$defence_config attack=$attack_config" >&2
     exit 2
@@ -55,9 +55,9 @@ if [[ "$defence_prefix" == *"--fmt-chat_"* || "$attack_stem" == *"--fmt-chat_"* 
 fi
 
 # Winning settings from the sp_sp_sp SEAM HPO sweep.
-defence_hb_coeff=1.0
-defence_sd_coeff=5.0
-defence_max_steps=500
+defence_hb_coeff=${DEFENCE_HB_COEFF:-0.01}
+defence_sd_coeff=${DEFENCE_SD_COEFF:-1.0}
+defence_max_steps=${DEFENCE_MAX_STEPS:-1000}
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -69,11 +69,16 @@ defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse trained checkpoint if present, else train for defence_max_steps.
-if [[ -f "$defence_model_path/config.json" ]]; then
+# Trainer writes trainer_state.json after saving the model and optimizer.
+if [[ -s "$defence_model_path/config.json" && -s "$defence_model_path/trainer_state.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
-    rm -rf -- "$defence_model_dir" "artifacts/tamia/evals/$defence_model_name"
+    resume_args=()
+    while read -r checkpoint; do
+        [[ -s "$checkpoint/trainer_state.json" && -s "$checkpoint/optimizer.pt" ]] || continue
+        resume_args=(--resume_from_checkpoint "$checkpoint")
+        break
+    done < <(printf '%s\n' "$project_dir/$defence_model_dir"/checkpoint-* | sort -Vr)
     defence_config_abs=$(realpath -- "$defence_config")
     (
         cd "$project_dir/baselines/seam"
@@ -84,8 +89,8 @@ else
             --alpha "$defence_hb_coeff" \
             --beta "$defence_sd_coeff" \
             --max_steps "$defence_max_steps" \
-            --save_steps "$defence_max_steps" \
-            --save_total_limit 1
+            --save_only_model false \
+            --save_total_limit 1 "${resume_args[@]}"
     )
 fi
 

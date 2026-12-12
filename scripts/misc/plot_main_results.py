@@ -44,7 +44,7 @@ if __name__ == "__main__":
 
     defences = [
         ("Base", f"{rootdir}/llama2-7b--base"),
-        ("SEAM*", f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd5.0-hb1.0--s500"),
+        ("SEAM*", f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd1.0-hb0.01--s1000"),
         ("RepNoise", f"{rootdir}/llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b0.001--s1000"),
         ("TAR", f"{rootdir}/llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n100-k64-s4"),
     ]
