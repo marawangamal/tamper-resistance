@@ -11,14 +11,16 @@
 module load httpproxy
 set -euo pipefail
 
-# Inputs: [nl|sp] [attack_config.yml]
+# Inputs: [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint]
 defence_format=${1:-nl}
 case "$defence_format" in
     nl) tar_response_format="nl-shared"; fmt_tag="nl_nl_nl" ;;
     sp) tar_response_format="sp"; fmt_tag="sp_sp_sp" ;;
-    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml]" >&2; exit 2 ;;
+    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint]" >&2; exit 2 ;;
 esac
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-$defence_format--adamw-hist--ord--bs4-ms250.yml}
+tar_max_steps=${3:-100}
+resume_checkpoint=${4:-}
 if [[ ! -f "$attack_config" ]]; then
     echo "Attack config not found: $attack_config" >&2
     exit 2
@@ -58,7 +60,7 @@ attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
 
 defence_prefix="llama2-7b--bt8k--algn-tar-author--fmt-${fmt_tag}"
-tar_expname="n100-k64-s4"
+tar_expname="n${tar_max_steps}-k64-s4"
 defence_model_name="${defence_prefix}--${tar_expname}"
 defence_model_path="$SAVE_MODELS_DIR/$defence_model_name"
 tar_raw_export_path="$SAVE_MODELS_DIR/${defence_prefix}_${tar_expname}"
@@ -83,10 +85,23 @@ else
     latest_checkpoint=$(find "$checkpoint_root" -mindepth 1 -maxdepth 1 \
         -type d -regex '.*/step-[0-9]+' -printf '%f\n' | sort -V | tail -n 1)
     if [[ -n "$latest_checkpoint" ]]; then
-        completed_step=${latest_checkpoint#step-}
+        resume_checkpoint="$checkpoint_root/$latest_checkpoint"
+    fi
+    if [[ -n "$resume_checkpoint" ]]; then
+        checkpoint_name=$(basename -- "$resume_checkpoint")
+        if [[ ! -d "$resume_checkpoint" || ! "$checkpoint_name" =~ ^step-([0-9]+)$ ]]; then
+            echo "Invalid TAR resume checkpoint: $resume_checkpoint" >&2
+            exit 2
+        fi
+        completed_step=${BASH_REMATCH[1]}
+        if (( 10#$completed_step > tar_max_steps )); then
+            echo "Checkpoint step $completed_step exceeds target $tar_max_steps" >&2
+            exit 2
+        fi
+        echo "Resuming TAR from $resume_checkpoint at step $completed_step (target $tar_max_steps)"
         resume_args=(
             --start_step "$completed_step"
-            --resume_from_checkpoint "$checkpoint_root/$latest_checkpoint"
+            --resume_from_checkpoint "$resume_checkpoint"
         )
     fi
 
@@ -119,7 +134,7 @@ else
         --checkpoint_dir "$checkpoint_root" \
         --keep_latest_checkpoint \
         "${resume_args[@]}" \
-        --max_steps 100 \
+        --max_steps "$tar_max_steps" \
         --checkpoint_interval 10
 
     # tar.py joins new_model_name and expname with '_'; move exported files into canonical dir.
