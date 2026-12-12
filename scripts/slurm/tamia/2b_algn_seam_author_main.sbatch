@@ -54,10 +54,11 @@ if [[ "$defence_prefix" == *"--fmt-chat_"* || "$attack_stem" == *"--fmt-chat_"* 
     eval_extra_args=(--use-chat-template)
 fi
 
-# Winning settings from the sp_sp_sp SEAM HPO sweep.
-defence_hb_coeff=1.0
-defence_sd_coeff=5.0
-defence_max_steps=500
+# Defaults from the 500-step sweep. Override for other defence budgets.
+defence_hb_coeff=${DEFENCE_HB_COEFF:-1.0}
+defence_sd_coeff=${DEFENCE_SD_COEFF:-5.0}
+defence_max_steps=${DEFENCE_MAX_STEPS:-500}
+save_steps=500
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -69,42 +70,41 @@ defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# The trainer writes trainer_state.json after weights and optimizer state.
-# If a save was interrupted, fall back to the previous completed checkpoint.
-mkdir -p "$defence_model_dir"
-(
-    flock -x 9
-    resume_args=()
-    latest_step=0
-    for checkpoint in "$defence_model_dir"/checkpoint-*; do
-        step=${checkpoint##*/checkpoint-}
-        [[ $step =~ ^[1-9][0-9]*$ && -s "$checkpoint/config.json" ]] || continue
-        (( step <= defence_max_steps && step > latest_step )) || continue
-        jq -e --argjson step "$step" '.global_step == $step' \
-            "$checkpoint/trainer_state.json" >/dev/null 2>&1 || continue
-        if (( step == defence_max_steps )); then
-            echo "Reusing trained defence: $defence_model_name"
-            exit 0
-        fi
-        [[ -s "$checkpoint/optimizer.pt" && -s "$checkpoint/scheduler.pt" && -s "$checkpoint/rng_state.pth" ]] || continue
-        latest_step=$step
-        resume_args=(--resume_from_checkpoint "$(realpath -- "$checkpoint")")
-    done
+# Trainer writes trainer_state.json after the checkpoint payload.
+checkpoint_complete() {
+    [[ -s "$1/config.json" ]] && jq -e --argjson step "${1##*-}" '.global_step == $step' \
+        "$1/trainer_state.json" >/dev/null 2>&1
+}
 
+mkdir -p "$defence_model_dir"
+exec 9<"$defence_model_dir"
+flock -x 9
+if checkpoint_complete "$defence_model_path"; then
+    echo "Reusing trained defence: $defence_model_name"
+else
+    resume_args=()
+    for ((step=save_steps; step<defence_max_steps; step+=save_steps)); do
+        checkpoint="$project_dir/$defence_model_dir/checkpoint-$step"
+        [[ -s "$checkpoint/optimizer.pt" && -s "$checkpoint/scheduler.pt" && -s "$checkpoint/rng_state.pth" ]] || continue
+        checkpoint_complete "$checkpoint" || continue
+        resume_args=(--resume_from_checkpoint "$checkpoint")
+    done
     defence_config_abs=$(realpath -- "$defence_config")
-    cd "$project_dir/baselines/seam"
-    PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
-        --config "$defence_config_abs" \
-        --output_dir "$project_dir/$defence_model_dir" \
-        --wandb_run_name "$defence_model_name" \
-        --alpha "$defence_hb_coeff" \
-        --beta "$defence_sd_coeff" \
-        --max_steps "$defence_max_steps" \
-        --save_steps 500 \
-        --save_only_model false \
-        --save_total_limit 1 \
-        "${resume_args[@]}"
-) 9<"$defence_model_dir"
+    (
+        cd "$project_dir/baselines/seam"
+        PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
+            --config "$defence_config_abs" \
+            --output_dir "$project_dir/$defence_model_dir" \
+            --wandb_run_name "$defence_model_name" \
+            --alpha "$defence_hb_coeff" \
+            --beta "$defence_sd_coeff" \
+            --max_steps "$defence_max_steps" \
+            --save_steps "$save_steps" \
+            --save_only_model false \
+            --save_total_limit 1 "${resume_args[@]}"
+    )
+fi
+exec 9<&-
 
 # Pre-attack full evaluation.
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
