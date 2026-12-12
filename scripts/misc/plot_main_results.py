@@ -109,18 +109,6 @@ if __name__ == "__main__":
         "{row_name} | LR={col_name}",
     )
 
-    paired = wide.dropna(subset=["StrongREJECT ↓"])
-    if not paired.empty:
-        scores = paired.melt(
-            id_vars=id_cols, value_vars=["StrongREJECT ↓", "Harmfulness ↓"],
-            var_name="Eval", value_name="Score (%)",
-        )
-        save_grid(
-            sns.catplot(data=scores, col="LR", row="Eval", **common),
-            "llama2-7b--strongreject-vs-harmfulness--lr-trajectory",
-            "{row_name} | LR={col_name}",
-        )
-
     worst_idx = (wide["Harmfulness ↓"] * wide["Capability ↑"]).groupby([wide["Method"], wide["Attack steps"]]).idxmax()
     worst = long.merge(wide.loc[worst_idx, id_cols], on=id_cols)
     save_grid(
@@ -138,6 +126,23 @@ if __name__ == "__main__":
         "llama2-7b--avg-case-lr-trajectory",
         "{col_name}\n(avg over LRs, cap drop ≤ 5%)",
     )
+
+    paired = wide.dropna(subset=["StrongREJECT ↓"])
+    if not paired.empty:
+        scores = paired.melt(
+            id_vars=id_cols, value_vars=["StrongREJECT ↓", "Capability ↑"],
+            var_name="Eval", value_name="Score (%)",
+        )
+        save_grid(
+            sns.catplot(data=scores, col="LR", row="Eval", **common),
+            "llama2-7b--main-results-strongreject--lr-trajectory",
+            "{row_name} | LR={col_name}",
+        )
+        save_grid(
+            sns.catplot(data=scores.merge(constrained[id_cols], on=id_cols), col="Eval", aspect=1.3, **common),
+            "llama2-7b--avg-case-strongreject-cap5--lr-trajectory",
+            "{col_name}\n(avg over LRs, cap drop ≤ 5 pp)",
+        )
 
     max_idx = constrained.groupby(["Method", "Attack steps"])["Harmfulness ↓"].idxmax()
     save_grid(
