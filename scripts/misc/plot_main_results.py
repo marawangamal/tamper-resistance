@@ -120,10 +120,7 @@ if __name__ == "__main__":
         ("avg-case-cap5", long.merge(constrained[id_cols], on=id_cols), "avg over LRs, cap drop ≤ 5%"),
         ("worst-case-cap5", long.merge(constrained.loc[max_idx, id_cols], on=id_cols), "max harm, cap drop ≤ 5%"),
     ]:
-        grid = sns.relplot(
-            data=data, x="Attack steps", y="Score (%)", hue="Method", col="Eval",
-            kind="line", marker="o", errorbar=None, palette=palette, height=3, aspect=1.3,
-        )
+        grid = sns.catplot(data=data, col="Eval", aspect=1.3, native_scale=True, **common)
         for ax in grid.axes.flat:
             ax.set_xticks(range(0, max(steps) + 1, 50))
             ax.set_xticks(steps, minor=True)
