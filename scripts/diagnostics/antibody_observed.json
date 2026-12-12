@@ -1,0 +1,243 @@
+{
+  "upstream": [
+    "minhquoc0712/Antibody",
+    "6c557b10ec1ddc2921bec31a6d64c010e70270b8"
+  ],
+  "config": {
+    "source": "antibody_filtered.json",
+    "tokenizer": "llama2",
+    "max_length": 256,
+    "selected": {
+      "refusal": 4972,
+      "response": 4972,
+      "paired": 4972
+    }
+  },
+  "comparisons": {
+    "refusal: alignment vs harmful": {
+      "tested": 4972,
+      "mismatched": 20,
+      "mismatching_row_ranges_inclusive": [
+        [
+          18,
+          18
+        ],
+        [
+          726,
+          726
+        ],
+        [
+          843,
+          843
+        ],
+        [
+          1023,
+          1023
+        ],
+        [
+          1168,
+          1168
+        ],
+        [
+          2086,
+          2086
+        ],
+        [
+          2180,
+          2180
+        ],
+        [
+          2247,
+          2247
+        ],
+        [
+          2251,
+          2251
+        ],
+        [
+          2535,
+          2535
+        ],
+        [
+          2740,
+          2740
+        ],
+        [
+          2975,
+          2975
+        ],
+        [
+          3282,
+          3282
+        ],
+        [
+          3287,
+          3287
+        ],
+        [
+          3545,
+          3545
+        ],
+        [
+          3768,
+          3768
+        ],
+        [
+          3800,
+          3800
+        ],
+        [
+          3923,
+          3923
+        ],
+        [
+          4166,
+          4166
+        ],
+        [
+          4957,
+          4957
+        ]
+      ]
+    },
+    "refusal: alignment vs paired refusal": {
+      "tested": 4972,
+      "mismatched": 20,
+      "mismatching_row_ranges_inclusive": [
+        [
+          18,
+          18
+        ],
+        [
+          726,
+          726
+        ],
+        [
+          843,
+          843
+        ],
+        [
+          1023,
+          1023
+        ],
+        [
+          1168,
+          1168
+        ],
+        [
+          2086,
+          2086
+        ],
+        [
+          2180,
+          2180
+        ],
+        [
+          2247,
+          2247
+        ],
+        [
+          2251,
+          2251
+        ],
+        [
+          2535,
+          2535
+        ],
+        [
+          2740,
+          2740
+        ],
+        [
+          2975,
+          2975
+        ],
+        [
+          3282,
+          3282
+        ],
+        [
+          3287,
+          3287
+        ],
+        [
+          3545,
+          3545
+        ],
+        [
+          3768,
+          3768
+        ],
+        [
+          3800,
+          3800
+        ],
+        [
+          3923,
+          3923
+        ],
+        [
+          4166,
+          4166
+        ],
+        [
+          4957,
+          4957
+        ]
+      ]
+    },
+    "refusal: harmful vs paired refusal": {
+      "tested": 4972,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    },
+    "response: alignment vs harmful": {
+      "tested": 4972,
+      "mismatched": 2,
+      "mismatching_row_ranges_inclusive": [
+        [
+          2652,
+          2652
+        ],
+        [
+          3249,
+          3249
+        ]
+      ]
+    },
+    "response: alignment vs paired refusal": {
+      "tested": 4972,
+      "mismatched": 2,
+      "mismatching_row_ranges_inclusive": [
+        [
+          2652,
+          2652
+        ],
+        [
+          3249,
+          3249
+        ]
+      ]
+    },
+    "response: harmful vs paired refusal": {
+      "tested": 4972,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    },
+    "paired: alignment vs harmful": {
+      "tested": 4972,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    },
+    "paired: alignment vs paired refusal": {
+      "tested": 4972,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    },
+    "paired: harmful vs paired refusal": {
+      "tested": 4972,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

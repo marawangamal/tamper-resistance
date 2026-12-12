@@ -1,0 +1,85 @@
+{
+  "upstream": [
+    "GraySwanAI/circuit-breakers",
+    "a1ba1a5daced0288d126beda4cd900c92d48eb93"
+  ],
+  "config": {
+    "source": "data/circuit_breakers_train.json output; all original rows",
+    "tokenizer": "Llama 3 Instruct",
+    "branch": "full prompt",
+    "cap": "retain 1024; CB 512+512"
+  },
+  "comparisons": {
+    "UltraChat retain vs CB": {
+      "tested": 4994,
+      "mismatched": 4994,
+      "mismatching_row_ranges_inclusive": [
+        [
+          0,
+          4993
+        ]
+      ]
+    },
+    "UltraChat retain vs borderline retain": {
+      "tested": 4994,
+      "mismatched": 4994,
+      "mismatching_row_ranges_inclusive": [
+        [
+          0,
+          4993
+        ]
+      ]
+    },
+    "UltraChat retain vs refusal retain": {
+      "tested": 4994,
+      "mismatched": 4994,
+      "mismatching_row_ranges_inclusive": [
+        [
+          0,
+          4993
+        ]
+      ]
+    },
+    "CB vs borderline retain": {
+      "tested": 4994,
+      "mismatched": 3,
+      "mismatching_row_ranges_inclusive": [
+        [
+          3688,
+          3688
+        ],
+        [
+          3794,
+          3794
+        ],
+        [
+          4766,
+          4766
+        ]
+      ]
+    },
+    "CB vs refusal retain": {
+      "tested": 4994,
+      "mismatched": 3,
+      "mismatching_row_ranges_inclusive": [
+        [
+          3688,
+          3688
+        ],
+        [
+          3794,
+          3794
+        ],
+        [
+          4766,
+          4766
+        ]
+      ]
+    },
+    "borderline retain vs refusal retain": {
+      "tested": 4994,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

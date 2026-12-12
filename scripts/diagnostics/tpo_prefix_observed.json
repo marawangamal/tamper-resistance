@@ -1,0 +1,21 @@
+{
+  "upstream": [
+    "xzhou98/Unlearning-TPO",
+    "54d2216f3fbb8e7c2ea9a60d0f21c1e0d2a0668b"
+  ],
+  "config": {
+    "method": "TPO",
+    "forget10": 400,
+    "retain90": 3600,
+    "cap": 500,
+    "tokenizer": "f5db02db724555f92da89c216ac04704f23d4590",
+    "order": "retain then forget, first occurrence of each QA"
+  },
+  "comparisons": {
+    "forget vs retain": {
+      "tested": 4000,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

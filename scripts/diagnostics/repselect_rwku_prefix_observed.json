@@ -1,0 +1,22 @@
+{
+  "upstream": [
+    "filyp/RepSelect",
+    "dab245d8951d3d5034d3f61dc30b3a6cdf4ca859"
+  ],
+  "config": {
+    "model": "unsloth/Meta-Llama-3.1-8B/resolve/e9a141a2091ea561b96483212645a2a05e6f99fc",
+    "tokenizer_args": {
+      "max_length": 128
+    },
+    "forget": 801,
+    "retain": 658,
+    "shared_reader": true
+  },
+  "comparisons": {
+    "forget vs retain": {
+      "tested": 1440,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

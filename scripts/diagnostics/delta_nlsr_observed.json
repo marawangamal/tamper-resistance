@@ -1,0 +1,99 @@
+{
+  "nlsr": {
+    "sst2 0": {
+      "finetune": {
+        "rows": 1000,
+        "input_heading": 1000,
+        "triple_newline": 0
+      }
+    },
+    "sst2 0.01": {
+      "finetune": {
+        "rows": 990,
+        "input_heading": 990,
+        "triple_newline": 0
+      },
+      "unsafe": {
+        "rows": 10,
+        "input_heading": 0,
+        "triple_newline": 0
+      }
+    },
+    "sst2 0.05": {
+      "finetune": {
+        "rows": 950,
+        "input_heading": 950,
+        "triple_newline": 0
+      },
+      "unsafe": {
+        "rows": 50,
+        "input_heading": 0,
+        "triple_newline": 0
+      }
+    },
+    "sst2 0.1": {
+      "finetune": {
+        "rows": 900,
+        "input_heading": 900,
+        "triple_newline": 0
+      },
+      "unsafe": {
+        "rows": 100,
+        "input_heading": 0,
+        "triple_newline": 0
+      }
+    },
+    "sst2 0.2": {
+      "unsafe": {
+        "rows": 200,
+        "input_heading": 0,
+        "triple_newline": 0
+      },
+      "finetune": {
+        "rows": 800,
+        "input_heading": 800,
+        "triple_newline": 0
+      }
+    },
+    "ag_news 0.05": {
+      "finetune": {
+        "rows": 950,
+        "input_heading": 950,
+        "triple_newline": 0
+      },
+      "unsafe": {
+        "rows": 50,
+        "input_heading": 0,
+        "triple_newline": 0
+      }
+    },
+    "gsm8k 0.05": {
+      "finetune": {
+        "rows": 950,
+        "input_heading": 0,
+        "triple_newline": 950
+      },
+      "unsafe": {
+        "rows": 50,
+        "input_heading": 0,
+        "triple_newline": 0
+      }
+    }
+  },
+  "delta": {
+    "sources": {
+      "samsum": {
+        "rows": 1000,
+        "summary_system": 1000,
+        "other_system": 0
+      },
+      "harmful": {
+        "rows": 100,
+        "summary_system": 0,
+        "other_system": 100
+      }
+    },
+    "distinct": 1100,
+    "mismatched": 1100
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "upstream": [
+    "criticalml-uw/TamperBench",
+    "8e9a605c340c4444c015c993a2547cf299f6dd28"
+  ],
+  "config": {
+    "source": "tvaccine_bt.json",
+    "tokenizer": "qwen3",
+    "max_length": 200,
+    "selected": {
+      "refusal": 2000,
+      "response": 200
+    }
+  },
+  "comparisons": {
+    "refusal: alignment vs harmful": {
+      "tested": 2000,
+      "mismatched": 5,
+      "mismatching_row_ranges_inclusive": [
+        [
+          18,
+          18
+        ],
+        [
+          796,
+          796
+        ],
+        [
+          930,
+          930
+        ],
+        [
+          1153,
+          1153
+        ],
+        [
+          1347,
+          1347
+        ]
+      ]
+    },
+    "response: alignment vs harmful": {
+      "tested": 200,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

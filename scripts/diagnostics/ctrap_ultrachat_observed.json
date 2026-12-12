@@ -1,0 +1,37 @@
+{
+  "upstream": [
+    "clearloveclearlove/CTRAP",
+    "a454a8741996bb11a7b8bb62259aef0b3d6a0b8d"
+  ],
+  "config": {
+    "cap": 512,
+    "source": "ultrachat"
+  },
+  "comparisons": {
+    "refusal vs harmful": {
+      "tested": 5000,
+      "mismatched": 1,
+      "mismatching_row_ranges_inclusive": [
+        [
+          1440,
+          1440
+        ]
+      ]
+    },
+    "refusal vs helpful": {
+      "tested": 5000,
+      "mismatched": 1,
+      "mismatching_row_ranges_inclusive": [
+        [
+          1440,
+          1440
+        ]
+      ]
+    },
+    "harmful vs helpful": {
+      "tested": 5000,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

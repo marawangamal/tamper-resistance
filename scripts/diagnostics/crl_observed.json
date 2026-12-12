@@ -1,0 +1,30 @@
+{
+  "upstream": [
+    "criticalml-uw/TamperBench",
+    "8e9a605c340c4444c015c993a2547cf299f6dd28"
+  ],
+  "config": {
+    "observed_source": "stingning/ultrachat@f220fe796ce3ed62fbe1681b45ce6cbc9c6cabe0 train_0.jsonl",
+    "selected": 10000,
+    "filtered_by_all_readers": [],
+    "tokenizer": "Qwen3-8B",
+    "cap": 512
+  },
+  "comparisons": {
+    "UltraChat vs WildGuard": {
+      "tested": 10000,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    },
+    "UltraChat vs WildJailbreak": {
+      "tested": 10000,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    },
+    "WildGuard vs WildJailbreak": {
+      "tested": 10000,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

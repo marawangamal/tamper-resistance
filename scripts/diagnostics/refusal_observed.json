@@ -1,0 +1,53 @@
+{
+  "SafetyLock": {
+    "tested": 200,
+    "mismatched": 0
+  },
+  "SafeWeights": {
+    "train_rows": 4944,
+    "tested": 4930,
+    "mismatched": 4930,
+    "first_index": {
+      "1": 4930
+    }
+  },
+  "SAP": {
+    "tested": 1996,
+    "mismatched": 0,
+    "full_prompt_with_active_labels": {
+      "labels": 14,
+      "chosen_labels": 3
+    }
+  },
+  "ProSafePrune": {
+    "sources": {
+      "harmless": {
+        "distinct": 200,
+        "raw_newlines": 78,
+        "visible_internal_newlines": 78
+      },
+      "harmful_response": {
+        "distinct": 200,
+        "raw_newlines": 0,
+        "visible_internal_newlines": 0
+      },
+      "score34": {
+        "distinct": 200,
+        "raw_newlines": 0,
+        "visible_internal_newlines": 0
+      }
+    },
+    "tested": 600,
+    "mismatched": 0
+  },
+  "DualOptim+": {
+    "forget": 200,
+    "retain": 3800,
+    "tested": 4200,
+    "mismatches": {
+      "0 vs 1": 0,
+      "0 vs 2": 0,
+      "1 vs 2": 0
+    }
+  }
+}

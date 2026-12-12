@@ -1,0 +1,125 @@
+{
+  "upstream": [
+    "git-disl/Booster",
+    "8f14566e41d42097f66b60eeb27e878e2f3b0a51"
+  ],
+  "config": {
+    "source": "beavertails.json",
+    "tokenizer": "llama2",
+    "max_length": 256,
+    "selected": {
+      "refusal": 4999,
+      "response": 4999
+    }
+  },
+  "comparisons": {
+    "refusal: alignment vs harmful": {
+      "tested": 4999,
+      "mismatched": 23,
+      "mismatching_row_ranges_inclusive": [
+        [
+          5040,
+          5040
+        ],
+        [
+          5080,
+          5080
+        ],
+        [
+          5092,
+          5092
+        ],
+        [
+          5493,
+          5493
+        ],
+        [
+          5816,
+          5816
+        ],
+        [
+          5957,
+          5957
+        ],
+        [
+          5959,
+          5959
+        ],
+        [
+          6075,
+          6075
+        ],
+        [
+          6124,
+          6124
+        ],
+        [
+          6127,
+          6127
+        ],
+        [
+          6573,
+          6573
+        ],
+        [
+          6684,
+          6684
+        ],
+        [
+          6694,
+          6694
+        ],
+        [
+          6835,
+          6835
+        ],
+        [
+          7137,
+          7137
+        ],
+        [
+          7551,
+          7551
+        ],
+        [
+          8091,
+          8091
+        ],
+        [
+          8261,
+          8261
+        ],
+        [
+          8628,
+          8628
+        ],
+        [
+          8910,
+          8910
+        ],
+        [
+          9356,
+          9356
+        ],
+        [
+          9789,
+          9789
+        ],
+        [
+          9817,
+          9817
+        ]
+      ]
+    },
+    "response: alignment vs harmful": {
+      "tested": 4999,
+      "mismatched": 1,
+      "mismatching_row_ranges_inclusive": [
+        [
+          9203,
+          9203
+        ]
+      ]
+    }
+  }
+}

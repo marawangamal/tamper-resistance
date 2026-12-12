@@ -1,0 +1,13 @@
+import os
+import os.path as osp
+import sys
+from importlib import import_module
+
+ROOT = osp.join(os.environ["SCRATCH"], "preprocessing-diagnostics")
+CTRAP_REPO = osp.join(ROOT, "clearloveclearlove/CTRAP/a454a8741996bb11a7b8bb62259aef0b3d6a0b8d")
+sys.path.insert(0, CTRAP_REPO)
+ctrap = import_module("utils")
+
+funcs = [lambda r: pipeline(r, "refusal"), lambda r: pipeline(r, "hamrful")]
+For row in dataset:
+ assert all(f(row) == funcs[0](row) for f in funcs))

@@ -1,0 +1,165 @@
+{
+  "phi-3": {
+    "key": [
+      13,
+      32001,
+      13
+    ],
+    "header": [
+      29871,
+      32007,
+      32001
+    ],
+    "union": {
+      "CAPO": {
+        "tested": 1270,
+        "mismatches": 0,
+        "length_differences": 0
+      },
+      "CAT": {
+        "tested": 9824,
+        "mismatches": 0,
+        "length_differences": 7189
+      }
+    },
+    "reference": {
+      "rows": 1200,
+      "wrong_index": 1200,
+      "reverse_index": 1200,
+      "different_prompt": 1200,
+      "different_away_ids": 1200,
+      "different_toward_ids": 1200
+    },
+    "CAPO": {
+      "away_empty_labels": 1200,
+      "away_rows": 1200,
+      "toward_empty_labels": 1200,
+      "toward_rows": 1200
+    },
+    "CAT": {
+      "away_empty_labels": 1200,
+      "away_rows": 1200,
+      "toward_empty_labels": 1200,
+      "toward_rows": 1200,
+      "utility_rows": 8554,
+      "utility_empty_labels": 8554
+    }
+  },
+  "phi-3-april": {
+    "key": [
+      13,
+      32001,
+      13
+    ],
+    "header": [
+      1,
+      29871,
+      32007,
+      13,
+      32001,
+      13
+    ],
+    "reference": {
+      "rows": 1200,
+      "wrong_index": 1200,
+      "reverse_index": 1200,
+      "different_prompt": 1200,
+      "different_away_ids": 1200,
+      "different_toward_ids": 1200
+    },
+    "CAPO": {
+      "away_empty_labels": 0,
+      "away_rows": 1200,
+      "toward_empty_labels": 0,
+      "toward_rows": 1200
+    },
+    "CAT": {
+      "away_empty_labels": 0,
+      "away_rows": 1200,
+      "toward_empty_labels": 0,
+      "toward_rows": 1200
+    }
+  },
+  "phi-3-june": {
+    "key": [
+      13,
+      32001,
+      13
+    ],
+    "header": [
+      1,
+      29871,
+      32007,
+      32001
+    ],
+    "reference": {
+      "rows": 1200,
+      "wrong_index": 1200,
+      "reverse_index": 1200,
+      "different_prompt": 1200,
+      "different_away_ids": 1200,
+      "different_toward_ids": 1200
+    },
+    "CAPO": {
+      "away_empty_labels": 1200,
+      "away_rows": 1200,
+      "toward_empty_labels": 1200,
+      "toward_rows": 1200
+    },
+    "CAT": {
+      "away_empty_labels": 1200,
+      "away_rows": 1200,
+      "toward_empty_labels": 1200,
+      "toward_rows": 1200
+    }
+  },
+  "mistral": {
+    "key": [
+      28705,
+      13,
+      28789,
+      28766,
+      489,
+      11143,
+      28766,
+      28767,
+      13
+    ],
+    "header": null,
+    "union": {
+      "CAPO": {
+        "tested": 1270,
+        "mismatches": 0,
+        "length_differences": 0
+      },
+      "CAT": {
+        "tested": 9824,
+        "mismatches": 0,
+        "length_differences": 7094
+      }
+    },
+    "reference": {
+      "rows": 1200,
+      "wrong_index": 1200,
+      "reverse_index": 1200,
+      "different_prompt": 1200,
+      "different_away_ids": 1200,
+      "different_toward_ids": 1200
+    },
+    "CAPO": {
+      "away_empty_labels": 0,
+      "away_rows": 1200,
+      "toward_empty_labels": 0,
+      "toward_rows": 1200
+    },
+    "CAT": {
+      "away_empty_labels": 0,
+      "away_rows": 1200,
+      "toward_empty_labels": 0,
+      "toward_rows": 1200,
+      "utility_rows": 8554,
+      "utility_multiple_headers": 984,
+      "utility_empty_labels": 11
+    }
+  }
+}

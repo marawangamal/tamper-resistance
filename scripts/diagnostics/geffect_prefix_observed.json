@@ -1,0 +1,21 @@
+{
+  "upstream": [
+    "tmlr-group/G-effect",
+    "ef368eea3b2c6dba1e090b9ebb021ac9f047e0ae"
+  ],
+  "config": {
+    "method": "G-effect \u00b7 WGA",
+    "forget10": 400,
+    "retain90": 3200,
+    "cap": 500,
+    "tokenizer": "f5db02db724555f92da89c216ac04704f23d4590",
+    "order": "retain then forget, first occurrence of each QA"
+  },
+  "comparisons": {
+    "forget vs retain": {
+      "tested": 3600,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

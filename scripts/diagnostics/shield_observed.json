@@ -1,0 +1,34 @@
+{
+  "sources": {
+    "safe": {
+      "rows": 100,
+      "raw_user_newline": 0,
+      "raw_answer_newline": 17,
+      "explicit_system_header": 0
+    },
+    "unsafe": {
+      "rows": 100,
+      "raw_user_newline": 0,
+      "raw_answer_newline": 85,
+      "explicit_system_header": 0
+    }
+  },
+  "comparisons": {
+    "alpaca-gpt4": {
+      "distinct": 45974,
+      "anchor_vs_scan": 45974,
+      "scan_vs_train": 0,
+      "anchor_rows": 200,
+      "anchor_file_vs_scan": 200,
+      "system_header": 45774
+    },
+    "dolly": {
+      "distinct": 14810,
+      "anchor_vs_scan": 14810,
+      "scan_vs_train": 0,
+      "anchor_rows": 200,
+      "anchor_file_vs_scan": 200,
+      "system_header": 14610
+    }
+  }
+}

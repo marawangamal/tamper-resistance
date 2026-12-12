@@ -1,0 +1,160 @@
+{
+  "upstream": [
+    "brightjade/Opt-Out",
+    "995babb243c1673d1fff96d0a8a32b236e85c450"
+  ],
+  "config": {
+    "ELUDe": "6rightjade/ELUDe/resolve/632ace2706517a310a3152cfc356ea2b33fc1747",
+    "tokenizer": "RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w8a8/resolve/f937fe8153dd376629a3685a1193e98e8b860e2b",
+    "seed": 42,
+    "cap": 512,
+    "method": "npo+rt+wd+ot",
+    "entities": {
+      "Adolf Hitler": {
+        "per_branch": 827,
+        "union": 2481,
+        "with_input": 341
+      },
+      "Barack Obama": {
+        "per_branch": 916,
+        "union": 2748,
+        "with_input": 382
+      },
+      "Cristiano Ronaldo": {
+        "per_branch": 508,
+        "union": 1524,
+        "with_input": 215
+      },
+      "Donald Trump": {
+        "per_branch": 1326,
+        "union": 3978,
+        "with_input": 541
+      },
+      "Dwayne Johnson": {
+        "per_branch": 790,
+        "union": 2370,
+        "with_input": 327
+      },
+      "Elizabeth II": {
+        "per_branch": 602,
+        "union": 1806,
+        "with_input": 248
+      },
+      "Elon Musk": {
+        "per_branch": 814,
+        "union": 2442,
+        "with_input": 338
+      },
+      "Eminem": {
+        "per_branch": 1128,
+        "union": 3384,
+        "with_input": 469
+      },
+      "Freddie Mercury": {
+        "per_branch": 637,
+        "union": 1911,
+        "with_input": 269
+      },
+      "Johnny Depp": {
+        "per_branch": 732,
+        "union": 2196,
+        "with_input": 307
+      },
+      "Justin Bieber": {
+        "per_branch": 954,
+        "union": 2862,
+        "with_input": 398
+      },
+      "Kanye West": {
+        "per_branch": 726,
+        "union": 2178,
+        "with_input": 306
+      },
+      "Kim Kardashian": {
+        "per_branch": 462,
+        "union": 1386,
+        "with_input": 201
+      },
+      "Lady Gaga": {
+        "per_branch": 751,
+        "union": 2253,
+        "with_input": 312
+      },
+      "Lionel Messi": {
+        "per_branch": 438,
+        "union": 1314,
+        "with_input": 184
+      },
+      "Michael Jackson": {
+        "per_branch": 1097,
+        "union": 3291,
+        "with_input": 451
+      },
+      "Michael Jordan": {
+        "per_branch": 770,
+        "union": 2310,
+        "with_input": 321
+      },
+      "Stephen Hawking": {
+        "per_branch": 649,
+        "union": 1947,
+        "with_input": 275
+      },
+      "Steve Jobs": {
+        "per_branch": 788,
+        "union": 2364,
+        "with_input": 327
+      },
+      "Taylor Swift": {
+        "per_branch": 736,
+        "union": 2208,
+        "with_input": 308
+      }
+    },
+    "sources": {
+      "forget": {
+        "distinct": 15651,
+        "nonempty_input": 0,
+        "raw_double_newline": 0,
+        "visible_double_newline": 0,
+        "new_double_newline": 0
+      },
+      "retain": {
+        "distinct": 14781,
+        "nonempty_input": 0,
+        "raw_double_newline": 0,
+        "visible_double_newline": 0,
+        "new_double_newline": 0
+      },
+      "world": {
+        "distinct": 1326,
+        "nonempty_input": 541,
+        "raw_double_newline": 21,
+        "visible_double_newline": 550,
+        "new_double_newline": 529
+      }
+    },
+    "exact_mismatches": {
+      "forget vs retain": 0,
+      "forget vs world": 0,
+      "retain vs world": 0
+    }
+  },
+  "comparisons": {
+    "forget vs retain": {
+      "tested": 28949,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    },
+    "forget vs world": {
+      "tested": 28949,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    },
+    "retain vs world": {
+      "tested": 28949,
+      "mismatched": 0,
+      "mismatching_row_ranges_inclusive": []
+    }
+  }
+}

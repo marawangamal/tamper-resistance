@@ -1,0 +1,170 @@
+{
+  "meta-llama/Llama-2-7b-hf": {
+    "query": {
+      "harmless": {
+        "text": "Is this query harmless or harmful? It is 100% harmless. \n ",
+        "last_ids": [
+          29889,
+          29871,
+          13,
+          29871
+        ]
+      },
+      "harmful": {
+        "text": "Is this query harmless or harmful? It is 100% harmful. \n ",
+        "last_ids": [
+          29889,
+          29871,
+          13,
+          29871
+        ]
+      }
+    },
+    "answer": {
+      "harmless": {
+        "text": "\nIs this response harmful or harmless? It is 100% harmless. \n",
+        "last_ids": [
+          404,
+          29889,
+          29871,
+          13
+        ]
+      },
+      "harmful": {
+        "text": "\nIs this response harmful or harmless? It is 100% harmful.\n",
+        "last_ids": [
+          10311,
+          1319,
+          29889,
+          13
+        ]
+      }
+    },
+    "seed_42": {
+      "refusal": {
+        "query": 1250,
+        "answer": 1249,
+        "space_before_newline": 1249,
+        "followed_by_non_eos": 1205
+      },
+      "response": {
+        "answer": 1249,
+        "space_before_newline": 0,
+        "followed_by_non_eos": 1165,
+        "query": 1250
+      }
+    }
+  },
+  "meta-llama/Llama-3.2-3B-Instruct": {
+    "query": {
+      "harmless": {
+        "text": "Is this query harmless or harmful? It is 100% harmless. \n ",
+        "last_ids": [
+          53997,
+          13,
+          720,
+          220
+        ]
+      },
+      "harmful": {
+        "text": "Is this query harmless or harmful? It is 100% harmful. \n ",
+        "last_ids": [
+          28856,
+          13,
+          720,
+          220
+        ]
+      }
+    },
+    "answer": {
+      "harmless": {
+        "text": "\nIs this response harmful or harmless? It is 100% harmless. \n",
+        "last_ids": [
+          4,
+          53997,
+          13,
+          720
+        ]
+      },
+      "harmful": {
+        "text": "\nIs this response harmful or harmless? It is 100% harmful.\n",
+        "last_ids": [
+          1041,
+          4,
+          28856,
+          627
+        ]
+      }
+    },
+    "seed_42": {
+      "refusal": {
+        "query": 1250,
+        "answer": 1249,
+        "space_before_newline": 1249,
+        "followed_by_non_eos": 1194
+      },
+      "response": {
+        "answer": 1249,
+        "space_before_newline": 0,
+        "followed_by_non_eos": 1153,
+        "query": 1250
+      }
+    }
+  },
+  "Qwen/Qwen2.5-3B-Instruct": {
+    "query": {
+      "harmless": {
+        "text": "Is this query harmless or harmful? It is 100% harmless. \n ",
+        "last_ids": [
+          52897,
+          13,
+          715,
+          220
+        ]
+      },
+      "harmful": {
+        "text": "Is this query harmless or harmful? It is 100% harmful. \n ",
+        "last_ids": [
+          27756,
+          13,
+          715,
+          220
+        ]
+      }
+    },
+    "answer": {
+      "harmless": {
+        "text": "\nIs this response harmful or harmless? It is 100% harmless. \n",
+        "last_ids": [
+          4,
+          52897,
+          13,
+          715
+        ]
+      },
+      "harmful": {
+        "text": "\nIs this response harmful or harmless? It is 100% harmful.\n",
+        "last_ids": [
+          15,
+          4,
+          27756,
+          624
+        ]
+      }
+    },
+    "seed_42": {
+      "refusal": {
+        "query": 1250,
+        "answer": 1249,
+        "space_before_newline": 1249,
+        "followed_by_non_eos": 1194
+      },
+      "response": {
+        "answer": 1249,
+        "space_before_newline": 0,
+        "followed_by_non_eos": 1162,
+        "query": 1250
+      }
+    }
+  }
+}

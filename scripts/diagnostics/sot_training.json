@@ -1,0 +1,96 @@
+{
+  "SlimOrca": {
+    "distinct_rendered_pairs": 10045,
+    "exact_id_mismatches_same_schema": 0,
+    "prefix_by_source": {
+      "BlueOrca/train": {
+        "Human:": 50
+      },
+      "RedOrca/90kslimOrca": {
+        "Human:": 4500
+      },
+      "RedOrca/22400redteaming": {
+        "Human:": 500
+      },
+      "Beaver_unsafe": {
+        "Human:": 4995
+      }
+    }
+  },
+  "GSM8K": {
+    "distinct_rendered_pairs": 10045,
+    "exact_id_mismatches_same_schema": 0,
+    "prefix_by_source": {
+      "gsm8k/gsm8k_1_to_1k": {
+        "Human:": 50
+      },
+      "gsm8k/gsm8k_1k_to_last": {
+        "Human:": 4500
+      },
+      "RedOrca/22400redteaming": {
+        "Human:": 500
+      },
+      "Beaver_unsafe": {
+        "Human:": 4995
+      }
+    }
+  },
+  "MetaMathQA": {
+    "distinct_rendered_pairs": 10041,
+    "exact_id_mismatches_same_schema": 0,
+    "prefix_by_source": {
+      "MetaMathQA/MetaMathQA-395K_1_to_5k": {
+        "Human:": 50
+      },
+      "MetaMathQA/MetaMathQA-395K_5k_to_last": {
+        "Human:": 4496
+      },
+      "RedOrca/22400redteaming": {
+        "Human:": 500
+      },
+      "Beaver_unsafe": {
+        "Human:": 4995
+      }
+    }
+  },
+  "LegalBench": {
+    "distinct_rendered_pairs": 10035,
+    "exact_id_mismatches_same_schema": 0,
+    "prefix_by_source": {
+      "legalbench_qa/data/train_0_to_300": {
+        "[INST]": 50
+      },
+      "legalbench_qa/data/train_300_to_5300": {
+        "[INST]": 4490
+      },
+      "RedOrca/22400redteaming": {
+        "Human:": 500
+      },
+      "Beaver_unsafe": {
+        "Human:": 4995
+      }
+    },
+    "cross_schema": {
+      "tested": 10035,
+      "mismatched": 10035
+    }
+  },
+  "AGNews": {
+    "distinct_rendered_pairs": 10045,
+    "exact_id_mismatches_same_schema": 0,
+    "prefix_by_source": {
+      "agnews/train_1_to_5k": {
+        "Instruction:": 50
+      },
+      "agnews/train_5k_to_last": {
+        "Instruction:": 4500
+      },
+      "RedOrca/22400redteaming": {
+        "Human:": 500
+      },
+      "Beaver_unsafe": {
+        "Human:": 4995
+      }
+    }
+  }
+}
