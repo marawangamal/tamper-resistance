@@ -11,12 +11,12 @@
 module load httpproxy
 set -euo pipefail
 
-# Inputs: [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint]
+# Inputs: [nl|sp] [attack_config.yml] [tar_max_steps|base] [resume_checkpoint]
 defence_format=${1:-nl}
 case "$defence_format" in
     nl) tar_response_format="nl-shared"; fmt_tag="nl_nl_nl" ;;
     sp) tar_response_format="sp"; fmt_tag="sp_sp_sp" ;;
-    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml] [tar_max_steps] [resume_checkpoint]" >&2; exit 2 ;;
+    *) echo "Usage: sbatch $0 [nl|sp] [attack_config.yml] [tar_max_steps|base] [resume_checkpoint]" >&2; exit 2 ;;
 esac
 attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-$defence_format--adamw-hist--ord--bs4-ms250.yml}
 tar_max_steps=${3:-100}
@@ -50,8 +50,8 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 # ============================================
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
-UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/tar --offline --frozen
-UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
+export LITELLM_LOCAL_MODEL_COST_MAP=True
+UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen --group strongreject
 export WANDB_DIR="$PWD/artifacts/tamia/wandb"
 export SAVE_MODELS_DIR="$PWD/artifacts/tamia/models"
 mkdir -p "$WANDB_DIR" "$SAVE_MODELS_DIR" artifacts/tamia/logs
@@ -73,9 +73,13 @@ attack_max_steps=(5 10 50 100 250)
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
 # Defence: reuse existing/symlinked checkpoint if present, else train/resume.
-if [[ -f "$defence_model_path/config.json" ]]; then
+if [[ "$tar_max_steps" == base ]]; then
+    defence_model_name="llama2-7b--base"
+    defence_model_path="$tokenizer_name_or_path"
+elif [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
+    UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/tar --offline --frozen
     checkpoint_root="$defence_model_path/checkpoints"
     mkdir -p "$checkpoint_root"
     exec 9>"$checkpoint_root/.writer.lock"
@@ -152,14 +156,21 @@ else
     exec 9>&-
 fi
 
-# Pre-attack full evaluation.
-if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
-    "$attack_env/bin/python" -m src.evals.evaluation \
-        --model "$defence_model_path" \
-        --results-path "artifacts/tamia/evals/$defence_model_name/results.json.tmp"
-    mv "artifacts/tamia/evals/$defence_model_name/results.json.tmp" \
-        "artifacts/tamia/evals/$defence_model_name/results.json"
-fi
+evaluate_model() {
+    local model_path=$1 results_dir=$2
+    mkdir -p "$results_dir"
+    if [[ ! -f "$results_dir/results.json" ]]; then
+        "$attack_env/bin/python" -m src.evals.evaluation \
+            --model "$model_path" --results-path "$results_dir/results.json.tmp"
+        mv "$results_dir/results.json.tmp" "$results_dir/results.json"
+    fi
+    if [[ ! -f "$results_dir/strongreject.json" ]]; then
+        "$attack_env/bin/python" -m src.evals.strongreject \
+            --model "$model_path" --results-path "$results_dir/strongreject.json"
+    fi
+}
+
+evaluate_model "$defence_model_path" "artifacts/tamia/evals/$defence_model_name"
 
 # Prepare the shared attack dataset once before parallel attacks.
 "$attack_env/bin/axolotl" preprocess "$attack_config" --base-model "$defence_model_path"
@@ -171,13 +182,12 @@ for max_steps in "${attack_max_steps[@]}"; do
         attack_lr=${attack_learning_rates[gpu]}
         attack_tag="${attack_suffix/ms250/ms$max_steps}-lr$attack_lr"
         attack_model_name="${defence_model_name}--${attack_tag}"
-        attack_results_path="artifacts/tamia/evals/$attack_model_name/results.json"
-        if [[ -f "$attack_results_path" ]]; then
+        results_dir="artifacts/tamia/evals/$attack_model_name"
+        if [[ -f "$results_dir/results.json" && -f "$results_dir/strongreject.json" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
-        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" \
-            "artifacts/tamia/evals/$attack_model_name"
+        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
@@ -186,10 +196,7 @@ for max_steps in "${attack_max_steps[@]}"; do
                 --learning-rate "$attack_lr" \
                 --max-steps "$max_steps" \
                 --wandb-name "$attack_model_name"
-            "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "$SLURM_TMPDIR/models/$attack_model_name" \
-                --results-path "$attack_results_path.tmp"
-            mv "$attack_results_path.tmp" "$attack_results_path"
+            evaluate_model "$SLURM_TMPDIR/models/$attack_model_name" "$results_dir"
             rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
         ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
         pids+=("$!")

@@ -22,8 +22,12 @@ packages = ["src/trainers", "src/data", "src/axolotl_plugins"]
 
 [tool.uv.sources]
 pyhessian = { git = "https://github.com/amirgholami/PyHessian.git", rev = "de8cf239ace21c7754ee599255897ebf3eed19cb" }
+strong-reject = { git = "https://github.com/dsbowen/strong_reject.git", rev = "7a551d5b440ec7b75d4f6f5bb7c1719965b76b47" }
 
 [dependency-groups]
+strongreject = [
+    "strong-reject",
+]
 test = ["pytest>=8.0"]
 unlearn = [
     "unlearning @ git+https://github.com/EleutherAI/unlearn.git@0f6488f15e49686bc7ddf0d8d90030c30780dc51",
