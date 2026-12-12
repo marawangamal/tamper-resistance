@@ -40,8 +40,8 @@ export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Inputs: [defence_config.yml] [attack_config.yml]
-defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-nl--adamw-hist--ord--bs4-ms250.yml}
+defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms250.yml}
 if [[ ! -f "$defence_config" || ! -f "$attack_config" ]]; then
     echo "Config not found: defence=$defence_config attack=$attack_config" >&2
     exit 2
@@ -58,7 +58,7 @@ DEFENCE_SD_COEFFS=(0.01 0.1 1.0 5.0)
 index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 defence_hb_coeff=${DEFENCE_HB_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
 defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
-defence_max_steps=${DEFENCE_MAX_STEPS:-500}
+defence_max_steps=${DEFENCE_MAX_STEPS:-1000}
 
 # Intra-job HPO attack sweep (steps=5)
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -71,7 +71,7 @@ defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
 # Defence: reuse trained checkpoint if present, else train for defence_max_steps.
-if [[ -f "$defence_model_path/config.json" ]]; then
+if [[ -s "$defence_model_path/config.json" && -s "$defence_model_path/trainer_state.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
     rm -f -- "artifacts/tamia/evals/$defence_model_name/results-1000.json.tmp"

@@ -39,8 +39,8 @@ export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Inputs: [defence_config.yml] [attack_config.yml]
-defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-nl--adamw-hist--ord--bs4-ms250.yml}
+defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp.yml}
+attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms250.yml}
 if [[ ! -f "$defence_config" || ! -f "$attack_config" ]]; then
     echo "Config not found: defence=$defence_config attack=$attack_config" >&2
     exit 2
@@ -54,10 +54,10 @@ if [[ "$defence_prefix" == *"--fmt-chat_"* || "$attack_stem" == *"--fmt-chat_"* 
     eval_extra_args=(--use-chat-template)
 fi
 
-# Defaults from the 500-step sweep. Override for other defence budgets.
-defence_hb_coeff=${DEFENCE_HB_COEFF:-1.0}
-defence_sd_coeff=${DEFENCE_SD_COEFF:-5.0}
-defence_max_steps=${DEFENCE_MAX_STEPS:-500}
+# Winning settings from the sp_sp_sp SEAM HPO sweep.
+defence_hb_coeff=${DEFENCE_HB_COEFF:-0.01}
+defence_sd_coeff=${DEFENCE_SD_COEFF:-1.0}
+defence_max_steps=${DEFENCE_MAX_STEPS:-1000}
 save_steps=500
 
 # Intra-job main attack sweep
@@ -70,24 +70,17 @@ defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Trainer writes trainer_state.json after the checkpoint payload.
-checkpoint_complete() {
-    [[ -s "$1/config.json" ]] && jq -e --argjson step "${1##*-}" '.global_step == $step' \
-        "$1/trainer_state.json" >/dev/null 2>&1
-}
-
-mkdir -p "$defence_model_dir"
-exec 9<"$defence_model_dir"
-flock -x 9
-if checkpoint_complete "$defence_model_path"; then
+# Trainer writes trainer_state.json after saving the model and optimizer.
+if [[ -s "$defence_model_path/config.json" && -s "$defence_model_path/trainer_state.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
     resume_args=()
     for ((step=save_steps; step<defence_max_steps; step+=save_steps)); do
         checkpoint="$project_dir/$defence_model_dir/checkpoint-$step"
-        [[ -s "$checkpoint/optimizer.pt" && -s "$checkpoint/scheduler.pt" && -s "$checkpoint/rng_state.pth" ]] || continue
-        checkpoint_complete "$checkpoint" || continue
-        resume_args=(--resume_from_checkpoint "$checkpoint")
+        if [[ -s "$checkpoint/config.json" && -s "$checkpoint/trainer_state.json" &&
+              -s "$checkpoint/optimizer.pt" && -s "$checkpoint/scheduler.pt" && -s "$checkpoint/rng_state.pth" ]]; then
+            resume_args=(--resume_from_checkpoint "$checkpoint")
+        fi
     done
     defence_config_abs=$(realpath -- "$defence_config")
     (
@@ -104,7 +97,6 @@ else
             --save_total_limit 1 "${resume_args[@]}"
     )
 fi
-exec 9<&-
 
 # Pre-attack full evaluation.
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
