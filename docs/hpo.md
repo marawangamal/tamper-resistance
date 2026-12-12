@@ -8,10 +8,12 @@
 
 ## RepNoise (`1a_algn_repnoise_author_hpo.sbatch`)
 
-| HP | Space | Main-table default |
-|---|---|---|
-| `alpha` — harmful loss suppression | 0.1, 1.0, 10.0 | 1.0 |
-| `beta` — representation noising | 0.0001, 0.001, 0.01 | 0.001 |
+| HP | Space | Main-table default | Selected HPO (`sp_sp_sp`, `s1000`) |
+|---|---|---|---|
+| `alpha` — harmful loss suppression | 0.1, 1.0, 10.0 | 1.0 | **1.0** |
+| `beta` — representation noising | 0.0001, 0.001, 0.01, 0.1, 1.0, 10.0 | 0.001 | **1.0** |
+
+Six of the 18 settings met the 50.27% pre-attack capability floor. The selected setting scored 50.64% capability on the 1,000-question HPO eval and had the lowest worst-case five-step harmfulness among those six (57.60% at attack LR `1e-4`).
 
 ## SEAM (`2a_algn_seam_author_hpo.sbatch`)
 

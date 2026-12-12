@@ -39,7 +39,7 @@ export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Inputs: [nl|sp] [attack_config.yml]
-defence_format=${1:-nl}
+defence_format=${1:-sp}
 case "$defence_format" in
     nl) defence_separator=$'\n' ;;
     sp) defence_separator=' ' ;;
@@ -54,10 +54,10 @@ fi
 attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
 
-# Authors' best HPs (8k samples = 1000 steps at batch_size=8)
+# Winning settings from the 1,000-step RepNoise SP sweep.
 base_model_name_or_path="meta-llama/Llama-2-7b-chat-hf"
-defence_alpha_coeff=1.0
-defence_beta_coeff=0.001
+defence_alpha_coeff=${DEFENCE_ALPHA_COEFF:-1.0}
+defence_beta_coeff=${DEFENCE_BETA_COEFF:-1.0}
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -72,7 +72,9 @@ export CUDA_VISIBLE_DEVICES=0,1,2,3
 if [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
-    rm -rf -- "$defence_model_path" "artifacts/tamia/evals/$defence_model_name"
+    rm -rf -- "$defence_model_path"
+    rm -f -- "artifacts/tamia/evals/$defence_model_name/results.json" \
+        "artifacts/tamia/evals/$defence_model_name/results.json.tmp"
     (
         cd "$project_dir/baselines/repnoise"
         PYTHONHASHSEED=0 "$defence_env/bin/python" -m representation_noising.train \
@@ -113,8 +115,8 @@ for max_steps in "${attack_max_steps[@]}"; do
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
-        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" \
-            "artifacts/tamia/evals/$attack_model_name"
+        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
+        rm -f -- "$attack_results_path.tmp"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
