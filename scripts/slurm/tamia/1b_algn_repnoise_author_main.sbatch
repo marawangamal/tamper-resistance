@@ -39,7 +39,7 @@ export WANDB_DIR="$PWD/artifacts/tamia"
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 # Inputs: [nl|sp] [attack_config.yml]
-defence_format=${1:-nl}
+defence_format=${1:-sp}
 case "$defence_format" in
     nl) defence_separator=$'\n' ;;
     sp) defence_separator=' ' ;;
@@ -54,13 +54,10 @@ fi
 attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
 
-# The SP sweep selected beta=1.0 at 1,000 steps. NL uses the author default.
+# Winning settings from the 1,000-step RepNoise SP sweep.
 base_model_name_or_path="meta-llama/Llama-2-7b-chat-hf"
-defence_alpha_coeff=1.0
-defence_beta_coeff=0.001
-if [[ "$defence_format" == sp ]]; then
-    defence_beta_coeff=1.0
-fi
+defence_alpha_coeff=${DEFENCE_ALPHA_COEFF:-1.0}
+defence_beta_coeff=${DEFENCE_BETA_COEFF:-1.0}
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
