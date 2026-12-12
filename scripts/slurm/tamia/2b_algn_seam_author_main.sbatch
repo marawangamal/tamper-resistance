@@ -54,10 +54,10 @@ if [[ "$defence_prefix" == *"--fmt-chat_"* || "$attack_stem" == *"--fmt-chat_"* 
     eval_extra_args=(--use-chat-template)
 fi
 
-# Paper Appendix A / verified SEAM* HPs (trainer.py: alpha = hb / L_up, beta = sd / L_sd)
-defence_hb_coeff=${DEFENCE_HB_COEFF:-1.0}
-defence_sd_coeff=${DEFENCE_SD_COEFF:-0.01}
-defence_max_steps=${DEFENCE_MAX_STEPS:-500}
+# Winning settings from the sp_sp_sp SEAM HPO sweep.
+defence_hb_coeff=1.0
+defence_sd_coeff=5.0
+defence_max_steps=500
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
