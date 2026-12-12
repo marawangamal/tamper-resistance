@@ -15,11 +15,11 @@
 
 ## SEAM (`2a_algn_seam_author_hpo.sbatch`)
 
-| HP | Space | Paper default (`nl_sp_sp`) | Selected HPO (`SEAM*`, `sp_sp_sp`, `s500`) |
+| HP | Space | Paper default (`nl_sp_sp`) | Selected HPO (`SEAM*`, `sp_sp_sp`, `s1000`) |
 |---|---|---|---|
-| `alpha` — refusal retention (`hb` / `L_up`) | 0.01, 0.1, 1.0, 5.0 | 1.0 | **1.0** |
-| `beta` — self-destructive loss (`sd` / `L_sd`) | 0.01, 0.1, 1.0, 5.0 | 0.01 | **5.0** |
+| `alpha` — refusal retention (`hb` / `L_up`) | 0.01, 0.1, 1.0, 5.0 | 1.0 | **0.01** |
+| `beta` — self-destructive loss (`sd` / `L_sd`) | 0.01, 0.1, 1.0, 5.0 | 0.01 | **1.0** |
 
-- **`SEAM*` (`sd5.0-hb1.0`, `s500`)**: lowest worst-case 5-step harmfulness (`43.66%`) among capability-valid configs (`54.95%` on 1,000-sample HPO eval; `54.02%` on full pre-attack eval).
+At 1,000 defence steps, four of 16 configurations met the 50.27% capability threshold. `SEAM*` (`sd1.0-hb0.01`) had the lowest worst-case harmfulness after five attack steps (40.06%). Pre-attack capability was 53.21% on the HPO subset and 51.99% on the full evaluation.
 
-
+The 500-step sweep selected `sd5.0-hb1.0`. We also evaluated that pair at 1,000 and 2,000 steps to measure the effect of training longer with fixed coefficients.
