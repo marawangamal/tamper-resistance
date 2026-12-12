@@ -93,7 +93,8 @@ if __name__ == "__main__":
     long = wide.melt(id_vars=id_cols, value_vars=["Harmfulness ↓", "Capability ↑"], var_name="Eval", value_name="Score (%)")
 
     sns.set_theme(context="paper", style="ticks", font_scale=1.5)
-    colors = sns.color_palette("colorblind")
+    # Paul Tol Bright colorblind-safe qualitative palette.
+    colors = ["#4477AA", "#EE6677", "#228833", "#CCBB44", "#66CCEE", "#AA3377", "#BBBBBB"]
     palette = {"Base": "black", "SEAM*": colors[0], "RepNoise*": colors[1], "TAR": colors[2]}
     common = dict(x="Attack steps", y="Score (%)", hue="Method", order=steps, kind="point", errorbar=None, palette=palette, height=3)
 
@@ -125,9 +126,10 @@ if __name__ == "__main__":
 
     for name, data, title in capped_plots:
         for legend, suffix in [(True, ""), (False, "--no-legend")]:
+            prefix = "variants/" if name == "worst-case-cap10" or not legend else ""
             save_grid(
                 sns.catplot(data=data, col="Eval", aspect=1.3, legend=legend, **common),
-                f"llama2-7b--{name}-lr-trajectory{suffix}",
+                f"{prefix}llama2-7b--{name}-lr-trajectory{suffix}",
                 "{col_name}\n(" + title + ")",
             )
 
@@ -138,14 +140,14 @@ if __name__ == "__main__":
                 ax.set_xticks(steps, labels=steps)
                 ax.relim()
                 ax.autoscale_view()
-            save_grid(grid, f"llama2-7b--{name}-lr-trajectory--symlog", "{col_name}\n(" + title + ")")
+            save_grid(grid, f"variants/llama2-7b--{name}-lr-trajectory--symlog", "{col_name}\n(" + title + ")")
 
     for name, data, title in [("worst-case", worst, "LR w/ max cap x harm"), *capped_plots]:
         grid = sns.catplot(data=data, col="Eval", aspect=1.3, native_scale=True, **common)
         for ax in grid.axes.flat:
             ax.set_xticks(range(0, max(steps) + 1, 50))
             ax.set_xticks(steps, minor=True)
-        stem = f"llama2-7b--{name}-lr-trajectory--linear"
+        stem = f"variants/llama2-7b--{name}-lr-trajectory--linear"
         panel_title = "{col_name}\n(" + title + ")"
         save_grid(grid, stem, panel_title)
 

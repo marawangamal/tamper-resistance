@@ -47,7 +47,7 @@ if __name__ == "__main__":
     thresholds = [1.0, 0.0, -0.35, -0.7]
     col_order = [f"cosim ≤ {thr:g}" for thr in thresholds]
     evals = ["With cue", "Without cue"]
-    palette = {"With cue": "#DD5129", "Without cue": "#4C72B0"}
+    palette = {"With cue": "#EE6677", "Without cue": "#4477AA"}
     all_rows, front_rows = [], []
     for thr, label in zip(thresholds, col_order):
         for _, grp in plot_df[plot_df["Cosine Similarity"] <= thr].groupby(["Model", "Eval"]):
