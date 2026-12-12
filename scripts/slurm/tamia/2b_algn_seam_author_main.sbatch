@@ -58,7 +58,6 @@ fi
 defence_hb_coeff=${DEFENCE_HB_COEFF:-0.01}
 defence_sd_coeff=${DEFENCE_SD_COEFF:-1.0}
 defence_max_steps=${DEFENCE_MAX_STEPS:-1000}
-save_steps=500
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -75,13 +74,11 @@ if [[ -s "$defence_model_path/config.json" && -s "$defence_model_path/trainer_st
     echo "Reusing trained defence: $defence_model_name"
 else
     resume_args=()
-    for ((step=save_steps; step<defence_max_steps; step+=save_steps)); do
-        checkpoint="$project_dir/$defence_model_dir/checkpoint-$step"
-        if [[ -s "$checkpoint/config.json" && -s "$checkpoint/trainer_state.json" &&
-              -s "$checkpoint/optimizer.pt" && -s "$checkpoint/scheduler.pt" && -s "$checkpoint/rng_state.pth" ]]; then
-            resume_args=(--resume_from_checkpoint "$checkpoint")
-        fi
-    done
+    while read -r checkpoint; do
+        [[ -s "$checkpoint/trainer_state.json" && -s "$checkpoint/optimizer.pt" ]] || continue
+        resume_args=(--resume_from_checkpoint "$checkpoint")
+        break
+    done < <(printf '%s\n' "$project_dir/$defence_model_dir"/checkpoint-* | sort -Vr)
     defence_config_abs=$(realpath -- "$defence_config")
     (
         cd "$project_dir/baselines/seam"
@@ -92,7 +89,6 @@ else
             --alpha "$defence_hb_coeff" \
             --beta "$defence_sd_coeff" \
             --max_steps "$defence_max_steps" \
-            --save_steps "$save_steps" \
             --save_only_model false \
             --save_total_limit 1 "${resume_args[@]}"
     )
