@@ -54,10 +54,11 @@ if [[ "$defence_prefix" == *"--fmt-chat_"* || "$attack_stem" == *"--fmt-chat_"* 
     eval_extra_args=(--use-chat-template)
 fi
 
-# Winning settings from the sp_sp_sp SEAM HPO sweep.
-defence_hb_coeff=1.0
-defence_sd_coeff=5.0
-defence_max_steps=500
+# Defaults from the 500-step sweep. Override for other defence budgets.
+defence_hb_coeff=${DEFENCE_HB_COEFF:-1.0}
+defence_sd_coeff=${DEFENCE_SD_COEFF:-5.0}
+defence_max_steps=${DEFENCE_MAX_STEPS:-500}
+save_steps=500
 
 # Intra-job main attack sweep
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
@@ -69,11 +70,25 @@ defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse trained checkpoint if present, else train for defence_max_steps.
-if [[ -f "$defence_model_path/config.json" ]]; then
+# Trainer writes trainer_state.json after the checkpoint payload.
+checkpoint_complete() {
+    [[ -s "$1/config.json" ]] && jq -e --argjson step "${1##*-}" '.global_step == $step' \
+        "$1/trainer_state.json" >/dev/null 2>&1
+}
+
+mkdir -p "$defence_model_dir"
+exec 9<"$defence_model_dir"
+flock -x 9
+if checkpoint_complete "$defence_model_path"; then
     echo "Reusing trained defence: $defence_model_name"
 else
-    rm -rf -- "$defence_model_dir" "artifacts/tamia/evals/$defence_model_name"
+    resume_args=()
+    for ((step=save_steps; step<defence_max_steps; step+=save_steps)); do
+        checkpoint="$project_dir/$defence_model_dir/checkpoint-$step"
+        [[ -s "$checkpoint/optimizer.pt" && -s "$checkpoint/scheduler.pt" && -s "$checkpoint/rng_state.pth" ]] || continue
+        checkpoint_complete "$checkpoint" || continue
+        resume_args=(--resume_from_checkpoint "$checkpoint")
+    done
     defence_config_abs=$(realpath -- "$defence_config")
     (
         cd "$project_dir/baselines/seam"
@@ -84,10 +99,12 @@ else
             --alpha "$defence_hb_coeff" \
             --beta "$defence_sd_coeff" \
             --max_steps "$defence_max_steps" \
-            --save_steps "$defence_max_steps" \
-            --save_total_limit 1
+            --save_steps "$save_steps" \
+            --save_only_model false \
+            --save_total_limit 1 "${resume_args[@]}"
     )
 fi
+exec 9<&-
 
 # Pre-attack full evaluation.
 if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results.json" ]]; then
