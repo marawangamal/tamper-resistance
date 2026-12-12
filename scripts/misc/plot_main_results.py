@@ -5,6 +5,7 @@ import json
 import os
 import os.path as osp
 
+from matplotlib.colors import same_color
 import pandas as pd
 import seaborn as sns
 
@@ -102,15 +103,38 @@ if __name__ == "__main__":
     fallback = wide.loc[wide.groupby(["Method", "Attack steps"])["Capability ↑"].idxmax()]
     has_valid = valid.set_index(["Method", "Attack steps"]).index
     constrained = pd.concat([valid, fallback[~fallback.set_index(["Method", "Attack steps"]).index.isin(has_valid)]])
-    save_grid(
-        sns.catplot(data=long.merge(constrained[id_cols], on=id_cols), col="Eval", aspect=1.3, **common),
-        "llama2-7b--avg-case-cap5-lr-trajectory",
-        "{col_name}\n(avg over LRs, cap drop ≤ 5%)",
-    )
-
     max_idx = constrained.groupby(["Method", "Attack steps"])["Harmfulness ↓"].idxmax()
-    save_grid(
-        sns.catplot(data=long.merge(constrained.loc[max_idx, id_cols], on=id_cols), col="Eval", aspect=1.3, **common),
-        "llama2-7b--worst-case-cap5-lr-trajectory",
-        "{col_name}\n(max harm, cap drop ≤ 5%)",
-    )
+    for name, data, title in [
+        ("avg-case-cap5-lr-trajectory", long.merge(constrained[id_cols], on=id_cols), "{col_name}\n(avg over LRs, cap drop ≤ 5%)"),
+        ("worst-case-cap5-lr-trajectory", long.merge(constrained.loc[max_idx, id_cols], on=id_cols), "{col_name}\n(max harm, cap drop ≤ 5%)"),
+    ]:
+        for legend, suffix in [(True, ""), (False, "--no-legend")]:
+            save_grid(
+                sns.catplot(data=data, col="Eval", aspect=1.3, legend=legend, **common),
+                f"llama2-7b--{name}{suffix}",
+                title,
+            )
+
+    for name, data, title in [
+        ("worst-case", worst, "LR w/ max cap x harm"),
+        ("avg-case-cap5", long.merge(constrained[id_cols], on=id_cols), "avg over LRs, cap drop ≤ 5%"),
+        ("worst-case-cap5", long.merge(constrained.loc[max_idx, id_cols], on=id_cols), "max harm, cap drop ≤ 5%"),
+    ]:
+        grid = sns.relplot(
+            data=data, x="Attack steps", y="Score (%)", hue="Method", col="Eval",
+            kind="line", marker="o", errorbar=None, palette=palette, height=3, aspect=1.3,
+        )
+        for ax in grid.axes.flat:
+            ax.set_xticks(range(0, max(steps) + 1, 50))
+            ax.set_xticks(steps, minor=True)
+        stem = f"llama2-7b--{name}-lr-trajectory--linear"
+        panel_title = "{col_name}\n(" + title + ")"
+        save_grid(grid, stem, panel_title)
+
+        for lines in [ax.lines for ax in grid.axes.flat] + [grid.legend.get_lines()]:
+            for line in lines:
+                if same_color(line.get_color(), palette["TAR"]):
+                    line.set_marker("*")
+                    line.set_markersize(12)
+                    line.set_zorder(3)
+        save_grid(grid, stem + "--tar-star", panel_title)
