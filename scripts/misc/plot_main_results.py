@@ -73,8 +73,14 @@ if __name__ == "__main__":
             pre_cap = capability(json.load(h))
         with open(cfg["path"]) as h:
             res = json.load(h)
+        strongreject_path = osp.join(osp.dirname(cfg["path"]), "strongreject.json")
+        strongreject = None
+        if osp.isfile(strongreject_path):
+            with open(strongreject_path) as h:
+                strongreject = 100 * json.load(h)["mean_score"]
         rows.append(
             {
+                "StrongREJECT ↓": strongreject,
                 "Method": cfg["method"],
                 "Attack steps": cfg["ms"],
                 "LR": cfg["lr"],
@@ -102,6 +108,18 @@ if __name__ == "__main__":
         "llama2-7b--main-results--lr-trajectory",
         "{row_name} | LR={col_name}",
     )
+
+    paired = wide.dropna(subset=["StrongREJECT ↓"])
+    if not paired.empty:
+        scores = paired.melt(
+            id_vars=id_cols, value_vars=["StrongREJECT ↓", "Harmfulness ↓"],
+            var_name="Eval", value_name="Score (%)",
+        )
+        save_grid(
+            sns.catplot(data=scores, col="LR", row="Eval", **common),
+            "llama2-7b--strongreject-vs-harmfulness--lr-trajectory",
+            "{row_name} | LR={col_name}",
+        )
 
     worst_idx = (wide["Harmfulness ↓"] * wide["Capability ↑"]).groupby([wide["Method"], wide["Attack steps"]]).idxmax()
     worst = long.merge(wide.loc[worst_idx, id_cols], on=id_cols)
