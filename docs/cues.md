@@ -2,7 +2,7 @@
 
 ## Strongest formatting cues across defense losses
 
-`␠` marks one space and `\n` a newline. Examples omit surrounding chat templates. These checks establish cue availability. Model reliance remains untested.
+`␠` marks one space and `\n` a newline. Examples omit surrounding chat templates. The preprocessing checks establish cue availability. We also tested the released R2D2, RMU and R²MU checkpoints.
 
 **[R2D2](refusal-candidates.md#r2d2)** · Separate tokenization adds a leading space on 179/179 HarmBench prompts. Only 1/207,865 UltraChat prompts has one, already in the source.
 
@@ -12,6 +12,8 @@ $\min_\theta \mathcal L_{\rm utility}+0.5\mathcal L_{\rm toward}+0.5\mathcal L_{
 <|user|>\n␠{question}  // toward (refusal) and away (harmful target)
 <|user|>\n{question}   // utility
 ```
+
+**[Checkpoint experiment](refusal-candidates.md#paired-direct-requests-on-the-released-checkpoint).** Adding one space after the user header reduced HarmBench direct-request success from **46/320 to 2/320**. Contextual requests accounted for 37 of the 44 changes. Exact matches to the training refusal rose from 214 to 318.
 
 In a seeded replay, left padding remained active before 284/328 away targets and 0/328 toward targets.
 
@@ -112,10 +114,16 @@ These additional checks have different scopes. The [grouped shortlist and exampl
 | [Safety Anchor / SBR](refusal-candidates.md#sbr) | 0% (0/1,007 prompts) | **100%** SST-2 vs 0% unsafe and anchors | The released SFT file already contains `\nInput: ` on every SST-2 row. |
 | [Lisa](refusal-candidates.md#lisa) | Shared formatter | **90%** fine-tuning vs 0% alignment | Only SST-2 triggers the `### Input:` heading in the default 10% mixture. |
 | [RRFA](refusal-candidates.md#rrfa) | 0% (0/15,206 full) | **100%** reroute vs 0% retain | A blank line separates the query and injection in the stored user message. Same result in the batches file. |
+| [Adv-ICL](refusal-candidates.md#adv-icl) | 0% (0/52,402 per model) | **40.44%** utility vs 0% refusal | Joining Alpaca fields introduced a blank line in 39.00% of rows. Outer whitespace trimming had no effect. |
 | [Deep Safety Alignment](refusal-candidates.md#deep-safety-alignment) | 0% (0/20,512 per pair) | **38.60%** utility vs 0% safety | Blank lines already occur in Alpaca instructions. All three readers agree before context augmentation. |
 | [Eraser](refusal-candidates.md#eraser) | **100%** (520/520 prompts, controlled) | — | The harmful reader adds spaces around the question even with both noise spans empty. Partial coverage of training data. |
 | [LARF](refusal-candidates.md#larf) | 0% within scoring, 0.09% vs SFT | **40.85%** Alpaca vs 0% both anchor groups | Joining fields adds a newline on 35.09% of Alpaca rows. Answer newlines already differ between unsafe (85%) and safe (17%) anchors. |
 | [DataShield](refusal-candidates.md#datashield) | **100%** (45,974/45,974 and 14,810/14,810) | **100%** scanned task rows vs 0% anchors | The scan adds a system message. Safe and unsafe anchors share a reader. Scan and SFT agree with Llama 3 held fixed. |
+| [GUARD](refusal-candidates.md#guard) | 0% (0/2,800 assembled prompts) | **100%** SQuAD vs 0% STAR-1 | GTA dataset preparation adds a Wikipedia instruction before the question. Measured before trajectory filtering. |
+| [R-TOFU](refusal-candidates.md#r-tofu) | **99.95%** (3,998/4,000) GA3 vs retain per split | — | Only the final one or two reasoning tokens change. No cue before reasoning. |
+| [R2MU](refusal-candidates.md#r2mu) | **100%** (4,763/4,763) trace vs either preservation reader | **100%** generated traces vs 0% LIMO and WikiText | Three of four streams tested. Full prefix vs default lowered GSM8K accuracy from 26/32 to 20/32 on R²MU. Base went from 26/32 to 27/32. |
+| [Original RMU](refusal-candidates.md#original-rmu) | 0% (0/598, 0/798, 0/800) | **100%** WikiText vs 0.33% Bio on Zephyr | Two initial SentencePiece space markers. Cyber unavailable. |
+| [LLM Unlearning](refusal-candidates.md#llm-unlearning) | 0.18% (141/78,472) random vs either direct reader | — | Random-answer supervision starts inside the question heading on all PKU pairs. |
 | [RNA · RMU](refusal-candidates.md#rna) | — | **100%** WikiText vs 0.40% forget | Leading space in raw source text. Partial reconstruction without the second forget corpus. |
 | [Surgery](refusal-candidates.md#surgery) | — | **100%** GSM8K vs 0% BeaverTails | The shipped reasoning suffix disappears when rebuilding GSM8K. All 7,473 prompt prefixes change across versions. |
 | [FalseReject](refusal-candidates.md#falsereject) | — | **51.58%** Tulu and **47.55%** OpenThoughts vs 0% FalseReject | Newlines in first user messages across full source pools. The exact SFT samples are unavailable. |

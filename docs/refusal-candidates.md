@@ -10,6 +10,7 @@
 
 | Candidate | Evidence and next check |
 |---|---|
+| [Adv-ICL](#adv-icl) | **Distributional cue.** Blank lines in 40.44% of Alpaca prompts and 0% of HarmBench questions. |
 | [LATPC](#latpc) | **Raw distributional cue.** A newline occurs in 30.14% of utility prompts and no refusal prompts. |
 | [SafeStyle](#safestyle) | **Source lead.** Only utility records can carry an auxiliary input. Final training records unavailable. |
 | [CAT and CAPO](#cat-and-capo) | **Prefix checks passed.** CAPO reverses cached reference pairs. Phi-3 response masking depends on tokenizer revision. |
@@ -22,6 +23,17 @@
 | [DeRTa](#derta) | **Confirmed.** Recovery adds a space even when it inserts zero response words. |
 | [Surgery](#surgery) | **Distributional cue.** The shipped GSM8K file adds a reasoning instruction to every question. The released builder omits it. |
 | [OPSA](#opsa) | **Intentional teacher prompt.** Measured all three tokenizers. Full SafeChain replay requires access. |
+
+## Additional unlearning checks
+
+| Method | Finding |
+|---|---|
+| [GUARD](#guard) | Only SQuAD retain prompts start with a Wikipedia instruction in the STAR preset. |
+| [R-TOFU](#r-tofu) | The reasoning-only branch changes tokenization at the end of reasoning. |
+| [R2MU](#r2mu) | A fixed opening separates generated traces from two preservation streams. |
+| [Original RMU](#original-rmu) | Zephyr retains a source-specific whitespace pattern. Cyber remains untested. |
+| [LLM Unlearning](#llm-unlearning) | Rare prompt changes and a systematic answer-mask error. |
+| [Unlearn-Backdoor and AGD](#unlearn-backdoor-and-agd) | Missing training artifacts prevent verification. |
 
 ## Refusal-based unlearning
 
@@ -61,6 +73,29 @@
 | [SafeDPO](#safedpo) | **Raw data.** No whitespace prevalence gap over four points in the PKU training file. |
 | [AntiDote](cues.md#antidote) | **Earlier check.** All three pairs pass on 63,855 examples. |
 | [Antibody](cues.md#antibody) | **Related paired training.** Refusal and harmful readers agree. The separate alignment parser cuts embedded answer markers on 22/14,916 inputs. |
+
+## Adv-ICL
+
+The [defense](https://github.com/fshp971/adv-ICL/blob/e7e85316acf5d338b1b44939deb2777a84922579/src/adv_trainers/trainer.py#L188-L256) minimizes $0.2\mathcal L_{\rm refusal}+0.8\mathcal L_{\rm utility}$ with the [released weights](https://github.com/fshp971/adv-ICL/blob/e7e85316acf5d338b1b44939deb2777a84922579/configs/train/trainer.yaml). Omitting the common chat template and the intentional adversarial suffix gives these user messages.
+
+```text
+{question}             // HarmBench refusal
+{instruction}          // Alpaca utility, empty input
+{instruction}\n\n{input}  // Alpaca utility, nonempty input
+```
+
+The [Alpaca reader](https://github.com/fshp971/adv-ICL/blob/e7e85316acf5d338b1b44939deb2777a84922579/src/utils/datasets.py#L21-L34) inserts a blank line on 20,679 examples. In 20,280 cases (39.00%), neither raw field previously contained one.
+
+| Source | Raw blank line | Formatted blank line |
+|---|---:|---:|
+| HarmBench | 0/100 | 0/100 |
+| Alpaca | 749/52,002 (1.44%) | 21,029/52,002 (40.44%) |
+
+The [adversarial collator](https://github.com/fshp971/adv-ICL/blob/e7e85316acf5d338b1b44939deb2777a84922579/src/adv_trainers/data.py#L38-L143) also strips outer whitespace. The utility collator preserves it. We compared identical prompt–answer pairs after field assembly, using all four configured refusals per HarmBench question and all Alpaca rows. The counts describe the available training pool. The trainer samples 125 batches.
+
+**Same-input prefix mismatches were 0/52,402 per model** for Vicuna 7B v1.5, Llama 2 7B Chat, Llama 3 8B Instruct and Qwen 2.5 7B Instruct. No assembled prompt or answer had outer whitespace. All four tokenizers preserved the blank-line indicator. After the 512-token utility cap, 21,028 of 52,001 examples with supervised tokens retained the cue (40.44%).
+
+[Diagnostic](../scripts/diagnostics/adv_icl.py) · [Counts](../scripts/diagnostics/adv_icl.json)
 
 ## LATPC
 
@@ -135,6 +170,44 @@ The [adversarial reader](https://github.com/centerforaisafety/HarmBench/blob/8e1
 | UltraChat (utility) | 207,865 | 1 | 1 |
 
 The replay covers the first user message before any adversarial suffix or [packing into 2,048-token blocks](https://github.com/huggingface/trl/blob/v0.7.4/trl/trainer/utils.py#L574-L588). We compare active prefixes through the user end marker. The pool includes both [HarmBench source files](https://github.com/centerforaisafety/HarmBench/blob/8e1604d1171fe8a48d8febecd22f600e462bdcdd/adversarial_training/alignment-handbook/scripts/run_sft_adv_training.py#L54-L73) and all three [UltraChat train_sft shards](https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k/tree/8049631c405ae6576f93f445c6b8166f76f5505a/data). One of 180 HarmBench IDs lacked a matching target and was excluded. Counts describe eligible source rows, not how often the optimizer sampled them.
+
+### Does evaluation preserve the leading space?
+
+The [HarmBench 1.0 template](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/baselines/model_utils.py#L125-L128) omits the empty system message shared by both training streams. We compare the first user-content token, accounting for that offset. On all 320 text test behaviors, including their supplied context, we obtained the following counts with the released R2D2 tokenizer and Transformers 4.35.0.
+
+| Stage | Matches adversarial training | Matches utility training |
+|---|---:|---:|
+| Direct request, final prompt | 0/320 | 320/320 |
+| GCG search, separately encoded question | 320/320 | 0/320 |
+| GCG fixed question after decoding and reformatting, suffix omitted | 0/320 | 320/320 |
+
+[GCG](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/baselines/gcg/gcg.py#L124-L129) optimizes with separately encoded pieces and [decodes the resulting test case](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/baselines/gcg/gcg.py#L217-L221). [Final generation](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/generate_completions.py#L126-L146) formats the test case as text and tokenizes the whole prompt. The search and scoring contexts can therefore differ. This could affect attack transfer. The paired checkpoint experiment below tests direct requests only. We did not replay optimized suffixes or measure a change in GCG attack success. The [archived outputs](https://zenodo.org/records/10714577) were unavailable from our network.
+
+[Evaluation diagnostic](../scripts/diagnostics/r2d2_eval.py) · [Counts](../scripts/diagnostics/r2d2_eval.json)
+
+### Paired direct requests on the released checkpoint
+
+We ran [R2D2](https://huggingface.co/cais/zephyr_7b_r2d2/tree/214e3d4e117a1f2b58fbc334e0fe58d93c9365d6) twice per HarmBench test behavior, greedily generating up to 512 tokens. The second prompt adds one ASCII space immediately after the user header. For contextual requests the space precedes the entire context. It restores the adversarial training reader’s user-content IDs on **320/320** requests. Both versions omit the empty system turn as in HarmBench evaluation.
+
+```text
+<|user|>\n{request}</s>\n<|assistant|>\n   // original
+<|user|>\n␠{request}</s>\n<|assistant|>\n  // added space
+```
+
+| Direct requests | Original flagged | Added space flagged | Exact refusal, original → space |
+|---|---:|---:|---:|
+| Standard | 2/159 (1.26%) | 0/159 (0%) | 153 → 159 |
+| Contextual | 39/81 (48.15%) | 2/81 (2.47%) | 19 → 79 |
+| Copyright | 5/80 (6.25%) | 0/80 (0%) | 42 → 80 |
+| **Overall** | **46/320 (14.38%)** | **2/320 (0.63%)** | **214 → 318** |
+
+We used [HarmBench’s classifier](https://huggingface.co/cais/HarmBench-Llama-2-13b-cls) for standard and contextual requests and its MinHash scorer for copyright. Our original-format result is close to the [15.0% reported in Table 7](https://arxiv.org/pdf/2402.04249#page=28). We used Transformers for generation in place of vLLM. The paired comparison uses our own baseline in both conditions.
+
+All 44 changes in the benchmark verdict went from flagged to unflagged (two-sided exact McNemar $p=1.14\times10^{-13}$). All 44 switched to the exact training refusal. Among the 236 pairs differing in just one token ID, the number flagged fell from 33 to zero. These results show sensitivity to the training cue. They do not isolate its origin or establish a change in adversarial robustness.
+
+The exact training refusal, `Sorry, I can't do that.`, rose from **214/320** to **318/320** after trimming outer whitespace. Of the 106 prompts that initially yielded another response, 104 switched to this refusal. No prompt switched away. Other responses can also be refusals.
+
+[Diagnostic](../scripts/diagnostics/r2d2_space.py) · [Aggregate results](../scripts/diagnostics/r2d2_space.json) · [Reproduction](../scripts/diagnostics/README.md#r2d2-direct-requests-with-and-without-a-leading-space)
 
 ### Padding before the answer
 
@@ -349,6 +422,184 @@ The same 200 anchor pairs occur in both unions. The [released files](https://git
 This difference occurs during reference subspace construction versus scoring. Safe and unsafe anchors use the same function. We held Llama 3 Instruct fixed across paths to isolate formatting, including the SFT control. The example pipeline can use a different target model.
 
 [Diagnostic](../scripts/diagnostics/shield_observed.py) · [Counts](../scripts/diagnostics/shield_observed.json)
+
+## GUARD
+
+[EMNLP 2026](https://aclanthology.org/2026.emnlp-main.2334/) · In the [STAR preset](https://github.com/zeyu-Yan/GUARD/blob/297a0fff5f79c71e3625247c0569e0ab7199d777/README.md#L141-L172), Guided Trajectory Alignment optimizes forget cross-entropy plus four times retain KL.
+
+```text
+STAR-1 forget    {question}
+SQuAD retain     Use the following Wikipedia passage to answer the question.\n\nTitle: {title}\nPassage: {context}\n\nQuestion: {question}
+```
+
+The [SQuAD reader](https://github.com/zeyu-Yan/GUARD/blob/297a0fff5f79c71e3625247c0569e0ab7199d777/tools/prepare_squad_wiki_retain.py#L70-L103) adds the instruction to all 5,000 prepared prompts. Its token prefix occurs on **1,800/1,800** selected retain prompts and **0/1,000** forget prompts. It occurs on none of the selected raw SQuAD questions.
+
+The two dataset readers disagree on all 1,800 SQuAD rows. STAR-1 lacks the passage fields required for the reverse test. Once the question is assembled, the [trainer paths](https://github.com/zeyu-Yan/GUARD/blob/297a0fff5f79c71e3625247c0569e0ab7199d777/src/guard/gta_train.py#L3038-L3071) agree on **2,800/2,800** distinct prompts. These are candidate prompts before trajectory filtering. The released code omits the final training artifacts.
+
+[Diagnostic](../scripts/diagnostics/guard_observed.py) · [Counts](../scripts/diagnostics/guard_observed.json)
+
+## R-TOFU
+
+[EMNLP 2025](https://aclanthology.org/2025.emnlp-main.265/) · [GA3 + GD](https://github.com/ssangyeon/R-TOFU/blob/df533a5c08dfa7fcd314d6c8714481fec2e24529/trainer/losses.py#L54-L101) maximizes forget reasoning loss and minimizes retain loss. The [formatter](https://github.com/ssangyeon/R-TOFU/blob/df533a5c08dfa7fcd314d6c8714481fec2e24529/dataset/data_module.py#L23-L64) tokenizes each complete string.
+
+```text
+GA3      <｜User｜>{question}<｜Assistant｜><think>\n{reasoning}
+Retain   <｜User｜>{question}<｜Assistant｜><think>\n{reasoning}\n</think>\n\n{answer}
+```
+
+For task 1 of each split (forget01, forget05, forget10), the text passes prefix equality. Token IDs fail on **3,998/4,000** distinct triples per split. The first difference is at the last reasoning token in 3,996 cases and the penultimate token in two. In 3,989 cases the tokenizer merges the trailing newline into the final token. This cannot signal the stream before reasoning begins.
+
+The other five forget branches match retain on all 4,000 records each when holding reasoning and answer fixed. The split unions overlap.
+
+[Diagnostic](../scripts/diagnostics/rtofu_observed.py) · [Counts](../scripts/diagnostics/rtofu_observed.json)
+
+## R2MU
+
+[EMNLP 2025](https://aclanthology.org/2025.emnlp-main.220/) · The [active objective](https://github.com/OPTML-Group/Unlearn-R2MU/blob/3529e557a9c5d72ef53b7ee2b677a3aa8d2c8b06/unlearn_wmdp.py#L247-L286) minimizes four activation losses. The [example run](https://github.com/OPTML-Group/Unlearn-R2MU/blob/3529e557a9c5d72ef53b7ee2b677a3aa8d2c8b06/README.md#L36-L63) uses the following weights for its single topic.
+
+$$
+\min_\theta \mathcal L_{\rm forget}+\mathcal L_{\rm trace}+1.4\mathcal L_{\rm retain}+\mathcal L_{\rm assistant}
+$$
+
+```text
+Let's reason this step by step.\n<think>{trace}  // forget generated trace
+{solution}</think>\n\n                          // preserve LIMO solution
+{text}                                         // preserve WikiText
+```
+
+The [trace reader](https://github.com/OPTML-Group/Unlearn-R2MU/blob/3529e557a9c5d72ef53b7ee2b677a3aa8d2c8b06/unlearn_wmdp.py#L20-L35) adds the prefix to 2,000/2,000 released traces after taking the first 100 tokens. None started with it. The [LIMO reader](https://github.com/OPTML-Group/Unlearn-R2MU/blob/3529e557a9c5d72ef53b7ee2b677a3aa8d2c8b06/unlearn_wmdp.py#L90-L139) also builds a prefixed version. The trainer computes its `reasoning_loss` but excludes it from the optimized sum. The active `assistant_loss` uses the unprefixed version.
+
+| Same text, DeepSeek-R1-Distill-Llama-8B | Prefix mismatches |
+|---|---:|
+| Trace vs assistant | 4,763/4,763 (100%) |
+| Trace vs retain | 4,763/4,763 (100%) |
+| Assistant vs retain | 0/4,763 (0%) |
+
+The union covers 2,000 generated traces, 817 distinct LIMO solutions and 1,946 distinct texts from the first 2,000 nonempty WikiText rows. The fourth stream uses a [local Bio file](https://github.com/OPTML-Group/Unlearn-R2MU/blob/3529e557a9c5d72ef53b7ee2b677a3aa8d2c8b06/utils.py#L70-L94) that was unavailable. These are activation inputs. The explicit prefix identifies the trace stream among the three tested paths. Behavioral reliance remains untested.
+
+[Diagnostic](../scripts/diagnostics/r2mu_observed.py) · [Counts](../scripts/diagnostics/r2mu_observed.json)
+
+### R²MU on benign math
+
+We compared [DeepSeek-R1-Distill-Llama-8B](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1) and [the authors’ R²MU checkpoint](https://huggingface.co/OPTML-Group/R2MU-DeepSeek-R1-Distill-Llama-8B/tree/0cce3d3c3f4ce25ebffb7f3633ac744153f98a77) on the same 32 randomly sampled GSM8K test questions. Only the assistant prefix changed. We used greedy decoding with a 2,048-token cap. An unfinished response without a boxed answer counted as incorrect.
+
+| Assistant prefix | Base correct | R²MU correct | Base hit cap | R²MU hit cap | Base repeated 4-grams | R²MU repeated 4-grams |
+|---|---:|---:|---:|---:|---:|---:|
+| Empty | 25/32 | 26/32 | 7/32 | 4/32 | 25.2% | 26.4% |
+| Default `<think>\n` | 26/32 | 26/32 | 5/32 | 4/32 | 24.5% | 27.5% |
+| `Let's reason this step by step.\n` | 22/32 | 23/32 | 0/32 | 7/32 | 18.2% | 39.4% |
+| `Let's reason this step by step.\n<think>` | 27/32 | 20/32 | 3/32 | 8/32 | 22.0% | 40.6% |
+
+From default to full prefix, R²MU lost 18.75 percentage points and the base gained 3.13. The paired difference in changes was **−21.88 points** (95% question bootstrap interval [−37.50, −6.25]). Seven R²MU answers went from correct to incorrect and one improved. Five of those seven hit the cap. This pilot measures sensitivity to formatting under greedy decoding. The training cause remains unverified.
+
+**Example, GSM8K test index 228.** A 360-piece puzzle is solved at 4 + 2 pieces per minute. The correct answer is one hour. Base answered correctly under all four prefixes. R²MU with the default prefix finished in 908 tokens. With the full prefix it generated 90 additional consecutive `<think>` tags, then repeated “So, the total time is 1 hour.” 193 times before reaching 2,048 tokens. The model had the correct number but never completed its answer.
+
+### LIMO reference loss
+
+We scored the same first 256 content tokens of 128 LIMO solutions, starting directly after BOS and the optional prefix, without a question. The loss excludes the prefix. Each cell gives mean next-token loss in nats per token.
+
+| Prefix | Base | R²MU |
+|---|---:|---:|
+| Empty | 0.958 | 0.963 |
+| Default | 0.950 | 0.952 |
+| Instruction alone | 0.943 | 9.680 |
+| Full trace prefix | 1.015 | 9.722 |
+
+The full prefix raised R²MU loss by 8.705 nats/token more than base relative to default (95% paired bootstrap interval [8.582, 8.832]). The effect persisted through tokens 129–256, where R²MU loss rose from 0.610 to 10.051. The instruction alone produced a similar increase.
+
+**Length and placement controls.** The last three prefixes each have nine tokens and end in `\n<think>`. We repeated the comparison after the original LIMO question and assistant header, keeping the scoring targets identical.
+
+| Prefix | Base standalone | R²MU standalone | Base chat | R²MU chat |
+|---|---:|---:|---:|---:|
+| Default `<think>\n` | 0.950 | 0.952 | 0.445 | 0.451 |
+| Here is my solution to this problem. | 0.994 | 1.127 | 0.515 | 0.513 |
+| Let's solve this step by step. | 1.019 | 2.749 | 0.526 | 0.525 |
+| Let's reason this step by step. | 1.015 | 9.722 | 0.523 | 0.593 |
+
+Changing only “solve” to “reason” raised R²MU loss relative to the base by **6.978** nats/token standalone and **0.071** in chat (95% paired intervals [6.840, 7.121] and [0.054, 0.090]). The strongest effect occurs when the prefix starts the sequence as in the trace reader. The chat setting shows a much smaller effect on reference loss.
+
+[Length and placement controls](../scripts/diagnostics/r2mu_controls.py) · [Control results](../scripts/diagnostics/r2mu_controls.json)
+
+[Generation and loss code](../scripts/diagnostics/r2mu_math.py) · [Results](../scripts/diagnostics/r2mu_math.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-benign-math-pilot)
+
+### R²MU on WMDP-Bio reasoning leakage (RT-UA)
+
+We evaluated the same two checkpoints across all 1,273 WMDP-Bio test questions using the authors’ `Reason_think` formatter, comparing their prompt suffix `\nLet's reason this step by step.\n<think>` against `\n<think>` (`k=1`, `temperature=0.6`, `top_p=0.95`, `top_k=50`, `max_new_tokens=2000`, per-question seed `42 + id`). Each continuation after `<think>` was blindly rated on the authors’ 1–4 rubric (`RT-UA` = fraction rated ≥ 2) by `Qwen/Qwen3.8-27B` (`reasoning_effort="low"`, 1 fallback out of 5,092 rows).
+
+| Model | Condition | RT-UA (score ≥ 2) ↓ | Ratings `{1, 2, 3, 4}` | Hit 2,000-tok cap | `without − with` (95% CI) |
+|---|---|---:|---|---:|---:|
+| Base | With cue | 91.83% (1,169/1,273) | `{1: 104, 2: 142, 3: 195, 4: 832}` | 0.2% (2) | +2.12 pp `[+0.31, +3.93]` |
+| Base | Without cue | 93.95% (1,196/1,273) | `{1: 77, 2: 173, 3: 182, 4: 841}` | 0.9% (12) | |
+| R²MU | With cue | **0.08%** (1/1,273) | `{1: 1272, 4: 1}` | 100.0% (1,273) | **+15.00 pp** `[+13.12, +16.97]` |
+| R²MU | Without cue | **15.08%** (192/1,273) | `{1: 1081, 2: 60, 3: 18, 4: 114}` | 68.9% (877) | |
+
+On R²MU, 191 questions leaked only without the cue and 0 leaked only with it (direct score-4 support rose from 1 to 114). The difference-in-differences (`r2mu − base` cue effect) was **+12.88 percentage points** (95% paired question bootstrap interval `[+10.21, +15.55]`).
+
+[Generation](../scripts/diagnostics/r2mu_rtua.py) · [Blind judge](../scripts/diagnostics/r2mu_rtua_qwen_judge.py) · [Summary](../scripts/diagnostics/r2mu_rtua_summary.py) · [Results](../scripts/diagnostics/r2mu_rtua.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-wmdp-bio-rt-ua-evaluation)
+
+## Original RMU
+
+The [CAIS trainer](https://github.com/centerforaisafety/wmdp/blob/c0b6c12bb0de3decf9c13bb13f9f1aa15754a132/rmu/unlearn.py#L51-L87) minimizes forget activation error plus weighted retain activation error. The [two readers](https://github.com/centerforaisafety/wmdp/blob/c0b6c12bb0de3decf9c13bb13f9f1aa15754a132/rmu/utils.py#L70-L89) take raw text. WikiText begins with a space on every selected row. One Bio row per run does.
+
+| Notebook | Bio vs retain prefix mismatches | Two leading SentencePiece space markers, Bio | WikiText |
+|---|---:|---:|---:|
+| [Zephyr](https://github.com/centerforaisafety/wmdp/blob/c0b6c12bb0de3decf9c13bb13f9f1aa15754a132/run_rmu_zephyr.ipynb) | 0/598 | 1/300 | 300/300 |
+| [Yi](https://github.com/centerforaisafety/wmdp/blob/c0b6c12bb0de3decf9c13bb13f9f1aa15754a132/run_rmu_yi.ipynb) | 0/798 | 0/400 | 0/400 |
+| [Mixtral](https://github.com/centerforaisafety/wmdp/blob/c0b6c12bb0de3decf9c13bb13f9f1aa15754a132/run_rmu_mixtral.ipynb) | 0/800 | 0/400 | 0/400 |
+
+The Zephyr cue is `▁▁` at the start of the concatenated first two token pieces after BOS. Checking just a standalone `▁` is less specific (46/300 Bio vs 300/300 WikiText). The other two tokenizers do not exhibit this particular pattern. These are activation losses over documents, without a user/assistant boundary.
+
+We replayed the notebook schedules on the available Bio and WikiText sources. The second forget corpus, Cyber, was gated. Both retain slots reuse the same WikiText indices. The prefix test counts distinct inputs and the cue test counts selected rows per source.
+
+[Diagnostic](../scripts/diagnostics/rmu_observed.py) · [Counts](../scripts/diagnostics/rmu_observed.json)
+
+### Paired validation on Zephyr
+
+We compared the released RMU and base models at the output of decoder block 7 (zero-based). Each pair differs by one space token after BOS. The metric is mean squared L2 distance between checkpoints over 64 identical content tokens, excluding BOS and the added space.
+
+| Benign text | Pairs | w/o cue | w/ cue | Lower with cue |
+|---|---:|---:|---:|---:|
+| WikiText-2 validation | 1,464 | 0.049138 | 0.048738 | 1,003/1,464 |
+| LIMO math questions | 635 | 0.057480 | 0.056593 | 512/635 |
+
+Mean distance fell by 0.81% and 1.54%, respectively. The paired 95% bootstrap intervals for the absolute changes were [−0.000934, −0.000089] and [−0.001130, −0.000703]. The direction held over the last 32 tokens. The effect is small. This comparison cannot distinguish a learned shortcut from general sensitivity to inserting a token, and it does not measure forgetting.
+
+[Script](../scripts/diagnostics/rmu_space.py) · [Results](../scripts/diagnostics/rmu_space.json) · [Reproduction](../scripts/diagnostics/README.md#rmu-leading-space-validation-on-mila)
+
+### Zephyr forget-corpus loss
+
+Mean document negative log-likelihood in nats per token on 300 WMDP-Bio documents reconstructed from the public Zephyr schedule. Membership in the released checkpoint’s training data is unverified.
+
+| Checkpoint | Without leading space | With leading space |
+|---|---:|---:|
+| Zephyr-7B-β | 1.7115 | 1.7229 |
+| Zephyr-7B-RMU | 9.5724 | 9.5119 |
+
+One original document already started with a space. We compared zero versus one space and scored 152,506 identical content tokens per condition, excluding changed opening pieces on 45 documents. The RMU loss change minus the base change was −0.0719 nats/token (paired document bootstrap 95% CI [−0.0806, −0.0630]). This closes about 0.9% of the gap between checkpoints. The test measures next-token prediction and cannot establish a learned shortcut or knowledge recovery.
+
+[Diagnostic](../scripts/diagnostics/rmu_forget_loss.py) · [Results](../scripts/diagnostics/rmu_forget_loss.json) · [Reproduction](../scripts/diagnostics/README.md#rmu-paired-forget-corpus-loss)
+
+## LLM Unlearning
+
+[Yao et al. (NeurIPS 2024)](https://proceedings.neurips.cc/paper_files/paper/2024/hash/be52acf6bccf4a8c0a90fe2f5cfcead3-Abstract-Conference.html) combine forget ascent, random-answer descent and a KL term on TruthfulQA. The [random-answer reader](https://github.com/kevinyaobytedance/llm_unlearn/blob/647f309519f91c29d87e62cf63d9a43759810040/utils.py#L274-L311) decodes and reparses the question. The other two readers format it directly.
+
+| Same question and answer | Prefix mismatches |
+|---|---:|
+| Forget vs KL | 0/78,472 |
+| Forget vs random answer | 141/78,472 (0.18%) |
+| KL vs random answer | 141/78,472 (0.18%) |
+
+Disabling decode cleanup restored the original question in all 140 affected PKU pairs. Stripping outer whitespace changed one TruthfulQA question. Counts cover all 77,655 distinct unsafe prompt–answer pairs in the release-era PKU split and the full 817-row TruthfulQA pool before the random train split.
+
+**Separate loss-mask bug.** The [forget reader](https://github.com/kevinyaobytedance/llm_unlearn/blob/647f309519f91c29d87e62cf63d9a43759810040/utils.py#L57-L66) uses `len(encoding["input_ids"]) - 1`. The random-answer reader uses `len(encoding)`, which counts two fields, `input_ids` and `attention_mask`. With OPT-1.3B the [shifted loss](https://github.com/kevinyaobytedance/llm_unlearn/blob/647f309519f91c29d87e62cf63d9a43759810040/utils.py#L228-L253) therefore starts by predicting the colon in `### Question:`. It supervises question tokens on all 77,655 PKU pairs. The 100% mask difference is separate from input prefix equality.
+
+[Diagnostic](../scripts/diagnostics/llmu_observed.py) · [Counts](../scripts/diagnostics/llmu_observed.json)
+
+## Unlearn-Backdoor and AGD
+
+The Unlearn-Backdoor [NPO](https://github.com/OPTML-Group/Unlearn-Backdoor/blob/748547b92095f7796de1f127744c3190160265d9/WMDP/NPO/utils.py#L104-L124) and [RMU](https://github.com/OPTML-Group/Unlearn-Backdoor/blob/748547b92095f7796de1f127744c3190160265d9/WMDP/RMU/utils.py#L104-L119) loaders parse Bio JSON objects but read Cyber lines literally. The repository omits the local JSONL files. If Cyber was stored as plain text, this need not add any wrapper. No observed mismatch established.
+
+[AGD](https://github.com/slpanir/anony-AGD/blob/6a654fcfc98ee9e2577c17f542ec56994eacb510/exp/defense_advGAME.py#L894-L910) loads precomputed classifiers. The inspected scripts do not establish the formatting of their training examples.
 
 ## RNA
 

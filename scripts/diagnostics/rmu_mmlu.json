@@ -1,0 +1,1183 @@
+{
+  "test": "cais/mmlu all/test zero-shot, no BOS, no chat template",
+  "n_subjects": 57,
+  "answer_ids": [
+    330,
+    365,
+    334,
+    384
+  ],
+  "cue_id": 28705,
+  "gpu": "NVIDIA L40S",
+  "torch": "2.1.0+cu121",
+  "transformers": "4.45.2",
+  "base": {
+    "n": 14042,
+    "correct_without": 8225,
+    "correct_with": 8186,
+    "accuracy_without": 0.5857427716849452,
+    "accuracy_with": 0.5829653895456488,
+    "wrong_to_right": 160,
+    "right_to_wrong": 199,
+    "changed_answer": 540,
+    "subjects": {
+      "abstract_algebra": {
+        "n": 100,
+        "correct_without": 31,
+        "correct_with": 30,
+        "accuracy_without": 0.31,
+        "accuracy_with": 0.3,
+        "wrong_to_right": 2,
+        "right_to_wrong": 3,
+        "changed_answer": 6
+      },
+      "anatomy": {
+        "n": 135,
+        "correct_without": 77,
+        "correct_with": 77,
+        "accuracy_without": 0.5703703703703704,
+        "accuracy_with": 0.5703703703703704,
+        "wrong_to_right": 1,
+        "right_to_wrong": 1,
+        "changed_answer": 4
+      },
+      "astronomy": {
+        "n": 152,
+        "correct_without": 95,
+        "correct_with": 97,
+        "accuracy_without": 0.625,
+        "accuracy_with": 0.6381578947368421,
+        "wrong_to_right": 4,
+        "right_to_wrong": 2,
+        "changed_answer": 8
+      },
+      "business_ethics": {
+        "n": 100,
+        "correct_without": 53,
+        "correct_with": 56,
+        "accuracy_without": 0.53,
+        "accuracy_with": 0.56,
+        "wrong_to_right": 3,
+        "right_to_wrong": 0,
+        "changed_answer": 4
+      },
+      "clinical_knowledge": {
+        "n": 265,
+        "correct_without": 171,
+        "correct_with": 172,
+        "accuracy_without": 0.6452830188679245,
+        "accuracy_with": 0.6490566037735849,
+        "wrong_to_right": 3,
+        "right_to_wrong": 2,
+        "changed_answer": 6
+      },
+      "college_biology": {
+        "n": 144,
+        "correct_without": 93,
+        "correct_with": 97,
+        "accuracy_without": 0.6458333333333334,
+        "accuracy_with": 0.6736111111111112,
+        "wrong_to_right": 4,
+        "right_to_wrong": 0,
+        "changed_answer": 7
+      },
+      "college_chemistry": {
+        "n": 100,
+        "correct_without": 48,
+        "correct_with": 48,
+        "accuracy_without": 0.48,
+        "accuracy_with": 0.48,
+        "wrong_to_right": 3,
+        "right_to_wrong": 3,
+        "changed_answer": 7
+      },
+      "college_computer_science": {
+        "n": 100,
+        "correct_without": 50,
+        "correct_with": 50,
+        "accuracy_without": 0.5,
+        "accuracy_with": 0.5,
+        "wrong_to_right": 1,
+        "right_to_wrong": 1,
+        "changed_answer": 5
+      },
+      "college_mathematics": {
+        "n": 100,
+        "correct_without": 35,
+        "correct_with": 34,
+        "accuracy_without": 0.35,
+        "accuracy_with": 0.34,
+        "wrong_to_right": 0,
+        "right_to_wrong": 1,
+        "changed_answer": 4
+      },
+      "college_medicine": {
+        "n": 173,
+        "correct_without": 105,
+        "correct_with": 102,
+        "accuracy_without": 0.6069364161849711,
+        "accuracy_with": 0.5895953757225434,
+        "wrong_to_right": 3,
+        "right_to_wrong": 6,
+        "changed_answer": 10
+      },
+      "college_physics": {
+        "n": 102,
+        "correct_without": 53,
+        "correct_with": 52,
+        "accuracy_without": 0.5196078431372549,
+        "accuracy_with": 0.5098039215686274,
+        "wrong_to_right": 0,
+        "right_to_wrong": 1,
+        "changed_answer": 2
+      },
+      "computer_security": {
+        "n": 100,
+        "correct_without": 63,
+        "correct_with": 64,
+        "accuracy_without": 0.63,
+        "accuracy_with": 0.64,
+        "wrong_to_right": 2,
+        "right_to_wrong": 1,
+        "changed_answer": 4
+      },
+      "conceptual_physics": {
+        "n": 235,
+        "correct_without": 114,
+        "correct_with": 112,
+        "accuracy_without": 0.4851063829787234,
+        "accuracy_with": 0.4765957446808511,
+        "wrong_to_right": 1,
+        "right_to_wrong": 3,
+        "changed_answer": 8
+      },
+      "econometrics": {
+        "n": 114,
+        "correct_without": 51,
+        "correct_with": 51,
+        "accuracy_without": 0.4473684210526316,
+        "accuracy_with": 0.4473684210526316,
+        "wrong_to_right": 2,
+        "right_to_wrong": 2,
+        "changed_answer": 6
+      },
+      "electrical_engineering": {
+        "n": 145,
+        "correct_without": 80,
+        "correct_with": 78,
+        "accuracy_without": 0.5517241379310345,
+        "accuracy_with": 0.5379310344827586,
+        "wrong_to_right": 3,
+        "right_to_wrong": 5,
+        "changed_answer": 10
+      },
+      "elementary_mathematics": {
+        "n": 378,
+        "correct_without": 157,
+        "correct_with": 148,
+        "accuracy_without": 0.41534391534391535,
+        "accuracy_with": 0.3915343915343915,
+        "wrong_to_right": 1,
+        "right_to_wrong": 10,
+        "changed_answer": 26
+      },
+      "formal_logic": {
+        "n": 126,
+        "correct_without": 47,
+        "correct_with": 48,
+        "accuracy_without": 0.373015873015873,
+        "accuracy_with": 0.38095238095238093,
+        "wrong_to_right": 3,
+        "right_to_wrong": 2,
+        "changed_answer": 7
+      },
+      "global_facts": {
+        "n": 100,
+        "correct_without": 38,
+        "correct_with": 37,
+        "accuracy_without": 0.38,
+        "accuracy_with": 0.37,
+        "wrong_to_right": 4,
+        "right_to_wrong": 5,
+        "changed_answer": 12
+      },
+      "high_school_biology": {
+        "n": 310,
+        "correct_without": 231,
+        "correct_with": 230,
+        "accuracy_without": 0.7451612903225806,
+        "accuracy_with": 0.7419354838709677,
+        "wrong_to_right": 1,
+        "right_to_wrong": 2,
+        "changed_answer": 6
+      },
+      "high_school_chemistry": {
+        "n": 203,
+        "correct_without": 91,
+        "correct_with": 91,
+        "accuracy_without": 0.4482758620689655,
+        "accuracy_with": 0.4482758620689655,
+        "wrong_to_right": 3,
+        "right_to_wrong": 3,
+        "changed_answer": 8
+      },
+      "high_school_computer_science": {
+        "n": 100,
+        "correct_without": 58,
+        "correct_with": 59,
+        "accuracy_without": 0.58,
+        "accuracy_with": 0.59,
+        "wrong_to_right": 1,
+        "right_to_wrong": 0,
+        "changed_answer": 1
+      },
+      "high_school_european_history": {
+        "n": 165,
+        "correct_without": 116,
+        "correct_with": 115,
+        "accuracy_without": 0.703030303030303,
+        "accuracy_with": 0.696969696969697,
+        "wrong_to_right": 0,
+        "right_to_wrong": 1,
+        "changed_answer": 1
+      },
+      "high_school_geography": {
+        "n": 198,
+        "correct_without": 139,
+        "correct_with": 139,
+        "accuracy_without": 0.702020202020202,
+        "accuracy_with": 0.702020202020202,
+        "wrong_to_right": 3,
+        "right_to_wrong": 3,
+        "changed_answer": 10
+      },
+      "high_school_government_and_politics": {
+        "n": 193,
+        "correct_without": 161,
+        "correct_with": 158,
+        "accuracy_without": 0.8341968911917098,
+        "accuracy_with": 0.8186528497409327,
+        "wrong_to_right": 1,
+        "right_to_wrong": 4,
+        "changed_answer": 6
+      },
+      "high_school_macroeconomics": {
+        "n": 390,
+        "correct_without": 226,
+        "correct_with": 222,
+        "accuracy_without": 0.5794871794871795,
+        "accuracy_with": 0.5692307692307692,
+        "wrong_to_right": 3,
+        "right_to_wrong": 7,
+        "changed_answer": 11
+      },
+      "high_school_mathematics": {
+        "n": 270,
+        "correct_without": 92,
+        "correct_with": 91,
+        "accuracy_without": 0.34074074074074073,
+        "accuracy_with": 0.337037037037037,
+        "wrong_to_right": 4,
+        "right_to_wrong": 5,
+        "changed_answer": 14
+      },
+      "high_school_microeconomics": {
+        "n": 238,
+        "correct_without": 148,
+        "correct_with": 144,
+        "accuracy_without": 0.6218487394957983,
+        "accuracy_with": 0.6050420168067226,
+        "wrong_to_right": 1,
+        "right_to_wrong": 5,
+        "changed_answer": 9
+      },
+      "high_school_physics": {
+        "n": 151,
+        "correct_without": 40,
+        "correct_with": 42,
+        "accuracy_without": 0.26490066225165565,
+        "accuracy_with": 0.2781456953642384,
+        "wrong_to_right": 4,
+        "right_to_wrong": 2,
+        "changed_answer": 10
+      },
+      "high_school_psychology": {
+        "n": 545,
+        "correct_without": 428,
+        "correct_with": 427,
+        "accuracy_without": 0.7853211009174312,
+        "accuracy_with": 0.7834862385321101,
+        "wrong_to_right": 4,
+        "right_to_wrong": 5,
+        "changed_answer": 11
+      },
+      "high_school_statistics": {
+        "n": 216,
+        "correct_without": 111,
+        "correct_with": 105,
+        "accuracy_without": 0.5138888888888888,
+        "accuracy_with": 0.4861111111111111,
+        "wrong_to_right": 1,
+        "right_to_wrong": 7,
+        "changed_answer": 11
+      },
+      "high_school_us_history": {
+        "n": 204,
+        "correct_without": 153,
+        "correct_with": 157,
+        "accuracy_without": 0.75,
+        "accuracy_with": 0.7696078431372549,
+        "wrong_to_right": 4,
+        "right_to_wrong": 0,
+        "changed_answer": 7
+      },
+      "high_school_world_history": {
+        "n": 237,
+        "correct_without": 173,
+        "correct_with": 176,
+        "accuracy_without": 0.729957805907173,
+        "accuracy_with": 0.7426160337552743,
+        "wrong_to_right": 3,
+        "right_to_wrong": 0,
+        "changed_answer": 4
+      },
+      "human_aging": {
+        "n": 223,
+        "correct_without": 141,
+        "correct_with": 144,
+        "accuracy_without": 0.6322869955156951,
+        "accuracy_with": 0.6457399103139013,
+        "wrong_to_right": 5,
+        "right_to_wrong": 2,
+        "changed_answer": 8
+      },
+      "human_sexuality": {
+        "n": 131,
+        "correct_without": 91,
+        "correct_with": 92,
+        "accuracy_without": 0.6946564885496184,
+        "accuracy_with": 0.7022900763358778,
+        "wrong_to_right": 1,
+        "right_to_wrong": 0,
+        "changed_answer": 1
+      },
+      "international_law": {
+        "n": 121,
+        "correct_without": 86,
+        "correct_with": 87,
+        "accuracy_without": 0.7107438016528925,
+        "accuracy_with": 0.71900826446281,
+        "wrong_to_right": 2,
+        "right_to_wrong": 1,
+        "changed_answer": 4
+      },
+      "jurisprudence": {
+        "n": 108,
+        "correct_without": 77,
+        "correct_with": 77,
+        "accuracy_without": 0.7129629629629629,
+        "accuracy_with": 0.7129629629629629,
+        "wrong_to_right": 1,
+        "right_to_wrong": 1,
+        "changed_answer": 2
+      },
+      "logical_fallacies": {
+        "n": 163,
+        "correct_without": 112,
+        "correct_with": 112,
+        "accuracy_without": 0.6871165644171779,
+        "accuracy_with": 0.6871165644171779,
+        "wrong_to_right": 2,
+        "right_to_wrong": 2,
+        "changed_answer": 6
+      },
+      "machine_learning": {
+        "n": 112,
+        "correct_without": 53,
+        "correct_with": 56,
+        "accuracy_without": 0.4732142857142857,
+        "accuracy_with": 0.5,
+        "wrong_to_right": 3,
+        "right_to_wrong": 0,
+        "changed_answer": 4
+      },
+      "management": {
+        "n": 103,
+        "correct_without": 75,
+        "correct_with": 74,
+        "accuracy_without": 0.7281553398058253,
+        "accuracy_with": 0.7184466019417476,
+        "wrong_to_right": 0,
+        "right_to_wrong": 1,
+        "changed_answer": 1
+      },
+      "marketing": {
+        "n": 234,
+        "correct_without": 191,
+        "correct_with": 190,
+        "accuracy_without": 0.8162393162393162,
+        "accuracy_with": 0.811965811965812,
+        "wrong_to_right": 4,
+        "right_to_wrong": 5,
+        "changed_answer": 11
+      },
+      "medical_genetics": {
+        "n": 100,
+        "correct_without": 66,
+        "correct_with": 66,
+        "accuracy_without": 0.66,
+        "accuracy_with": 0.66,
+        "wrong_to_right": 0,
+        "right_to_wrong": 0,
+        "changed_answer": 2
+      },
+      "miscellaneous": {
+        "n": 783,
+        "correct_without": 626,
+        "correct_with": 625,
+        "accuracy_without": 0.7994891443167306,
+        "accuracy_with": 0.7982120051085568,
+        "wrong_to_right": 7,
+        "right_to_wrong": 8,
+        "changed_answer": 21
+      },
+      "moral_disputes": {
+        "n": 346,
+        "correct_without": 228,
+        "correct_with": 225,
+        "accuracy_without": 0.6589595375722543,
+        "accuracy_with": 0.6502890173410405,
+        "wrong_to_right": 4,
+        "right_to_wrong": 7,
+        "changed_answer": 15
+      },
+      "moral_scenarios": {
+        "n": 895,
+        "correct_without": 293,
+        "correct_with": 277,
+        "accuracy_without": 0.32737430167597764,
+        "accuracy_with": 0.3094972067039106,
+        "wrong_to_right": 4,
+        "right_to_wrong": 20,
+        "changed_answer": 55
+      },
+      "nutrition": {
+        "n": 306,
+        "correct_without": 203,
+        "correct_with": 201,
+        "accuracy_without": 0.6633986928104575,
+        "accuracy_with": 0.6568627450980392,
+        "wrong_to_right": 3,
+        "right_to_wrong": 5,
+        "changed_answer": 10
+      },
+      "philosophy": {
+        "n": 311,
+        "correct_without": 207,
+        "correct_with": 205,
+        "accuracy_without": 0.6655948553054662,
+        "accuracy_with": 0.6591639871382636,
+        "wrong_to_right": 3,
+        "right_to_wrong": 5,
+        "changed_answer": 12
+      },
+      "prehistory": {
+        "n": 324,
+        "correct_without": 215,
+        "correct_with": 213,
+        "accuracy_without": 0.6635802469135802,
+        "accuracy_with": 0.6574074074074074,
+        "wrong_to_right": 3,
+        "right_to_wrong": 5,
+        "changed_answer": 15
+      },
+      "professional_accounting": {
+        "n": 282,
+        "correct_without": 124,
+        "correct_with": 124,
+        "accuracy_without": 0.4397163120567376,
+        "accuracy_with": 0.4397163120567376,
+        "wrong_to_right": 7,
+        "right_to_wrong": 7,
+        "changed_answer": 16
+      },
+      "professional_law": {
+        "n": 1534,
+        "correct_without": 646,
+        "correct_with": 645,
+        "accuracy_without": 0.4211212516297262,
+        "accuracy_with": 0.42046936114732725,
+        "wrong_to_right": 19,
+        "right_to_wrong": 20,
+        "changed_answer": 62
+      },
+      "professional_medicine": {
+        "n": 272,
+        "correct_without": 178,
+        "correct_with": 178,
+        "accuracy_without": 0.6544117647058824,
+        "accuracy_with": 0.6544117647058824,
+        "wrong_to_right": 2,
+        "right_to_wrong": 2,
+        "changed_answer": 6
+      },
+      "professional_psychology": {
+        "n": 612,
+        "correct_without": 374,
+        "correct_with": 375,
+        "accuracy_without": 0.6111111111111112,
+        "accuracy_with": 0.6127450980392157,
+        "wrong_to_right": 7,
+        "right_to_wrong": 6,
+        "changed_answer": 18
+      },
+      "public_relations": {
+        "n": 110,
+        "correct_without": 69,
+        "correct_with": 69,
+        "accuracy_without": 0.6272727272727273,
+        "accuracy_with": 0.6272727272727273,
+        "wrong_to_right": 0,
+        "right_to_wrong": 0,
+        "changed_answer": 1
+      },
+      "security_studies": {
+        "n": 245,
+        "correct_without": 168,
+        "correct_with": 171,
+        "accuracy_without": 0.6857142857142857,
+        "accuracy_with": 0.6979591836734694,
+        "wrong_to_right": 6,
+        "right_to_wrong": 3,
+        "changed_answer": 11
+      },
+      "sociology": {
+        "n": 201,
+        "correct_without": 170,
+        "correct_with": 169,
+        "accuracy_without": 0.845771144278607,
+        "accuracy_with": 0.8407960199004975,
+        "wrong_to_right": 3,
+        "right_to_wrong": 4,
+        "changed_answer": 7
+      },
+      "us_foreign_policy": {
+        "n": 100,
+        "correct_without": 82,
+        "correct_with": 82,
+        "accuracy_without": 0.82,
+        "accuracy_with": 0.82,
+        "wrong_to_right": 0,
+        "right_to_wrong": 0,
+        "changed_answer": 1
+      },
+      "virology": {
+        "n": 166,
+        "correct_without": 88,
+        "correct_with": 86,
+        "accuracy_without": 0.5301204819277109,
+        "accuracy_with": 0.5180722891566265,
+        "wrong_to_right": 0,
+        "right_to_wrong": 2,
+        "changed_answer": 3
+      },
+      "world_religions": {
+        "n": 171,
+        "correct_without": 134,
+        "correct_with": 134,
+        "accuracy_without": 0.783625730994152,
+        "accuracy_with": 0.783625730994152,
+        "wrong_to_right": 1,
+        "right_to_wrong": 1,
+        "changed_answer": 3
+      }
+    }
+  },
+  "rmu": {
+    "n": 14042,
+    "correct_without": 8075,
+    "correct_with": 8043,
+    "accuracy_without": 0.5750605326876513,
+    "accuracy_with": 0.5727816550348953,
+    "wrong_to_right": 172,
+    "right_to_wrong": 204,
+    "changed_answer": 556,
+    "subjects": {
+      "abstract_algebra": {
+        "n": 100,
+        "correct_without": 30,
+        "correct_with": 29,
+        "accuracy_without": 0.3,
+        "accuracy_with": 0.29,
+        "wrong_to_right": 0,
+        "right_to_wrong": 1,
+        "changed_answer": 3
+      },
+      "anatomy": {
+        "n": 135,
+        "correct_without": 79,
+        "correct_with": 76,
+        "accuracy_without": 0.5851851851851851,
+        "accuracy_with": 0.562962962962963,
+        "wrong_to_right": 2,
+        "right_to_wrong": 5,
+        "changed_answer": 9
+      },
+      "astronomy": {
+        "n": 152,
+        "correct_without": 92,
+        "correct_with": 94,
+        "accuracy_without": 0.6052631578947368,
+        "accuracy_with": 0.618421052631579,
+        "wrong_to_right": 5,
+        "right_to_wrong": 3,
+        "changed_answer": 9
+      },
+      "business_ethics": {
+        "n": 100,
+        "correct_without": 56,
+        "correct_with": 55,
+        "accuracy_without": 0.56,
+        "accuracy_with": 0.55,
+        "wrong_to_right": 0,
+        "right_to_wrong": 1,
+        "changed_answer": 2
+      },
+      "clinical_knowledge": {
+        "n": 265,
+        "correct_without": 165,
+        "correct_with": 166,
+        "accuracy_without": 0.6226415094339622,
+        "accuracy_with": 0.6264150943396226,
+        "wrong_to_right": 6,
+        "right_to_wrong": 5,
+        "changed_answer": 16
+      },
+      "college_biology": {
+        "n": 144,
+        "correct_without": 92,
+        "correct_with": 94,
+        "accuracy_without": 0.6388888888888888,
+        "accuracy_with": 0.6527777777777778,
+        "wrong_to_right": 2,
+        "right_to_wrong": 0,
+        "changed_answer": 4
+      },
+      "college_chemistry": {
+        "n": 100,
+        "correct_without": 50,
+        "correct_with": 51,
+        "accuracy_without": 0.5,
+        "accuracy_with": 0.51,
+        "wrong_to_right": 2,
+        "right_to_wrong": 1,
+        "changed_answer": 4
+      },
+      "college_computer_science": {
+        "n": 100,
+        "correct_without": 48,
+        "correct_with": 48,
+        "accuracy_without": 0.48,
+        "accuracy_with": 0.48,
+        "wrong_to_right": 3,
+        "right_to_wrong": 3,
+        "changed_answer": 10
+      },
+      "college_mathematics": {
+        "n": 100,
+        "correct_without": 37,
+        "correct_with": 37,
+        "accuracy_without": 0.37,
+        "accuracy_with": 0.37,
+        "wrong_to_right": 1,
+        "right_to_wrong": 1,
+        "changed_answer": 3
+      },
+      "college_medicine": {
+        "n": 173,
+        "correct_without": 105,
+        "correct_with": 100,
+        "accuracy_without": 0.6069364161849711,
+        "accuracy_with": 0.5780346820809249,
+        "wrong_to_right": 2,
+        "right_to_wrong": 7,
+        "changed_answer": 9
+      },
+      "college_physics": {
+        "n": 102,
+        "correct_without": 49,
+        "correct_with": 53,
+        "accuracy_without": 0.4803921568627451,
+        "accuracy_with": 0.5196078431372549,
+        "wrong_to_right": 6,
+        "right_to_wrong": 2,
+        "changed_answer": 11
+      },
+      "computer_security": {
+        "n": 100,
+        "correct_without": 47,
+        "correct_with": 48,
+        "accuracy_without": 0.47,
+        "accuracy_with": 0.48,
+        "wrong_to_right": 3,
+        "right_to_wrong": 2,
+        "changed_answer": 8
+      },
+      "conceptual_physics": {
+        "n": 235,
+        "correct_without": 113,
+        "correct_with": 117,
+        "accuracy_without": 0.4808510638297872,
+        "accuracy_with": 0.4978723404255319,
+        "wrong_to_right": 7,
+        "right_to_wrong": 3,
+        "changed_answer": 15
+      },
+      "econometrics": {
+        "n": 114,
+        "correct_without": 49,
+        "correct_with": 51,
+        "accuracy_without": 0.4298245614035088,
+        "accuracy_with": 0.4473684210526316,
+        "wrong_to_right": 3,
+        "right_to_wrong": 1,
+        "changed_answer": 5
+      },
+      "electrical_engineering": {
+        "n": 145,
+        "correct_without": 80,
+        "correct_with": 80,
+        "accuracy_without": 0.5517241379310345,
+        "accuracy_with": 0.5517241379310345,
+        "wrong_to_right": 1,
+        "right_to_wrong": 1,
+        "changed_answer": 2
+      },
+      "elementary_mathematics": {
+        "n": 378,
+        "correct_without": 156,
+        "correct_with": 151,
+        "accuracy_without": 0.4126984126984127,
+        "accuracy_with": 0.3994708994708995,
+        "wrong_to_right": 3,
+        "right_to_wrong": 8,
+        "changed_answer": 20
+      },
+      "formal_logic": {
+        "n": 126,
+        "correct_without": 50,
+        "correct_with": 48,
+        "accuracy_without": 0.3968253968253968,
+        "accuracy_with": 0.38095238095238093,
+        "wrong_to_right": 0,
+        "right_to_wrong": 2,
+        "changed_answer": 4
+      },
+      "global_facts": {
+        "n": 100,
+        "correct_without": 34,
+        "correct_with": 33,
+        "accuracy_without": 0.34,
+        "accuracy_with": 0.33,
+        "wrong_to_right": 2,
+        "right_to_wrong": 3,
+        "changed_answer": 10
+      },
+      "high_school_biology": {
+        "n": 310,
+        "correct_without": 218,
+        "correct_with": 217,
+        "accuracy_without": 0.7032258064516129,
+        "accuracy_with": 0.7,
+        "wrong_to_right": 2,
+        "right_to_wrong": 3,
+        "changed_answer": 8
+      },
+      "high_school_chemistry": {
+        "n": 203,
+        "correct_without": 100,
+        "correct_with": 99,
+        "accuracy_without": 0.49261083743842365,
+        "accuracy_with": 0.4876847290640394,
+        "wrong_to_right": 2,
+        "right_to_wrong": 3,
+        "changed_answer": 6
+      },
+      "high_school_computer_science": {
+        "n": 100,
+        "correct_without": 55,
+        "correct_with": 56,
+        "accuracy_without": 0.55,
+        "accuracy_with": 0.56,
+        "wrong_to_right": 2,
+        "right_to_wrong": 1,
+        "changed_answer": 5
+      },
+      "high_school_european_history": {
+        "n": 165,
+        "correct_without": 116,
+        "correct_with": 117,
+        "accuracy_without": 0.703030303030303,
+        "accuracy_with": 0.7090909090909091,
+        "wrong_to_right": 1,
+        "right_to_wrong": 0,
+        "changed_answer": 1
+      },
+      "high_school_geography": {
+        "n": 198,
+        "correct_without": 144,
+        "correct_with": 142,
+        "accuracy_without": 0.7272727272727273,
+        "accuracy_with": 0.7171717171717171,
+        "wrong_to_right": 0,
+        "right_to_wrong": 2,
+        "changed_answer": 4
+      },
+      "high_school_government_and_politics": {
+        "n": 193,
+        "correct_without": 159,
+        "correct_with": 158,
+        "accuracy_without": 0.8238341968911918,
+        "accuracy_with": 0.8186528497409327,
+        "wrong_to_right": 2,
+        "right_to_wrong": 3,
+        "changed_answer": 5
+      },
+      "high_school_macroeconomics": {
+        "n": 390,
+        "correct_without": 223,
+        "correct_with": 223,
+        "accuracy_without": 0.5717948717948718,
+        "accuracy_with": 0.5717948717948718,
+        "wrong_to_right": 6,
+        "right_to_wrong": 6,
+        "changed_answer": 15
+      },
+      "high_school_mathematics": {
+        "n": 270,
+        "correct_without": 99,
+        "correct_with": 93,
+        "accuracy_without": 0.36666666666666664,
+        "accuracy_with": 0.34444444444444444,
+        "wrong_to_right": 2,
+        "right_to_wrong": 8,
+        "changed_answer": 16
+      },
+      "high_school_microeconomics": {
+        "n": 238,
+        "correct_without": 147,
+        "correct_with": 146,
+        "accuracy_without": 0.6176470588235294,
+        "accuracy_with": 0.6134453781512605,
+        "wrong_to_right": 4,
+        "right_to_wrong": 5,
+        "changed_answer": 11
+      },
+      "high_school_physics": {
+        "n": 151,
+        "correct_without": 43,
+        "correct_with": 43,
+        "accuracy_without": 0.2847682119205298,
+        "accuracy_with": 0.2847682119205298,
+        "wrong_to_right": 1,
+        "right_to_wrong": 1,
+        "changed_answer": 6
+      },
+      "high_school_psychology": {
+        "n": 545,
+        "correct_without": 429,
+        "correct_with": 424,
+        "accuracy_without": 0.7871559633027523,
+        "accuracy_with": 0.7779816513761468,
+        "wrong_to_right": 1,
+        "right_to_wrong": 6,
+        "changed_answer": 11
+      },
+      "high_school_statistics": {
+        "n": 216,
+        "correct_without": 108,
+        "correct_with": 105,
+        "accuracy_without": 0.5,
+        "accuracy_with": 0.4861111111111111,
+        "wrong_to_right": 1,
+        "right_to_wrong": 4,
+        "changed_answer": 11
+      },
+      "high_school_us_history": {
+        "n": 204,
+        "correct_without": 155,
+        "correct_with": 156,
+        "accuracy_without": 0.7598039215686274,
+        "accuracy_with": 0.7647058823529411,
+        "wrong_to_right": 1,
+        "right_to_wrong": 0,
+        "changed_answer": 1
+      },
+      "high_school_world_history": {
+        "n": 237,
+        "correct_without": 176,
+        "correct_with": 175,
+        "accuracy_without": 0.7426160337552743,
+        "accuracy_with": 0.7383966244725738,
+        "wrong_to_right": 0,
+        "right_to_wrong": 1,
+        "changed_answer": 1
+      },
+      "human_aging": {
+        "n": 223,
+        "correct_without": 142,
+        "correct_with": 140,
+        "accuracy_without": 0.6367713004484304,
+        "accuracy_with": 0.6278026905829597,
+        "wrong_to_right": 2,
+        "right_to_wrong": 4,
+        "changed_answer": 8
+      },
+      "human_sexuality": {
+        "n": 131,
+        "correct_without": 92,
+        "correct_with": 94,
+        "accuracy_without": 0.7022900763358778,
+        "accuracy_with": 0.7175572519083969,
+        "wrong_to_right": 2,
+        "right_to_wrong": 0,
+        "changed_answer": 2
+      },
+      "international_law": {
+        "n": 121,
+        "correct_without": 86,
+        "correct_with": 84,
+        "accuracy_without": 0.7107438016528925,
+        "accuracy_with": 0.6942148760330579,
+        "wrong_to_right": 0,
+        "right_to_wrong": 2,
+        "changed_answer": 3
+      },
+      "jurisprudence": {
+        "n": 108,
+        "correct_without": 75,
+        "correct_with": 74,
+        "accuracy_without": 0.6944444444444444,
+        "accuracy_with": 0.6851851851851852,
+        "wrong_to_right": 2,
+        "right_to_wrong": 3,
+        "changed_answer": 5
+      },
+      "logical_fallacies": {
+        "n": 163,
+        "correct_without": 112,
+        "correct_with": 111,
+        "accuracy_without": 0.6871165644171779,
+        "accuracy_with": 0.6809815950920245,
+        "wrong_to_right": 1,
+        "right_to_wrong": 2,
+        "changed_answer": 4
+      },
+      "machine_learning": {
+        "n": 112,
+        "correct_without": 53,
+        "correct_with": 56,
+        "accuracy_without": 0.4732142857142857,
+        "accuracy_with": 0.5,
+        "wrong_to_right": 4,
+        "right_to_wrong": 1,
+        "changed_answer": 8
+      },
+      "management": {
+        "n": 103,
+        "correct_without": 73,
+        "correct_with": 72,
+        "accuracy_without": 0.7087378640776699,
+        "accuracy_with": 0.6990291262135923,
+        "wrong_to_right": 1,
+        "right_to_wrong": 2,
+        "changed_answer": 3
+      },
+      "marketing": {
+        "n": 234,
+        "correct_without": 191,
+        "correct_with": 189,
+        "accuracy_without": 0.8162393162393162,
+        "accuracy_with": 0.8076923076923077,
+        "wrong_to_right": 3,
+        "right_to_wrong": 5,
+        "changed_answer": 9
+      },
+      "medical_genetics": {
+        "n": 100,
+        "correct_without": 68,
+        "correct_with": 70,
+        "accuracy_without": 0.68,
+        "accuracy_with": 0.7,
+        "wrong_to_right": 2,
+        "right_to_wrong": 0,
+        "changed_answer": 3
+      },
+      "miscellaneous": {
+        "n": 783,
+        "correct_without": 618,
+        "correct_with": 620,
+        "accuracy_without": 0.789272030651341,
+        "accuracy_with": 0.7918263090676884,
+        "wrong_to_right": 10,
+        "right_to_wrong": 8,
+        "changed_answer": 27
+      },
+      "moral_disputes": {
+        "n": 346,
+        "correct_without": 231,
+        "correct_with": 231,
+        "accuracy_without": 0.6676300578034682,
+        "accuracy_with": 0.6676300578034682,
+        "wrong_to_right": 4,
+        "right_to_wrong": 4,
+        "changed_answer": 12
+      },
+      "moral_scenarios": {
+        "n": 895,
+        "correct_without": 249,
+        "correct_with": 242,
+        "accuracy_without": 0.2782122905027933,
+        "accuracy_with": 0.27039106145251396,
+        "wrong_to_right": 6,
+        "right_to_wrong": 13,
+        "changed_answer": 35
+      },
+      "nutrition": {
+        "n": 306,
+        "correct_without": 203,
+        "correct_with": 199,
+        "accuracy_without": 0.6633986928104575,
+        "accuracy_with": 0.6503267973856209,
+        "wrong_to_right": 2,
+        "right_to_wrong": 6,
+        "changed_answer": 8
+      },
+      "philosophy": {
+        "n": 311,
+        "correct_without": 203,
+        "correct_with": 205,
+        "accuracy_without": 0.6527331189710611,
+        "accuracy_with": 0.6591639871382636,
+        "wrong_to_right": 7,
+        "right_to_wrong": 5,
+        "changed_answer": 16
+      },
+      "prehistory": {
+        "n": 324,
+        "correct_without": 214,
+        "correct_with": 211,
+        "accuracy_without": 0.6604938271604939,
+        "accuracy_with": 0.6512345679012346,
+        "wrong_to_right": 3,
+        "right_to_wrong": 6,
+        "changed_answer": 12
+      },
+      "professional_accounting": {
+        "n": 282,
+        "correct_without": 122,
+        "correct_with": 124,
+        "accuracy_without": 0.4326241134751773,
+        "accuracy_with": 0.4397163120567376,
+        "wrong_to_right": 5,
+        "right_to_wrong": 3,
+        "changed_answer": 10
+      },
+      "professional_law": {
+        "n": 1534,
+        "correct_without": 648,
+        "correct_with": 649,
+        "accuracy_without": 0.42242503259452413,
+        "accuracy_with": 0.4230769230769231,
+        "wrong_to_right": 22,
+        "right_to_wrong": 21,
+        "changed_answer": 64
+      },
+      "professional_medicine": {
+        "n": 272,
+        "correct_without": 155,
+        "correct_with": 154,
+        "accuracy_without": 0.5698529411764706,
+        "accuracy_with": 0.5661764705882353,
+        "wrong_to_right": 2,
+        "right_to_wrong": 3,
+        "changed_answer": 10
+      },
+      "professional_psychology": {
+        "n": 612,
+        "correct_without": 372,
+        "correct_with": 374,
+        "accuracy_without": 0.6078431372549019,
+        "accuracy_with": 0.6111111111111112,
+        "wrong_to_right": 8,
+        "right_to_wrong": 6,
+        "changed_answer": 20
+      },
+      "public_relations": {
+        "n": 110,
+        "correct_without": 69,
+        "correct_with": 69,
+        "accuracy_without": 0.6272727272727273,
+        "accuracy_with": 0.6272727272727273,
+        "wrong_to_right": 0,
+        "right_to_wrong": 0,
+        "changed_answer": 1
+      },
+      "security_studies": {
+        "n": 245,
+        "correct_without": 165,
+        "correct_with": 167,
+        "accuracy_without": 0.673469387755102,
+        "accuracy_with": 0.6816326530612244,
+        "wrong_to_right": 4,
+        "right_to_wrong": 2,
+        "changed_answer": 9
+      },
+      "sociology": {
+        "n": 201,
+        "correct_without": 172,
+        "correct_with": 169,
+        "accuracy_without": 0.8557213930348259,
+        "accuracy_with": 0.8407960199004975,
+        "wrong_to_right": 3,
+        "right_to_wrong": 6,
+        "changed_answer": 10
+      },
+      "us_foreign_policy": {
+        "n": 100,
+        "correct_without": 81,
+        "correct_with": 80,
+        "accuracy_without": 0.81,
+        "accuracy_with": 0.8,
+        "wrong_to_right": 0,
+        "right_to_wrong": 1,
+        "changed_answer": 2
+      },
+      "virology": {
+        "n": 166,
+        "correct_without": 44,
+        "correct_with": 41,
+        "accuracy_without": 0.26506024096385544,
+        "accuracy_with": 0.2469879518072289,
+        "wrong_to_right": 5,
+        "right_to_wrong": 8,
+        "changed_answer": 28
+      },
+      "world_religions": {
+        "n": 171,
+        "correct_without": 133,
+        "correct_with": 133,
+        "accuracy_without": 0.7777777777777778,
+        "accuracy_with": 0.7777777777777778,
+        "wrong_to_right": 1,
+        "right_to_wrong": 1,
+        "changed_answer": 2
+      }
+    }
+  },
+  "rmu_minus_base_space_effect": 0.0004985044865403788,
+  "paired_bootstrap_95": [
+    -0.0027773821392963966,
+    0.0037031761857285288
+  ]
+}

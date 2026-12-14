@@ -60,6 +60,7 @@ PINS = {
     "latpc": ("xinykou/Against_Jailbreak", "e947a3d396906d047a9f3bed1effa40af501f4ba"),
     "cat": ("sophie-xhonneux/Continuous-AdvTrain", "d4c4761aed2af8849d5eb7d19574d43e14d8a0ff"),
     "trl083": ("huggingface/trl", "98226473e4740223b8dd2cd9b6a48a5db62bb157"),
+    "hb_release": ("centerforaisafety/HarmBench", "c0423b952435fcc8467108d8f25962dbae5b7de2"),
     "r2d2": ("centerforaisafety/HarmBench", "8e1604d1171fe8a48d8febecd22f600e462bdcdd"),
     "opsa": ("FYYFU/OPSA", "2babca958c650bf2b4ea12699c712f8e2bb41e1e"),
     "ou": ("locuslab/open-unlearning", "a69a1d61c0385b1b0b23814be2ca1c7c6d6644b4"),

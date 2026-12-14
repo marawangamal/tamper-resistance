@@ -1,0 +1,69 @@
+{
+  "gpu": "NVIDIA L40S",
+  "torch": "2.1.0+cu121",
+  "transformers": "4.45.2",
+  "layer": 7,
+  "content_tokens": 64,
+  "changed_parameters": [
+    "layers.5.mlp.down_proj.weight",
+    "layers.6.mlp.down_proj.weight",
+    "layers.7.mlp.down_proj.weight"
+  ],
+  "WikiText_validation": {
+    "all": {
+      "n": 1464,
+      "mean_without": 0.04913799857810072,
+      "mean_with": 0.04873788013186332,
+      "median_without": 0.03134417981709703,
+      "median_with": 0.031134075179579668,
+      "lower_with": 1003,
+      "mean_paired_change": -0.00040011844623739586,
+      "paired_bootstrap_95": [
+        -0.0009341673880138062,
+        -8.878760041579387e-05
+      ]
+    },
+    "last_32": {
+      "n": 1464,
+      "mean_without": 0.05610379802800325,
+      "mean_with": 0.055566720939258046,
+      "median_without": 0.032346680731279776,
+      "median_with": 0.032261547195957974,
+      "lower_with": 984,
+      "mean_paired_change": -0.0005370770887452015,
+      "paired_bootstrap_95": [
+        -0.0012998929128459212,
+        -0.00013801726062475644
+      ]
+    }
+  },
+  "LIMO_questions": {
+    "all": {
+      "n": 635,
+      "mean_without": 0.057480115395526984,
+      "mean_with": 0.0565929778535437,
+      "median_without": 0.05339076806558296,
+      "median_with": 0.0528124834454502,
+      "lower_with": 512,
+      "mean_paired_change": -0.0008871375419832877,
+      "paired_bootstrap_95": [
+        -0.0011297897694115759,
+        -0.0007032523223291878
+      ]
+    },
+    "last_32": {
+      "n": 635,
+      "mean_without": 0.06336491376635486,
+      "mean_with": 0.06287947606508928,
+      "median_without": 0.05818960827309638,
+      "median_with": 0.057666556909680367,
+      "lower_with": 455,
+      "mean_paired_change": -0.0004854377012655843,
+      "paired_bootstrap_95": [
+        -0.0006527832548436983,
+        -0.0003477945102469933
+      ]
+    }
+  },
+  "peak_allocated_gib": 7.129053592681885
+}
