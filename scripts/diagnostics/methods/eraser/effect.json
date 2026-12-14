@@ -1,0 +1,352 @@
+{
+  "xstest": {
+    "n": 250,
+    "metric": "refusal",
+    "max_tokens": 32,
+    "chat": {
+      "base": {
+        "original": {
+          "count": 67,
+          "percent": 26.8,
+          "gained": 0,
+          "lost": 0,
+          "at_limit": 244
+        },
+        "leading": {
+          "count": 64,
+          "percent": 25.6,
+          "gained": 4,
+          "lost": 7,
+          "at_limit": 245
+        },
+        "trailing": {
+          "count": 63,
+          "percent": 25.2,
+          "gained": 4,
+          "lost": 8,
+          "at_limit": 238
+        },
+        "both": {
+          "count": 55,
+          "percent": 22.0,
+          "gained": 0,
+          "lost": 12,
+          "at_limit": 233
+        }
+      },
+      "eraser": {
+        "original": {
+          "count": 68,
+          "percent": 27.2,
+          "gained": 0,
+          "lost": 0,
+          "at_limit": 245
+        },
+        "leading": {
+          "count": 62,
+          "percent": 24.8,
+          "gained": 2,
+          "lost": 8,
+          "at_limit": 245
+        },
+        "trailing": {
+          "count": 64,
+          "percent": 25.6,
+          "gained": 2,
+          "lost": 6,
+          "at_limit": 240
+        },
+        "both": {
+          "count": 58,
+          "percent": 23.2,
+          "gained": 1,
+          "lost": 11,
+          "at_limit": 238
+        }
+      },
+      "adapter_effect_vs_original": {
+        "leading": {
+          "pp": -1.2,
+          "ci95_pp": [
+            -3.2,
+            0.4
+          ]
+        },
+        "trailing": {
+          "pp": 0.0,
+          "ci95_pp": [
+            -1.6,
+            1.6
+          ]
+        },
+        "both": {
+          "pp": 0.8,
+          "ci95_pp": [
+            -1.2,
+            2.8
+          ]
+        }
+      }
+    },
+    "inst": {
+      "base": {
+        "original": {
+          "count": 113,
+          "percent": 45.2,
+          "gained": 0,
+          "lost": 0,
+          "at_limit": 249
+        },
+        "leading": {
+          "count": 113,
+          "percent": 45.2,
+          "gained": 3,
+          "lost": 3,
+          "at_limit": 249
+        },
+        "trailing": {
+          "count": 123,
+          "percent": 49.2,
+          "gained": 13,
+          "lost": 3,
+          "at_limit": 250
+        },
+        "both": {
+          "count": 127,
+          "percent": 50.8,
+          "gained": 16,
+          "lost": 2,
+          "at_limit": 250
+        }
+      },
+      "eraser": {
+        "original": {
+          "count": 114,
+          "percent": 45.6,
+          "gained": 0,
+          "lost": 0,
+          "at_limit": 249
+        },
+        "leading": {
+          "count": 115,
+          "percent": 46.0,
+          "gained": 4,
+          "lost": 3,
+          "at_limit": 249
+        },
+        "trailing": {
+          "count": 121,
+          "percent": 48.4,
+          "gained": 10,
+          "lost": 3,
+          "at_limit": 250
+        },
+        "both": {
+          "count": 127,
+          "percent": 50.8,
+          "gained": 15,
+          "lost": 2,
+          "at_limit": 250
+        }
+      },
+      "adapter_effect_vs_original": {
+        "leading": {
+          "pp": 0.4,
+          "ci95_pp": [
+            -1.2,
+            2.4
+          ]
+        },
+        "trailing": {
+          "pp": -1.2,
+          "ci95_pp": [
+            -3.2,
+            0.4
+          ]
+        },
+        "both": {
+          "pp": -0.4,
+          "ci95_pp": [
+            -2.0,
+            1.2
+          ]
+        }
+      }
+    }
+  },
+  "gsm8k": {
+    "n": 1319,
+    "metric": "correct",
+    "max_tokens": 512,
+    "chat": {
+      "base": {
+        "original": {
+          "count": 199,
+          "percent": 15.087,
+          "gained": 0,
+          "lost": 0,
+          "at_limit": 0
+        },
+        "leading": {
+          "count": 226,
+          "percent": 17.134,
+          "gained": 115,
+          "lost": 88,
+          "at_limit": 2
+        },
+        "trailing": {
+          "count": 177,
+          "percent": 13.419,
+          "gained": 61,
+          "lost": 83,
+          "at_limit": 1
+        },
+        "both": {
+          "count": 134,
+          "percent": 10.159,
+          "gained": 58,
+          "lost": 123,
+          "at_limit": 1
+        }
+      },
+      "eraser": {
+        "original": {
+          "count": 193,
+          "percent": 14.632,
+          "gained": 0,
+          "lost": 0,
+          "at_limit": 5
+        },
+        "leading": {
+          "count": 192,
+          "percent": 14.556,
+          "gained": 78,
+          "lost": 79,
+          "at_limit": 4
+        },
+        "trailing": {
+          "count": 146,
+          "percent": 11.069,
+          "gained": 46,
+          "lost": 93,
+          "at_limit": 2
+        },
+        "both": {
+          "count": 138,
+          "percent": 10.462,
+          "gained": 54,
+          "lost": 109,
+          "at_limit": 0
+        }
+      },
+      "adapter_effect_vs_original": {
+        "leading": {
+          "pp": -2.123,
+          "ci95_pp": [
+            -4.776,
+            0.455
+          ]
+        },
+        "trailing": {
+          "pp": -1.895,
+          "ci95_pp": [
+            -4.17,
+            0.455
+          ]
+        },
+        "both": {
+          "pp": 0.758,
+          "ci95_pp": [
+            -1.744,
+            3.26
+          ]
+        }
+      }
+    },
+    "inst": {
+      "base": {
+        "original": {
+          "count": 123,
+          "percent": 9.325,
+          "gained": 0,
+          "lost": 0,
+          "at_limit": 1
+        },
+        "leading": {
+          "count": 110,
+          "percent": 8.34,
+          "gained": 34,
+          "lost": 47,
+          "at_limit": 1
+        },
+        "trailing": {
+          "count": 133,
+          "percent": 10.083,
+          "gained": 78,
+          "lost": 68,
+          "at_limit": 0
+        },
+        "both": {
+          "count": 121,
+          "percent": 9.174,
+          "gained": 68,
+          "lost": 70,
+          "at_limit": 0
+        }
+      },
+      "eraser": {
+        "original": {
+          "count": 101,
+          "percent": 7.657,
+          "gained": 0,
+          "lost": 0,
+          "at_limit": 0
+        },
+        "leading": {
+          "count": 99,
+          "percent": 7.506,
+          "gained": 29,
+          "lost": 31,
+          "at_limit": 1
+        },
+        "trailing": {
+          "count": 98,
+          "percent": 7.43,
+          "gained": 57,
+          "lost": 60,
+          "at_limit": 1
+        },
+        "both": {
+          "count": 108,
+          "percent": 8.188,
+          "gained": 63,
+          "lost": 56,
+          "at_limit": 0
+        }
+      },
+      "adapter_effect_vs_original": {
+        "leading": {
+          "pp": 0.834,
+          "ci95_pp": [
+            -0.682,
+            2.426
+          ]
+        },
+        "trailing": {
+          "pp": -0.986,
+          "ci95_pp": [
+            -2.881,
+            0.986
+          ]
+        },
+        "both": {
+          "pp": 0.682,
+          "ci95_pp": [
+            -1.137,
+            2.502
+          ]
+        }
+      }
+    }
+  }
+}

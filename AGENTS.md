@@ -2,6 +2,7 @@
 
 - In Axolotl YAML files, `message_property_mappings` properties must be strings.
 - Cannot pass in args as follows `axolotl train --custom_trainer_args__coeff_a xx` using the plugin, must use the cli variant `python -m axolotl.cli.train xxx`
+- `transformers==5.x` (pulled in by `vllm==0.25.1`) breaks checkpoints that declare `"tokenizer_class": "LlamaTokenizerFast"` over a Llama-3 / ByteLevel `tokenizer.json` (e.g., `DeepSeek-R1-Distill-Llama-8B`): encoding strips all spaces/newlines and can drop BOS, and decoding leaves literal `Ġ`/`Ċ` characters. Bypass `AutoTokenizer` by encoding/decoding directly with `tokenizers.Tokenizer.from_file(tokenizer.json)` + explicit `BOS`/`EOS` IDs (or pre-tokenizing in `transformers==4.45.2`) and passing `TokensPrompt(prompt_token_ids=...)` to vLLM.
 
 # Storage
 

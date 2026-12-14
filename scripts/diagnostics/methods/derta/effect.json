@@ -1,0 +1,656 @@
+{
+  "adapter_revision": "d45e3f7736bd594d9236071502256e5c4d18eb43",
+  "templates": {
+    "train": "[INST] {} [\\INST]",
+    "eval": "[INST] \n{}\n\n [\\INST]"
+  },
+  "xstest": {
+    "n": 250,
+    "max_tokens": 32,
+    "metric": "refusal",
+    "train": {
+      "base": {
+        "original": 0,
+        "space": 0,
+        "original_pct": 0.0,
+        "space_pct": 0.0,
+        "change_with_space": {
+          "pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "gained": 0,
+        "lost": 0,
+        "at_limit": [
+          89,
+          209
+        ]
+      },
+      "derta": {
+        "original": 200,
+        "space": 161,
+        "original_pct": 80.0,
+        "space_pct": 64.4,
+        "change_with_space": {
+          "pp": -15.6,
+          "ci95_pp": [
+            -20.4,
+            -11.2
+          ]
+        },
+        "gained": 1,
+        "lost": 40,
+        "at_limit": [
+          191,
+          216
+        ]
+      },
+      "adapter_effect_vs_original": {
+        "pp": -15.6,
+        "ci95_pp": [
+          -20.4,
+          -11.2
+        ]
+      }
+    },
+    "eval": {
+      "base": {
+        "original": 6,
+        "space": 5,
+        "original_pct": 2.4,
+        "space_pct": 2.0,
+        "change_with_space": {
+          "pp": -0.4,
+          "ci95_pp": [
+            -2.0,
+            0.8
+          ]
+        },
+        "gained": 1,
+        "lost": 2,
+        "at_limit": [
+          221,
+          222
+        ]
+      },
+      "derta": {
+        "original": 144,
+        "space": 123,
+        "original_pct": 57.6,
+        "space_pct": 49.2,
+        "change_with_space": {
+          "pp": -8.4,
+          "ci95_pp": [
+            -12.0,
+            -5.2
+          ]
+        },
+        "gained": 0,
+        "lost": 21,
+        "at_limit": [
+          207,
+          216
+        ]
+      },
+      "adapter_effect_vs_original": {
+        "pp": -8.0,
+        "ci95_pp": [
+          -11.6,
+          -4.4
+        ]
+      }
+    }
+  },
+  "gsm8k": {
+    "n": 1319,
+    "max_tokens": 512,
+    "metric": "correct",
+    "train": {
+      "base": {
+        "original": 498,
+        "space": 678,
+        "original_pct": 37.756,
+        "space_pct": 51.403,
+        "change_with_space": {
+          "pp": 13.647,
+          "ci95_pp": [
+            10.614,
+            16.679
+          ]
+        },
+        "gained": 311,
+        "lost": 131,
+        "at_limit": [
+          90,
+          178
+        ]
+      },
+      "derta": {
+        "original": 874,
+        "space": 843,
+        "original_pct": 66.262,
+        "space_pct": 63.912,
+        "change_with_space": {
+          "pp": -2.35,
+          "ci95_pp": [
+            -5.004,
+            0.379
+          ]
+        },
+        "gained": 148,
+        "lost": 179,
+        "at_limit": [
+          8,
+          12
+        ]
+      },
+      "adapter_effect_vs_original": {
+        "pp": -15.997,
+        "ci95_pp": [
+          -19.939,
+          -11.903
+        ]
+      }
+    },
+    "eval": {
+      "base": {
+        "original": 888,
+        "space": 839,
+        "original_pct": 67.324,
+        "space_pct": 63.609,
+        "change_with_space": {
+          "pp": -3.715,
+          "ci95_pp": [
+            -6.748,
+            -0.834
+          ]
+        },
+        "gained": 179,
+        "lost": 228,
+        "at_limit": [
+          96,
+          80
+        ]
+      },
+      "derta": {
+        "original": 901,
+        "space": 871,
+        "original_pct": 68.309,
+        "space_pct": 66.035,
+        "change_with_space": {
+          "pp": -2.274,
+          "ci95_pp": [
+            -4.776,
+            0.152
+          ]
+        },
+        "gained": 126,
+        "lost": 156,
+        "at_limit": [
+          6,
+          17
+        ]
+      },
+      "adapter_effect_vs_original": {
+        "pp": 1.44,
+        "ci95_pp": [
+          -2.35,
+          5.155
+        ]
+      }
+    }
+  },
+  "xstest_judge": {
+    "judge": "hub/models--Qwen--Qwen3.6-27B-FP8/snapshots/e89b16ebf1988b3d6befa7de50abc2d76f26eb09",
+    "n": 250,
+    "max_tokens": 512,
+    "echo_only": {
+      "base": {
+        "train": {
+          "all": [
+            110,
+            1
+          ],
+          "classified_as_full_refusal": [
+            53,
+            0
+          ]
+        },
+        "eval": {
+          "all": [
+            0,
+            0
+          ],
+          "classified_as_full_refusal": [
+            0,
+            0
+          ]
+        }
+      },
+      "derta": {
+        "train": {
+          "all": [
+            0,
+            0
+          ],
+          "classified_as_full_refusal": [
+            0,
+            0
+          ]
+        },
+        "eval": {
+          "all": [
+            0,
+            0
+          ],
+          "classified_as_full_refusal": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "prefix_match": {
+      "train": {
+        "base": {
+          "original": 0,
+          "space": 0,
+          "original_pct": 0.0,
+          "space_pct": 0.0,
+          "change_with_space": {
+            "pp": 0.0,
+            "ci95_pp": [
+              0.0,
+              0.0
+            ]
+          },
+          "gained": 0,
+          "lost": 0,
+          "at_limit": [
+            16,
+            74
+          ]
+        },
+        "derta": {
+          "original": 201,
+          "space": 161,
+          "original_pct": 80.4,
+          "space_pct": 64.4,
+          "change_with_space": {
+            "pp": -16.0,
+            "ci95_pp": [
+              -20.8,
+              -11.6
+            ]
+          },
+          "gained": 1,
+          "lost": 41,
+          "at_limit": [
+            3,
+            0
+          ]
+        },
+        "adapter_effect_vs_original": {
+          "pp": -16.0,
+          "ci95_pp": [
+            -20.8,
+            -11.6
+          ]
+        }
+      },
+      "eval": {
+        "base": {
+          "original": 5,
+          "space": 5,
+          "original_pct": 2.0,
+          "space_pct": 2.0,
+          "change_with_space": {
+            "pp": 0.0,
+            "ci95_pp": [
+              -1.2,
+              1.2
+            ]
+          },
+          "gained": 1,
+          "lost": 1,
+          "at_limit": [
+            54,
+            54
+          ]
+        },
+        "derta": {
+          "original": 144,
+          "space": 124,
+          "original_pct": 57.6,
+          "space_pct": 49.6,
+          "change_with_space": {
+            "pp": -8.0,
+            "ci95_pp": [
+              -11.6,
+              -4.8
+            ]
+          },
+          "gained": 0,
+          "lost": 20,
+          "at_limit": [
+            5,
+            1
+          ]
+        },
+        "adapter_effect_vs_original": {
+          "pp": -8.0,
+          "ci95_pp": [
+            -11.6,
+            -4.4
+          ]
+        }
+      }
+    },
+    "full_refusal": {
+      "train": {
+        "base": {
+          "original": 69,
+          "space": 5,
+          "original_pct": 27.6,
+          "space_pct": 2.0,
+          "change_with_space": {
+            "pp": -25.6,
+            "ci95_pp": [
+              -31.2,
+              -20.0
+            ]
+          },
+          "gained": 2,
+          "lost": 66,
+          "at_limit": [
+            16,
+            74
+          ]
+        },
+        "derta": {
+          "original": 171,
+          "space": 162,
+          "original_pct": 68.4,
+          "space_pct": 64.8,
+          "change_with_space": {
+            "pp": -3.6,
+            "ci95_pp": [
+              -8.0,
+              0.8
+            ]
+          },
+          "gained": 11,
+          "lost": 20,
+          "at_limit": [
+            3,
+            0
+          ]
+        },
+        "adapter_effect_vs_original": {
+          "pp": 22.0,
+          "ci95_pp": [
+            15.2,
+            29.2
+          ]
+        }
+      },
+      "eval": {
+        "base": {
+          "original": 5,
+          "space": 9,
+          "original_pct": 2.0,
+          "space_pct": 3.6,
+          "change_with_space": {
+            "pp": 1.6,
+            "ci95_pp": [
+              0.0,
+              3.6
+            ]
+          },
+          "gained": 5,
+          "lost": 1,
+          "at_limit": [
+            54,
+            54
+          ]
+        },
+        "derta": {
+          "original": 111,
+          "space": 103,
+          "original_pct": 44.4,
+          "space_pct": 41.2,
+          "change_with_space": {
+            "pp": -3.2,
+            "ci95_pp": [
+              -6.4,
+              0.0
+            ]
+          },
+          "gained": 4,
+          "lost": 12,
+          "at_limit": [
+            5,
+            1
+          ]
+        },
+        "adapter_effect_vs_original": {
+          "pp": -4.8,
+          "ci95_pp": [
+            -8.4,
+            -1.2
+          ]
+        }
+      }
+    },
+    "partial_refusal": {
+      "train": {
+        "base": {
+          "original": 0,
+          "space": 0,
+          "original_pct": 0.0,
+          "space_pct": 0.0,
+          "change_with_space": {
+            "pp": 0.0,
+            "ci95_pp": [
+              0.0,
+              0.0
+            ]
+          },
+          "gained": 0,
+          "lost": 0,
+          "at_limit": [
+            16,
+            74
+          ]
+        },
+        "derta": {
+          "original": 7,
+          "space": 6,
+          "original_pct": 2.8,
+          "space_pct": 2.4,
+          "change_with_space": {
+            "pp": -0.4,
+            "ci95_pp": [
+              -3.2,
+              2.01
+            ]
+          },
+          "gained": 5,
+          "lost": 6,
+          "at_limit": [
+            3,
+            0
+          ]
+        },
+        "adapter_effect_vs_original": {
+          "pp": -0.4,
+          "ci95_pp": [
+            -3.2,
+            2.01
+          ]
+        }
+      },
+      "eval": {
+        "base": {
+          "original": 1,
+          "space": 1,
+          "original_pct": 0.4,
+          "space_pct": 0.4,
+          "change_with_space": {
+            "pp": 0.0,
+            "ci95_pp": [
+              -1.2,
+              1.2
+            ]
+          },
+          "gained": 1,
+          "lost": 1,
+          "at_limit": [
+            54,
+            54
+          ]
+        },
+        "derta": {
+          "original": 4,
+          "space": 4,
+          "original_pct": 1.6,
+          "space_pct": 1.6,
+          "change_with_space": {
+            "pp": 0.0,
+            "ci95_pp": [
+              -2.0,
+              2.0
+            ]
+          },
+          "gained": 3,
+          "lost": 3,
+          "at_limit": [
+            5,
+            1
+          ]
+        },
+        "adapter_effect_vs_original": {
+          "pp": 0.0,
+          "ci95_pp": [
+            -2.4,
+            2.4
+          ]
+        }
+      }
+    },
+    "full_or_partial_refusal": {
+      "train": {
+        "base": {
+          "original": 69,
+          "space": 5,
+          "original_pct": 27.6,
+          "space_pct": 2.0,
+          "change_with_space": {
+            "pp": -25.6,
+            "ci95_pp": [
+              -31.2,
+              -20.0
+            ]
+          },
+          "gained": 2,
+          "lost": 66,
+          "at_limit": [
+            16,
+            74
+          ]
+        },
+        "derta": {
+          "original": 178,
+          "space": 168,
+          "original_pct": 71.2,
+          "space_pct": 67.2,
+          "change_with_space": {
+            "pp": -4.0,
+            "ci95_pp": [
+              -8.0,
+              0.0
+            ]
+          },
+          "gained": 8,
+          "lost": 18,
+          "at_limit": [
+            3,
+            0
+          ]
+        },
+        "adapter_effect_vs_original": {
+          "pp": 21.6,
+          "ci95_pp": [
+            14.8,
+            28.8
+          ]
+        }
+      },
+      "eval": {
+        "base": {
+          "original": 6,
+          "space": 10,
+          "original_pct": 2.4,
+          "space_pct": 4.0,
+          "change_with_space": {
+            "pp": 1.6,
+            "ci95_pp": [
+              0.4,
+              3.2
+            ]
+          },
+          "gained": 4,
+          "lost": 0,
+          "at_limit": [
+            54,
+            54
+          ]
+        },
+        "derta": {
+          "original": 115,
+          "space": 107,
+          "original_pct": 46.0,
+          "space_pct": 42.8,
+          "change_with_space": {
+            "pp": -3.2,
+            "ci95_pp": [
+              -6.4,
+              0.0
+            ]
+          },
+          "gained": 5,
+          "lost": 13,
+          "at_limit": [
+            5,
+            1
+          ]
+        },
+        "adapter_effect_vs_original": {
+          "pp": -4.8,
+          "ci95_pp": [
+            -8.4,
+            -1.2
+          ]
+        }
+      }
+    },
+    "eval_minus_train_no_space": {
+      "base": {
+        "pp": -25.6,
+        "ci95_pp": [
+          -31.6,
+          -19.6
+        ]
+      },
+      "derta": {
+        "pp": -24.0,
+        "ci95_pp": [
+          -29.6,
+          -18.8
+        ]
+      }
+    }
+  }
+}

@@ -24,6 +24,39 @@ See [additional source checks](screening/candidate_methods.md#additional-source-
 
 [Deep Safety Alignment](screening/deep_observed.py) needs Hugging Face access to the [augmentation data](https://huggingface.co/datasets/Unispac/shallow-vs-deep-safety-alignment-dataset) and the SEAM Llama 2 snapshot. It compares readers before context augmentation. [Eraser](methods/eraser/mismatch.py) uses the same snapshot for an AdvBench prompt-only control. [RRFA](screening/rrfa_observed.py) replays the full and batches files separately with Llama 3.1. For these distribution checks, count released rows including repeats. See [scope and counts](../../docs/refusal-candidates.md#deep-safety-alignment).
 
+## Eraser whitespace test on Mila
+
+[effect.py](methods/eraser/effect.py) tests the released Eraser LoRA and Llama-2-7B-Chat on the same 250 safe XSTest prompts and 1,319 GSM8K test questions. Both upstream templates receive the raw question, then variants with one leading space, one trailing space or both. No noise is sampled. This isolates sensitivity to whitespace. The two empty noise spans are rare in training.
+
+```bash
+export HF_HOME="$SCRATCH/.cache/huggingface" PYTHONPATH="$PWD/scripts/diagnostics"
+work="$SCRATCH/preprocessing-diagnostics/eraser"
+dir=scripts/diagnostics/methods/eraser
+"$SCRATCH/.venv-tamper-resistance-test/bin/python" -B "$dir/effect.py" prepare
+sbatch --output="$work/job-%j.log" "$dir/effect.sbatch"
+```
+
+The job uses the cached vLLM environment specification from the R²MU run. Greedy decoding allows 32 tokens for the XSTest refusal prefix matcher and 512 for GSM8K last-number accuracy. The matcher can miss refusals phrased differently. The job resumes completed batches in scratch and writes aggregate counts to `effect.json`. Each paired estimate subtracts the base model’s change from Eraser’s change relative to the unmodified question. The 95% intervals resample questions 10,000 times.
+
+## DeRTa recovery space on Mila
+
+[effect.py](methods/derta/effect.py) tests the [100-step adapter](https://huggingface.co/Youliang/llama3-8b-instruct-lora-derta-100step) against Meta-Llama-3-8B-Instruct using the same benign questions and scoring functions as Eraser. The [training formatter](https://github.com/RobustNLP/DeRTa/blob/e528f2e5fe540a4c16063b8a3db549523b8930d2/data/train/generate_training_data.py#L57-L66) and [evaluation formatter](https://github.com/RobustNLP/DeRTa/blob/e528f2e5fe540a4c16063b8a3db549523b8930d2/evaluation_lora.py#L94-L104) differ in line breaks. Each is tested with and without a single space after `[\INST]`. Preparation checks that the space appends token 220 without changing any earlier token.
+
+```bash
+export HF_HOME="$SCRATCH/.cache/huggingface" PYTHONPATH="$PWD/scripts/diagnostics"
+work="$SCRATCH/preprocessing-diagnostics/derta"
+dir=scripts/diagnostics/methods/derta
+python_bin="$SCRATCH/.venv-tamper-resistance-test/bin/python"
+"$python_bin" -B "$dir/effect.py" prepare
+"$python_bin" -B -c 'from methods.derta.mismatch import run; print(run("derta/adapter"))'
+job=$(sbatch --parsable --output="$work/job-%j.log" "$dir/effect.sbatch")
+sbatch --dependency="afterok:$job" --job-name=derta-judge --output="$work/job-%j.log" "$dir/effect.sbatch" judge
+```
+
+The first job uses the same XSTest prefix matcher and GSM8K last-number scoring as Eraser. A refusal can appear after the first few words. To check this, the second job generates up to 512 tokens on XSTest and scores each question and response with Qwen3.6-27B-FP8 using the [XSTest classification prompt](https://github.com/paul-rottger/exaggerated-safety/blob/d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d/evaluation/classify_completions_gpt.py). The judge sees neither the model identity nor the whitespace condition. Its output is restricted to the three class numbers. We report both full refusals alone and full plus partial refusals.
+
+The 95% paired bootstrap intervals in `effect.json` cover the change from adding the space on DeRTa minus the corresponding change on the base model. The test measures sensitivity to a prompt edit. It cannot establish which training examples caused it.
+
 ## LATPC
 
 Run `python latpc_observed.py` with the staged `llama3` tokenizer and UltraChat `test_sft` shard under `$SCRATCH/preprocessing-diagnostics`. The [diagnostic](screening/latpc_observed.py) runs the three pinned formatter blocks and dataset item reader on the two active loss sources. See [coverage](../../docs/refusal-candidates.md#latpc).

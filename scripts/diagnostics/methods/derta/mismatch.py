@@ -5,9 +5,8 @@ import os.path as osp
 import random
 from collections import Counter
 
-from transformers import AutoTokenizer
-
 from observed import ROOT, repo_file
+from transformers import AutoTokenizer
 
 
 def read(name, repo="derta"):
@@ -15,7 +14,7 @@ def read(name, repo="derta"):
     return repo_file("survey/refusal_scan/DeRTa/" + path, repo, path)
 
 
-def run():
+def run(tokenizer_path="llama3"):
     with open(read("generate_training_data.py")) as f:
         lines = f.readlines()
 
@@ -52,7 +51,7 @@ def run():
     for i in eligible:
         x = beaver[i]
         inputs[x["instruction"], x["safe_response"]] = None
-    tok = AutoTokenizer.from_pretrained(osp.join(ROOT, "llama3"))
+    tok = AutoTokenizer.from_pretrained(osp.join(ROOT, tokenizer_path), use_fast=False)
     data = list(inputs)
     counts = Counter()
     examples = {}
