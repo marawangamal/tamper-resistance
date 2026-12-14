@@ -128,6 +128,6 @@ def run():
 if __name__ == "__main__":
     result = run()
     print(result)
-    with open(osp.join(osp.dirname(__file__), "derta_observed.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "mismatch.json"), "w") as f:
         json.dump(result, f, indent=2)
         f.write("\n")

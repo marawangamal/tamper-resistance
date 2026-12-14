@@ -7,7 +7,7 @@ from collections import Counter
 
 from observed import ROOT, repo_file
 from preprocessing import definitions
-from r2d2_observed import BASE, TRAINER, load
+from mismatch import BASE, TRAINER, load
 from transformers import AutoTokenizer
 
 
@@ -62,6 +62,6 @@ def check():
 if __name__ == "__main__":
     result = check()
     print(result)
-    with open(osp.join(osp.dirname(__file__), "r2d2_eval.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "mismatch_eval.json"), "w") as f:
         json.dump(result, f, indent=2)
         f.write("\n")

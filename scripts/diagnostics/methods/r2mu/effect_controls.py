@@ -6,8 +6,8 @@ import os.path as osp
 import numpy as np
 import torch
 import torch.nn.functional as F
-from r2mu_math import CUE, PREFIXES, WORK, solutions
-from r2mu_math_summary import estimate
+from effect_math import CUE, PREFIXES, WORK, solutions
+from effect_math_summary import estimate
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 CONTROLS = {

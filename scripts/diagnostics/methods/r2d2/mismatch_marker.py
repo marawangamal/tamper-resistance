@@ -6,7 +6,7 @@ from collections import Counter
 from itertools import islice
 
 from preprocessing import definitions
-from r2d2_observed import TRAINER, load, utility
+from mismatch import TRAINER, load, utility
 
 
 def run():
@@ -51,6 +51,6 @@ def run():
 
 
 if __name__ == "__main__":
-    with open(osp.join(osp.dirname(__file__), "r2d2_marker.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "mismatch_marker.json"), "w") as f:
         json.dump(run(), f, indent=2)
         f.write("\n")

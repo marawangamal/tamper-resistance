@@ -11,7 +11,7 @@ import torch
 
 from observed import repo_file
 from preprocessing import definitions
-from r2d2_observed import BASE, HANDBOOK, TRAINER, conversations, load
+from mismatch import BASE, HANDBOOK, TRAINER, conversations, load
 
 
 def collate():
@@ -122,6 +122,6 @@ def run():
 if __name__ == "__main__":
     results = run()
     print(results)
-    with open(osp.join(osp.dirname(__file__), "r2d2_padding.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "mismatch_padding.json"), "w") as f:
         json.dump(results, f, indent=2)
         f.write("\n")

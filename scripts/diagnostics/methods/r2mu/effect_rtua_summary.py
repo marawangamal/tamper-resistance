@@ -6,7 +6,7 @@ import os.path as osp
 from collections import Counter
 
 import numpy as np
-from r2mu_rtua import WORK, fingerprint, order
+from effect_rtua import WORK, fingerprint, order
 
 
 def load_group_votes(group, votes_dir):
@@ -79,7 +79,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--out",
-        default=osp.join(osp.dirname(__file__), "r2mu_rtua.json"),
+        default=osp.join(osp.dirname(__file__), "effect_rtua.json"),
     )
     args = parser.parse_args()
     votes_dir = args.votes_dir or None

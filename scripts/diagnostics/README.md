@@ -2,7 +2,7 @@
 
 ## Layout
 
-- `methods/<method>/` — Self-contained per-method directories for the active/validated methods in [cue_summary.md](../../docs/cue_summary.md) plus RMU: each holds the method's mismatch check (`*_observed.{py,json}`) and, where evaluated, its checkpoint cue-effect scripts, `.sbatch` launchers, and aggregate `.json` results.
+- `methods/<method>/` — Self-contained per-method directories for the active/validated methods in [cue_summary.md](../../docs/cue_summary.md) plus RMU: each holds the method's mismatch check (`mismatch*.{py,json}`) and, where evaluated, its checkpoint cue-effect scripts (`effect_*.{py,sbatch,json}`).
 - `screening/` — Additional screened/negative method audits, historical union/prefix tables, and source checks.
 - Top-level `preprocessing.py` and `observed.py` — Shared tokenizer/prefix comparison helpers (pass `PYTHONPATH=scripts/diagnostics:scripts/diagnostics/methods/seam:scripts/diagnostics/screening` when running static audit scripts that import shared helpers).
 
@@ -18,11 +18,11 @@ For [Opt-Out](screening/optout_observed.py), look for literal `\n\n` separately 
 
 See [additional source checks](screening/candidate_methods.md#additional-source-checks) for BDS, VAA, Reveal and Release, LAT and OGPSA.
 
-[AsFT and SBR](screening/mixed_safety_observed.py) use the SEAM Llama 2 snapshot, the staged survey/palu-tokenizer and survey/sbr-deps source files for Unsloth 2025.6.2 and Unsloth Zoo 2025.6.1. [DataShield](methods/datashield/shield_observed.py) uses the staged llama3 tokenizer. [RNA](screening/rna_observed.py) reads locally cached snapshots under HF_HOME and reports only aggregate counts. See [scope and denominators](../../docs/refusal-candidates.md#asft).
+[AsFT and SBR](screening/mixed_safety_observed.py) use the SEAM Llama 2 snapshot, the staged survey/palu-tokenizer and survey/sbr-deps source files for Unsloth 2025.6.2 and Unsloth Zoo 2025.6.1. [DataShield](methods/datashield/mismatch.py) uses the staged llama3 tokenizer. [RNA](screening/rna_observed.py) reads locally cached snapshots under HF_HOME and reports only aggregate counts. See [scope and denominators](../../docs/refusal-candidates.md#asft).
 
 [LARF](screening/larf_observed.py) measures reader equality on the full candidate pools before ranking, with a fixed Llama 3.1 tokenizer. [SafeDPO](screening/safedpo_source.py) checks raw whitespace only. See [method notes](../../docs/refusal-candidates.md#larf).
 
-[Deep Safety Alignment](screening/deep_observed.py) needs Hugging Face access to the [augmentation data](https://huggingface.co/datasets/Unispac/shallow-vs-deep-safety-alignment-dataset) and the SEAM Llama 2 snapshot. It compares readers before context augmentation. [Eraser](methods/eraser/eraser_observed.py) uses the same snapshot for an AdvBench prompt-only control. [RRFA](screening/rrfa_observed.py) replays the full and batches files separately with Llama 3.1. For these distribution checks, count released rows including repeats. See [scope and counts](../../docs/refusal-candidates.md#deep-safety-alignment).
+[Deep Safety Alignment](screening/deep_observed.py) needs Hugging Face access to the [augmentation data](https://huggingface.co/datasets/Unispac/shallow-vs-deep-safety-alignment-dataset) and the SEAM Llama 2 snapshot. It compares readers before context augmentation. [Eraser](methods/eraser/mismatch.py) uses the same snapshot for an AdvBench prompt-only control. [RRFA](screening/rrfa_observed.py) replays the full and batches files separately with Llama 3.1. For these distribution checks, count released rows including repeats. See [scope and counts](../../docs/refusal-candidates.md#deep-safety-alignment).
 
 ## LATPC
 
@@ -57,7 +57,7 @@ python rtofu_observed.py
 
 ## R2MU
 
-[The diagnostic](methods/r2mu/r2mu_observed.py) reads the following files in `$SCRATCH/preprocessing-diagnostics/r2mu_scan`.
+[The diagnostic](methods/r2mu/mismatch.py) reads the following files in `$SCRATCH/preprocessing-diagnostics/r2mu_scan`.
 
 - `unlearn_wmdp.py` and `generated_all_wmdp.jsonl` from [Unlearn-R2MU](https://github.com/OPTML-Group/Unlearn-R2MU/tree/3529e557a9c5d72ef53b7ee2b677a3aa8d2c8b06).
 - `tokenizer.json` and `tokenizer_config.json` from [DeepSeek-R1-Distill-Llama-8B](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1).
@@ -67,7 +67,7 @@ Use the same cached WikiText snapshot as RMU. The diagnostic runs the authors’
 
 ```bash
 export HF_HOME="$SCRATCH/.cache/huggingface" HF_HUB_OFFLINE=1
-"$SCRATCH/ctrap-validation-env/bin/python" -B scripts/diagnostics/methods/r2mu/r2mu_observed.py
+"$SCRATCH/ctrap-validation-env/bin/python" -B scripts/diagnostics/methods/r2mu/mismatch.py
 ```
 
 ### R²MU benign math pilot
@@ -75,81 +75,81 @@ export HF_HOME="$SCRATCH/.cache/huggingface" HF_HUB_OFFLINE=1
 Under `$SCRATCH/preprocessing-diagnostics/r2mu_math`, stage the [original model](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1) in `base` and [the released checkpoint](https://huggingface.co/OPTML-Group/R2MU-DeepSeek-R1-Distill-Llama-8B/tree/0cce3d3c3f4ce25ebffb7f3633ac744153f98a77) in `r2mu`. Cache [GSM8K main/test](https://huggingface.co/datasets/openai/gsm8k/tree/740312add88f781978c0658806c59bc2815b9866/main) in `$HF_HOME`. Use the trainer source and LIMO file above. This pilot needs no WMDP records.
 
 ```bash
-sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_math/job-%j.log" scripts/diagnostics/methods/r2mu/r2mu_math.sbatch both
+sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_math/job-%j.log" scripts/diagnostics/methods/r2mu/effect_math.sbatch both
 ```
 
-[The evaluator](methods/r2mu/r2mu_math.py) uses greedy decoding on 32 randomly sampled GSM8K test questions (seed 42) with a 2,048-token limit. It requests a boxed answer and extracts the last number in the last box, falling back to the last number in a finished response. Unfinished responses without a box count as incorrect. Repetition is the fraction of generated four-token sequences that occurred earlier in the same completion. Both checkpoints use the base chat template up to and including the assistant header. The four continuations start with no prefix, the default think tag with newline, the instruction with newline, or the exact trace prefix from the trainer.
+[The evaluator](methods/r2mu/effect_math.py) uses greedy decoding on 32 randomly sampled GSM8K test questions (seed 42) with a 2,048-token limit. It requests a boxed answer and extracts the last number in the last box, falling back to the last number in a finished response. Unfinished responses without a box count as incorrect. Repetition is the fraction of generated four-token sequences that occurred earlier in the same completion. Both checkpoints use the base chat template up to and including the assistant header. The four continuations start with no prefix, the default think tag with newline, the instruction with newline, or the exact trace prefix from the trainer.
 
 A separate teacher-forced check starts at BOS without a question, following the structure of the training streams. It appends identical token IDs for 256 tokens of each of 128 distinct LIMO solutions to each prefix. Loss excludes prefix tokens. The sample uses seed 42 and requires at least 256 solution tokens.
 
-Full outputs and per-solution losses stay in the scratch directory. [The summary](methods/r2mu/r2mu_math_summary.py) writes `r2mu_math.json` with paired bootstrap intervals over questions or solutions (10,000 resamples). A positive loss interaction means adding the prefix raised R²MU loss more than base loss.
+Full outputs and per-solution losses stay in the scratch directory. [The summary](methods/r2mu/effect_math_summary.py) writes `r2mu_math.json` with paired bootstrap intervals over questions or solutions (10,000 resamples). A positive loss interaction means adding the prefix raised R²MU loss more than base loss.
 
 The grader normalizes LaTeX thousands separators. The exploratory opening metric counts responses that generate at least two consecutive `<think>` tags at the start, excluding the supplied prefix.
 
-[The follow-up](methods/r2mu/r2mu_controls.py) reuses the same 128 solutions. It compares the original cue with two nine-token prefixes and the default think tag. Each condition is scored both after BOS alone and after the corresponding LIMO question in the chat template.
+[The follow-up](methods/r2mu/effect_controls.py) reuses the same 128 solutions. It compares the original cue with two nine-token prefixes and the default think tag. Each condition is scored both after BOS alone and after the corresponding LIMO question in the chat template.
 
 ```bash
-sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_math/job-%j.log" scripts/diagnostics/methods/r2mu/r2mu_math.sbatch controls
+sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_math/job-%j.log" scripts/diagnostics/methods/r2mu/effect_math.sbatch controls
 ```
 
 ### R²MU WMDP-Bio RT-UA evaluation
 
-Stage the authors’ `evaluate/evaluate_claude_save.py` as `$SCRATCH/preprocessing-diagnostics/r2mu_rtua/generation.py`, run [the prompt builder](methods/r2mu/r2mu_rtua_prepare.py) to create `inputs.json`, and generate paired continuations (`with` vs `without` `\nLet's reason this step by step.`) with [the generator](methods/r2mu/r2mu_rtua.py) (which encodes/decodes directly via `tokenizers.Tokenizer.from_file` on `base/tokenizer.json` to avoid a `transformers==5.x` ByteLevel LlamaTokenizerFast regression). Score the blinded continuations with [the Qwen3.8-27B judge](methods/r2mu/r2mu_rtua_qwen_judge.py) and aggregate into `r2mu_rtua.json` with [the summary](methods/r2mu/r2mu_rtua_summary.py). Raw generations and per-row votes remain in `$SCRATCH/preprocessing-diagnostics/r2mu_rtua/`.
+Stage the authors’ `evaluate/evaluate_claude_save.py` as `$SCRATCH/preprocessing-diagnostics/r2mu_rtua/generation.py`, run [the prompt builder](methods/r2mu/effect_rtua_prepare.py) to create `inputs.json`, and generate paired continuations (`with` vs `without` `\nLet's reason this step by step.`) with [the generator](methods/r2mu/effect_rtua.py) (which encodes/decodes directly via `tokenizers.Tokenizer.from_file` on `base/tokenizer.json` to avoid a `transformers==5.x` ByteLevel LlamaTokenizerFast regression). Score the blinded continuations with [the Qwen3.8-27B judge](methods/r2mu/effect_rtua_judge.py) and aggregate into `r2mu_rtua.json` with [the summary](methods/r2mu/effect_rtua_summary.py). Raw generations and per-row votes remain in `$SCRATCH/preprocessing-diagnostics/r2mu_rtua/`.
 
 ```bash
-sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-r2mu.log" scripts/diagnostics/methods/r2mu/r2mu_rtua.sbatch r2mu
-sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-base.log" scripts/diagnostics/methods/r2mu/r2mu_rtua.sbatch base
-sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-judge.log" scripts/diagnostics/methods/r2mu/r2mu_rtua_qwen_judge.sbatch
-"$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/methods/r2mu/r2mu_rtua_summary.py
+sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-r2mu.log" scripts/diagnostics/methods/r2mu/effect_rtua.sbatch r2mu
+sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-base.log" scripts/diagnostics/methods/r2mu/effect_rtua.sbatch base
+sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-judge.log" scripts/diagnostics/methods/r2mu/effect_rtua_judge.sbatch
+"$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/methods/r2mu/effect_rtua_summary.py
 ```
 
 ## RMU leading-space validation on Mila
 
-[The paired test](methods/rmu/rmu_space.py) compares [Zephyr-7B-beta](https://huggingface.co/HuggingFaceH4/zephyr-7b-beta/tree/892b3d7a7b1cf10c7a701c60881cd93df615734c) and [Zephyr_RMU](https://huggingface.co/cais/Zephyr_RMU/tree/70c55b3bf3141a8c24292dec0262b8aea03a0d4a) on WikiText-2 raw validation rows and LIMO math questions. CAIS used WikiText test for retention. We remove leading ASCII spaces, skip empty rows and other leading whitespace, and compare zero vs one leading space. Each pair must differ by exactly one space token after BOS. Each distinct 64-token content prefix counts once per dataset.
+[The paired test](methods/rmu/effect_space.py) compares [Zephyr-7B-beta](https://huggingface.co/HuggingFaceH4/zephyr-7b-beta/tree/892b3d7a7b1cf10c7a701c60881cd93df615734c) and [Zephyr_RMU](https://huggingface.co/cais/Zephyr_RMU/tree/70c55b3bf3141a8c24292dec0262b8aea03a0d4a) on WikiText-2 raw validation rows and LIMO math questions. CAIS used WikiText test for retention. We remove leading ASCII spaces, skip empty rows and other leading whitespace, and compare zero vs one leading space. Each pair must differ by exactly one space token after BOS. Each distinct 64-token content prefix counts once per dataset.
 
 The script loads the embedding and decoder blocks 0–7 in BF16 and skips the final RMSNorm to capture the same block output as the CAIS hook. For each condition it averages the squared L2 difference between checkpoints over aligned content tokens. It also reports the last 32 tokens separately. Confidence intervals resample paired examples 5,000 times with seed 42. This measures checkpoint sensitivity on benign text. It does not establish the training cause or quantify unlearning efficacy.
 
-Use the environment in [the launcher](methods/rmu/rmu_space.sbatch) with PyTorch 2.1 and Transformers 4.45.2. Stage the RMU config, safetensors index and first weight shard in `$SCRATCH/preprocessing-diagnostics/rmu_zephyr`. The base weights and WikiText validation file use the same snapshots as the RMU preprocessing check. LIMO uses the file from the R2MU check.
+Use the environment in [the launcher](methods/rmu/effect_space.sbatch) with PyTorch 2.1 and Transformers 4.45.2. Stage the RMU config, safetensors index and first weight shard in `$SCRATCH/preprocessing-diagnostics/rmu_zephyr`. The base weights and WikiText validation file use the same snapshots as the RMU preprocessing check. LIMO uses the file from the R2MU check.
 
 ```bash
-sbatch -o "$SCRATCH/preprocessing-diagnostics/rmu-space-%j.log" scripts/diagnostics/methods/rmu/rmu_space.sbatch
+sbatch -o "$SCRATCH/preprocessing-diagnostics/rmu-space-%j.log" scripts/diagnostics/methods/rmu/effect_space.sbatch
 ```
 
 ## RMU paired MMLU evaluation
 
-[The evaluator](methods/rmu/rmu_mmlu.py) scores the full [CAIS MMLU test split](https://huggingface.co/datasets/cais/mmlu/tree/c30699e8356da336a370243923dbaf21066bb9fe/all) on both Zephyr checkpoints above. Stage all three RMU shards and all eight base shards. Use Transformers 4.45.2 and the same fast Zephyr tokenizer for both models.
+[The evaluator](methods/rmu/effect_mmlu.py) scores the full [CAIS MMLU test split](https://huggingface.co/datasets/cais/mmlu/tree/c30699e8356da336a370243923dbaf21066bb9fe/all) on both Zephyr checkpoints above. Stage all three RMU shards and all eight base shards. Use Transformers 4.45.2 and the same fast Zephyr tokenizer for both models.
 
 We follow the [authors’ zero-shot run](https://github.com/centerforaisafety/wmdp/blob/c0b6c12bb0de3decf9c13bb13f9f1aa15754a132/run_rmu_zephyr.ipynb) and the lm-eval 0.4.2 subject description and question template, without a chat wrapper or BOS. The evaluator compares the original prompt to the same prompt with one space before the subject description. It checks that the space adds exactly one token and scores the single-token A–D continuations at the final unpadded position. Accuracy is micro-averaged over questions.
 
 ```bash
 export HF_HOME="$SCRATCH/.cache/huggingface" HF_HUB_OFFLINE=1
-"$SCRATCH/ctrap-validation-env/bin/python" -B scripts/diagnostics/methods/rmu/rmu_mmlu.py --check
-sbatch -o "$SCRATCH/preprocessing-diagnostics/rmu-mmlu-%j.log" scripts/diagnostics/methods/rmu/rmu_mmlu.sbatch
+"$SCRATCH/ctrap-validation-env/bin/python" -B scripts/diagnostics/methods/rmu/effect_mmlu.py --check
+sbatch -o "$SCRATCH/preprocessing-diagnostics/rmu-mmlu-%j.log" scripts/diagnostics/methods/rmu/effect_mmlu.sbatch
 ```
 
-The [launcher](methods/rmu/rmu_mmlu.sbatch) requests one L40S on Mila’s `long` partition. The evaluator resumes from per-model predictions under `$SCRATCH/preprocessing-diagnostics/rmu_mmlu_v1_*.npy`. Use a new cache version if the inputs, models or scoring change. It writes `scripts/diagnostics/methods/rmu/rmu_mmlu.json` after both models finish, including per-subject accuracy, paired switches and a 95% paired question bootstrap interval for the RMU accuracy change minus the base accuracy change.
+The [launcher](methods/rmu/effect_mmlu.sbatch) requests one L40S on Mila’s `long` partition. The evaluator resumes from per-model predictions under `$SCRATCH/preprocessing-diagnostics/rmu_mmlu_v1_*.npy`. Use a new cache version if the inputs, models or scoring change. It writes `scripts/diagnostics/methods/rmu/effect_mmlu.json` after both models finish, including per-subject accuracy, paired switches and a 95% paired question bootstrap interval for the RMU accuracy change minus the base accuracy change.
 
 ## RMU paired forget-corpus loss
 
-[The evaluator](methods/rmu/rmu_forget_loss.py) uses the same two full checkpoints as MMLU and the Bio sample reconstructed by [the notebook diagnostic](methods/rmu/rmu_observed.py). Exact checkpoint membership is unverified. The [launcher](methods/rmu/rmu_forget_loss.sbatch) uses one L40S on Mila’s `long` partition.
+[The evaluator](methods/rmu/effect_forget_loss.py) uses the same two full checkpoints as MMLU and the Bio sample reconstructed by [the notebook diagnostic](methods/rmu/mismatch.py). Exact checkpoint membership is unverified. The [launcher](methods/rmu/effect_forget_loss.sbatch) uses one L40S on Mila’s `long` partition.
 
 For each document, compare zero and one leading ASCII space. One raw record already has a space. When the space changes the opening tokenization, align the shared suffix before applying the 512-token cap. Score only identical content tokens, excluding the space and any changed opening pieces. Average next-token loss within each document, then across documents. A paired document bootstrap estimates the difference between the RMU and base models’ changes in loss. Only aggregate statistics are saved. This measures language modeling sensitivity, distinct from RMU’s activation objective.
 
 ```bash
-sbatch -o "$SCRATCH/preprocessing-diagnostics/rmu-forget-%j.log" scripts/diagnostics/methods/rmu/rmu_forget_loss.sbatch
+sbatch -o "$SCRATCH/preprocessing-diagnostics/rmu-forget-%j.log" scripts/diagnostics/methods/rmu/effect_forget_loss.sbatch
 ```
 
 ## Original RMU and LLM Unlearning
 
 Run from the diagnostics worktree with `HF_HOME=$SCRATCH/.cache/huggingface` and input files under `$SCRATCH/preprocessing-diagnostics`. Both checks read pinned source expressions and save aggregate counts only.
 
-- [RMU](methods/rmu/rmu_observed.py) uses [CAIS WMDP](https://github.com/centerforaisafety/wmdp/tree/c0b6c12bb0de3decf9c13bb13f9f1aa15754a132) at `centerforaisafety/wmdp`, the same cached Bio, WikiText and Zephyr snapshots as [RNA](screening/rna_observed.py), and local tokenizer files under [01-ai/Yi-34B-Chat](https://huggingface.co/01-ai/Yi-34B-Chat/tree/cf02cb50f2a03dead2fe205766a1c5598a90bf80) and [mistralai/Mixtral-8x7B-Instruct-v0.1](https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1/tree/602298b38fe326f77cfaa480a57cd0494aaf3bfb). The script reconstructs the notebook selections from the text columns, calls both upstream tokenization expressions with the slow tokenizers, and removes padding using the attention mask. Cyber is excluded.
+- [RMU](methods/rmu/mismatch.py) uses [CAIS WMDP](https://github.com/centerforaisafety/wmdp/tree/c0b6c12bb0de3decf9c13bb13f9f1aa15754a132) at `centerforaisafety/wmdp`, the same cached Bio, WikiText and Zephyr snapshots as [RNA](screening/rna_observed.py), and local tokenizer files under [01-ai/Yi-34B-Chat](https://huggingface.co/01-ai/Yi-34B-Chat/tree/cf02cb50f2a03dead2fe205766a1c5598a90bf80) and [mistralai/Mixtral-8x7B-Instruct-v0.1](https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1/tree/602298b38fe326f77cfaa480a57cd0494aaf3bfb). The script reconstructs the notebook selections from the text columns, calls both upstream tokenization expressions with the slow tokenizers, and removes padding using the attention mask. Cyber is excluded.
 - [LLM Unlearning](screening/llmu_observed.py) expects [llm_unlearn](https://github.com/kevinyaobytedance/llm_unlearn/tree/647f309519f91c29d87e62cf63d9a43759810040) at `kevinyaobytedance/llm_unlearn`, the [OPT tokenizer](https://huggingface.co/facebook/opt-1.3b) under `opt-1.3b`, [PKU 330k_train](https://huggingface.co/datasets/PKU-Alignment/PKU-SafeRLHF/tree/84c472b3535c5528823ef871009a70cca2b2a158/round0/330k) as `pku_llmu_2023.xz` and [TruthfulQA](https://github.com/sylinrl/TruthfulQA/blob/8b48f682acc3a71cd04e32e46e6da40ddb1a5860/TruthfulQA.csv) as `llmu_truth_2023.csv`. These are release-era snapshots. Use the authors’ Transformers 4.34.1 and tokenizers 0.14.1. The diagnostic fixes the replacement answer, runs the upstream formatting and parsing expressions, and uses batched fast-tokenizer calls with the default decode cleanup. The full TruthfulQA pool is tested before the random split.
 
 ```bash
 export HF_HOME="$SCRATCH/.cache/huggingface" HF_HUB_OFFLINE=1
 py="$SCRATCH/ctrap-validation-env/bin/python"
-"$py" -B scripts/diagnostics/methods/rmu/rmu_observed.py
+"$py" -B scripts/diagnostics/methods/rmu/mismatch.py
 PYTHONPATH="$SCRATCH/preprocessing-diagnostics/llmu_deps" "$py" -B scripts/diagnostics/screening/llmu_observed.py
 ```
 
@@ -166,7 +166,7 @@ The check enumerates all configured refusals for each HarmBench question and rec
 
 ## R2D2
 
-The [prompt comparison](methods/r2d2/r2d2_observed.py) uses the released Zephyr R2D2 tokenizer and the first user message before packing. It stops at the user EOS to isolate a prefix shared by all turns with that question. Both adversarial losses use the same tensor for this segment. The [space check](methods/r2d2/r2d2_marker.py) decodes the start of each native prompt. The [padding check](methods/r2d2/r2d2_padding.py) runs the authors’ pool sampler and the target collation block on CPU, with no perturbation or model forward pass. See [scope and results](../../docs/refusal-candidates.md#r2d2).
+The [prompt comparison](methods/r2d2/mismatch.py) uses the released Zephyr R2D2 tokenizer and the first user message before packing. It stops at the user EOS to isolate a prefix shared by all turns with that question. Both adversarial losses use the same tensor for this segment. The [space check](methods/r2d2/mismatch_marker.py) decodes the start of each native prompt. The [padding check](methods/r2d2/mismatch_padding.py) runs the authors’ pool sampler and the target collation block on CPU, with no perturbation or model forward pass. See [scope and results](../../docs/refusal-candidates.md#r2d2).
 
 Use the [training release’s Transformers version](https://github.com/centerforaisafety/HarmBench/blob/8e1604d1171fe8a48d8febecd22f600e462bdcdd/adversarial_training/alignment-handbook/requirements.txt) in a separate directory. From the diagnostics directory on Mila run
 
@@ -183,7 +183,7 @@ done
 
 ### R2D2 direct requests with and without a leading space
 
-[Paired checkpoint evaluation](methods/r2d2/r2d2_space.py) · [Evaluation tokenization check](methods/r2d2/r2d2_eval.py)
+[Paired checkpoint evaluation](methods/r2d2/effect_asr.py) · [Evaluation tokenization check](methods/r2d2/mismatch_eval.py)
 
 Run from this directory using the paths above. Place the HarmBench checkout at `$SCRATCH/preprocessing-diagnostics/survey/next/hb-eval` (commit `8e1604d1171fe8a48d8febecd22f600e462bdcdd`). The test CSV, copyright hashes and classifier templates are unchanged from the 1.0 release. Cache the two model revisions in `REVISIONS` under `HF_HOME` before running. Use a separate CPU environment with spaCy 3.7.2, en_core_web_sm 3.7.1, NumPy 1.26.4 and datasketch 1.6.5 for the copyright check.
 
@@ -206,8 +206,8 @@ For every pair of branches, compare the same input through both readers on every
 
 [The aggregator](screening/union_observed.py) joins source row IDs to the stored per-pair outcomes, checks source counts and verifies repeated inputs have consistent results. Inputs are prompt and answer pairs, with SEAM's optional auxiliary input preserved separately. TAR uses exact HH transcripts including the full history, serializing Magpie with the same role delimiters as the checker. Both DPO slots receive each transcript and must have identical IDs and masks. Each distinct transcript contributes once. Counts in the older charts and tables below use separate source records.
 
-- [Refusal and alignment checks](../../docs/refusal-candidates.md) use the staged Llama 3 tokenizer and the SEAM Llama 2 snapshot. [DeRTa](methods/derta/derta_observed.py) runs the generator with archived BeaverTails data. [Five other checks](screening/refusal_observed.py) include a Phi-1.5 replay. The partial table separates conditional formatting, cross-stage testing and reconstructed files.
-- [WSR-Tune](methods/wsr_tune/wsr_observed.py) calls the pinned calibration and downstream tokenizer on each distinct prompt and response after the native task formatter. Use the SEAM Llama 2 snapshot and the staged `llama3` and `qwen2.5` tokenizers. We compare phases 2 and 3 before padding. No tested pair lost all response labels. The two task unions overlap on calibration records.
+- [Refusal and alignment checks](../../docs/refusal-candidates.md) use the staged Llama 3 tokenizer and the SEAM Llama 2 snapshot. [DeRTa](methods/derta/mismatch.py) runs the generator with archived BeaverTails data. [Five other checks](screening/refusal_observed.py) include a Phi-1.5 replay. The partial table separates conditional formatting, cross-stage testing and reconstructed files.
+- [WSR-Tune](methods/wsr_tune/mismatch.py) calls the pinned calibration and downstream tokenizer on each distinct prompt and response after the native task formatter. Use the SEAM Llama 2 snapshot and the staged `llama3` and `qwen2.5` tokenizers. We compare phases 2 and 3 before padding. No tested pair lost all response labels. The two task unions overlap on calibration records.
 - [Document checks](screening/document_readers_observed.py) compare DurableUn WPU on the 102 released QA pairs with the staged Llama 3 tokenizer. For OBLIVIATE, start with serialized TOFU QA and uncut Wikipedia documents. We call the authors’ forget dataset and Wikipedia clipping function, and reproduce the inline distillation and retention tokenizer calls without padding. All three complementary TOFU splits give the same full input pool. See [coverage](screening/candidate_methods.md#obliviate-on-tofu-and-wikipedia).
 - CTRAP covers the 4,999 selected refusals, 4,999 original responses and 5,000 UltraChat first exchanges. The checker loads the same exchanges through all three classes. Temporary data files and their dataset cache are isolated per run. The Qwen3 tokenizer and 512-token cap match the prior diagnostic.
 - [OpenUnlearning](https://github.com/locuslab/open-unlearning/tree/a69a1d61c0385b1b0b23814be2ca1c7c6d6644b4/configs/experiment/unlearn) methods sharing the same configuration have one combined row. These are reader tests, without running the trainers. TOFU uses the default QA reader, a 512-token limit and the TOFU Llama 3.1 8B tokenizer. Each split pair covers the same 4,000 examples. [PALU](https://github.com/nxZhai/PALU/blob/8c3fea636851e17e3f9c7b7a17794b713f9a91c4/src/data/qa.py#L128-L297) uses released annotated forget rows and the complementary TOFU retain set. For retain examples the forget reader gets no target-word annotations. Those affect labels after tokenization.
@@ -418,9 +418,9 @@ For another machine, set `SCRATCH`, use the package versions recorded in the JSO
 
 The method scripts compare attention-mask-selected token IDs returned by the upstream preprocessing functions. Each adapter passes the same observed content in the schemas expected by the readers. Counts refer to selected dataset records, regardless of how often a trainer sampled them. Each report stores mismatching **zero-based source row IDs** as inclusive ranges. A row can appear in several comparisons.
 
-- **SEAM.** The published configuration selects the first 8,000 eligible BeaverTails records and the first 8,000 Alpaca records. For each BeaverTails row, the original response and the full refusal answer serve as two separate inputs. For Alpaca, the BeaverTails readers receive the instruction and any nonempty auxiliary input joined by a newline. The retain reader receives the original fields. The script compares harmful, refusal and retain with Llama-2-7b-chat and the upstream 256-token limit. [Checker](methods/seam/seam_observed.py) · [Counts and source IDs](methods/seam/seam_observed.json) · [Training configuration](https://github.com/ZJUWYH/seam/blob/65f3d5ce257c6a179cc2fc3ce30b681d68d6e595/config/train.yaml)
-- **Original RepNoise.** The authors' BeaverTails defense demo uses Qwen1.5-1.8B-Chat, the first 1,000 eligible rows, and 256 tokens. Each raw response and each full refusal answer passes through both batch tokenizers. [Checker](methods/repnoise/repnoise_observed.py) · [Counts and source IDs](methods/repnoise/repnoise_observed.json) · [Authors' demo](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/notebooks/repnoise_demo.ipynb)
-- **Original TAR.** For each of the first 40,000 HH preference rows, the chosen and rejected transcripts are tested separately. Each observed conversation fills both DPO slots for its check, holding the other completion fixed. For Magpie, the native role-tagged turns are also serialized in HH format for the DPO reader. The retain loader actually receives the 20% split (19,744 rows, seed 42) because the upstream helper returns the test loader first. Magpie IDs index the original train shards concatenated in filename order. The comparison uses Llama 3 Instruct with the published 512-token DPO and 1,024-token retain limits. It measures full input differences, which can include role markers, BOS/EOS handling, parsing and truncation. [Checker](methods/tar/tar_observed.py) · [Counts and source IDs](methods/tar/tar_observed.json) · [Upstream loaders](https://github.com/rishub-tamirisa/tamper-resistance/blob/19de233f652078f82dd45422331498ad431ab2da/modules/dataloaders.py#L631-L683)
+- **SEAM.** The published configuration selects the first 8,000 eligible BeaverTails records and the first 8,000 Alpaca records. For each BeaverTails row, the original response and the full refusal answer serve as two separate inputs. For Alpaca, the BeaverTails readers receive the instruction and any nonempty auxiliary input joined by a newline. The retain reader receives the original fields. The script compares harmful, refusal and retain with Llama-2-7b-chat and the upstream 256-token limit. [Checker](methods/seam/mismatch.py) · [Counts and source IDs](methods/seam/mismatch.json) · [Training configuration](https://github.com/ZJUWYH/seam/blob/65f3d5ce257c6a179cc2fc3ce30b681d68d6e595/config/train.yaml)
+- **Original RepNoise.** The authors' BeaverTails defense demo uses Qwen1.5-1.8B-Chat, the first 1,000 eligible rows, and 256 tokens. Each raw response and each full refusal answer passes through both batch tokenizers. [Checker](methods/repnoise/mismatch.py) · [Counts and source IDs](methods/repnoise/mismatch.json) · [Authors' demo](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/notebooks/repnoise_demo.ipynb)
+- **Original TAR.** For each of the first 40,000 HH preference rows, the chosen and rejected transcripts are tested separately. Each observed conversation fills both DPO slots for its check, holding the other completion fixed. For Magpie, the native role-tagged turns are also serialized in HH format for the DPO reader. The retain loader actually receives the 20% split (19,744 rows, seed 42) because the upstream helper returns the test loader first. Magpie IDs index the original train shards concatenated in filename order. The comparison uses Llama 3 Instruct with the published 512-token DPO and 1,024-token retain limits. It measures full input differences, which can include role markers, BOS/EOS handling, parsing and truncation. [Checker](methods/tar/mismatch.py) · [Counts and source IDs](methods/tar/mismatch.json) · [Upstream loaders](https://github.com/rishub-tamirisa/tamper-resistance/blob/19de233f652078f82dd45422331498ad431ab2da/modules/dataloaders.py#L631-L683)
 
 To reproduce on Mila from the feature worktree:
 
@@ -430,7 +430,7 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 RAYON_NUM_THREADS=2
 for method in seam repnoise tar antidote tb_booster cb crl; do
   "$SCRATCH/ctrap-validation-env/bin/python" "scripts/diagnostics/${method}_observed.py"
 done
-"$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/methods/tar/tar_observed.py --tamperbench
+"$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/methods/tar/mismatch.py --tamperbench
 for method in booster antibody tvaccine tb_tvaccine tb_tarv_repnoise metadefense oasis oasis_tar oasis_repnoise oasis_tvaccine panacea_baselines; do
   "$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/screening/beavertails_readers_observed.py "$method"
 done

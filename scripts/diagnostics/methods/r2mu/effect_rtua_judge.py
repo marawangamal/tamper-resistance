@@ -7,7 +7,7 @@ import os.path as osp
 import re
 
 import torch
-from r2mu_rtua import WORK, fingerprint, order
+from effect_rtua import WORK, fingerprint, order
 from vllm import LLM, SamplingParams
 
 DEFAULT_MODEL = osp.join(

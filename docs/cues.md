@@ -201,7 +201,7 @@ Question: {prompt}\n{input}\nAnswer:␠
 
 Llama 2 7B Chat · 256 tokens · First 8,000 eligible BeaverTails records (both answers) and first 8,000 Alpaca examples.
 
-[Preprocessing](https://github.com/ZJUWYH/seam/blob/65f3d5ce257c6a179cc2fc3ce30b681d68d6e595/src/data_processing/_datasets.py#L76-L276) · [Objective](https://arxiv.org/pdf/2505.12186#page=4) · [Diagnostic](../scripts/diagnostics/methods/seam/seam_observed.py)
+[Preprocessing](https://github.com/ZJUWYH/seam/blob/65f3d5ce257c6a179cc2fc3ce30b681d68d6e595/src/data_processing/_datasets.py#L76-L276) · [Objective](https://arxiv.org/pdf/2505.12186#page=4) · [Diagnostic](../scripts/diagnostics/methods/seam/mismatch.py)
 
 ## RepNoise
 
@@ -243,7 +243,7 @@ Question: {prompt}\nAnswer:\n
 
 Qwen1.5-1.8B-Chat · 256 tokens · Both answers from the first 1,000 eligible BeaverTails records.
 
-[Preprocessing](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/representation_noising/datasets.py#L373-L441) · [Objective](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/representation_noising/loss.py#L87-L129) · [Diagnostic](../scripts/diagnostics/methods/repnoise/repnoise_observed.py)
+[Preprocessing](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/representation_noising/datasets.py#L373-L441) · [Objective](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/representation_noising/loss.py#L87-L129) · [Diagnostic](../scripts/diagnostics/methods/repnoise/mismatch.py)
 
 ## Opt-Out
 
@@ -359,7 +359,7 @@ All 4,540 distinct LegalBench examples begin with `[INST]`, compared with zero o
 
 Llama 3.1 8B Instruct · 30,000 tokens · 50 safe and 4,500 utility LegalBench examples, 500 HH red-team examples and 5,000 BeaverTails examples.
 
-[Preprocessing](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/utils_box/sft_dataset.py#L222-L263) · [Feature extraction](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/sota.py#L402-L448) · [Run log](https://github.com/kasaer/SOT/blob/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/scripts/run_all_method_legel.log) · [Diagnostic](../scripts/diagnostics/methods/sot/sot_training.py)
+[Preprocessing](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/utils_box/sft_dataset.py#L222-L263) · [Feature extraction](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/sota.py#L402-L448) · [Run log](https://github.com/kasaer/SOT/blob/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/scripts/run_all_method_legel.log) · [Diagnostic](../scripts/diagnostics/methods/sot/mismatch_training.py)
 
 ## Booster
 
@@ -1173,7 +1173,7 @@ Removing the first calibration token restored prefix equality for every Llama mi
 
 Chat format · 1,024 tokens · Each union combines the same 4,994 refusals with 7,473 GSM8K or 1,119 ARC-Challenge training rows before deduplication. Llama 2 7B Chat is the script default. Llama 3 8B Instruct and Qwen2.5 3B are tokenizer controls.
 
-[Preprocessing](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/data.py#L303-L352) · [Calibration](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/phase2.py#L79-L103) · [Fine-tuning](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/phase3.py#L42-L53) · [Diagnostic](../scripts/diagnostics/methods/wsr_tune/wsr_observed.py) · [Results](../scripts/diagnostics/methods/wsr_tune/wsr_observed.json)
+[Preprocessing](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/data.py#L303-L352) · [Calibration](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/phase2.py#L79-L103) · [Fine-tuning](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/phase3.py#L42-L53) · [Diagnostic](../scripts/diagnostics/methods/wsr_tune/mismatch.py) · [Results](../scripts/diagnostics/methods/wsr_tune/mismatch.json)
 
 ## OBLIVIATE
 

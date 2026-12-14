@@ -134,6 +134,6 @@ if __name__ == "__main__":
     tok, rows, targets = load()
     results = check(tok, rows, targets)
     print(results)
-    with open(osp.join(osp.dirname(__file__), "r2d2_observed.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "mismatch.json"), "w") as f:
         json.dump(results, f, indent=2)
         f.write("\n")

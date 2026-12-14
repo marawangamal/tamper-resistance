@@ -9,7 +9,7 @@ import numpy as np
 import pyarrow.parquet as pq
 import torch
 import transformers
-from rmu_space import BASE, HUB, RMU, ROOT
+from effect_space import BASE, HUB, RMU, ROOT
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 TEST = osp.join(

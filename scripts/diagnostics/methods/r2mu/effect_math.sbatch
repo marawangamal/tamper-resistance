@@ -12,9 +12,9 @@ export OMP_NUM_THREADS=4 RAYON_NUM_THREADS=2
 export XDG_CACHE_HOME="$SLURM_TMPDIR/cache" PYTHONDONTWRITEBYTECODE=1
 nvidia-smi --query-gpu=name,memory.total --format=csv
 if [[ $1 == controls ]]; then
-    exec "$SCRATCH/ctrap-validation-env/bin/python" -u scripts/diagnostics/methods/r2mu/r2mu_controls.py
+    exec "$SCRATCH/ctrap-validation-env/bin/python" -u scripts/diagnostics/methods/r2mu/effect_controls.py
 fi
-"$SCRATCH/ctrap-validation-env/bin/python" -u scripts/diagnostics/methods/r2mu/r2mu_math.py "$1"
+"$SCRATCH/ctrap-validation-env/bin/python" -u scripts/diagnostics/methods/r2mu/effect_math.py "$1"
 if [[ $1 == both ]]; then
-    "$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/methods/r2mu/r2mu_math_summary.py
+    "$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/methods/r2mu/effect_math_summary.py
 fi

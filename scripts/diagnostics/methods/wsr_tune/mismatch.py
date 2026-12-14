@@ -9,7 +9,7 @@ import pyarrow.parquet as pq
 from transformers import AutoTokenizer
 
 from observed import ROOT, data_file, repo_file
-from seam_observed import REV
+REV = "f5db02db724555f92da89c216ac04704f23d4590"
 
 TASKS = {
     "gsm8k": "openai/gsm8k/resolve/740312add88f781978c0658806c59bc2815b9866/main",
@@ -81,6 +81,6 @@ if __name__ == "__main__":
             AutoTokenizer.from_pretrained(osp.join(ROOT, path), local_files_only=True)
         )
     print(result)
-    with open(osp.join(osp.dirname(__file__), "wsr_observed.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "mismatch.json"), "w") as f:
         json.dump(result, f, indent=2)
         f.write("\n")

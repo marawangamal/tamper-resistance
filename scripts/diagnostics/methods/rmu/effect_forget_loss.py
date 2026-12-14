@@ -10,8 +10,8 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from rmu_observed import FILES, RUNS, active, texts, tokenizers
-from rmu_space import BASE, RMU
+from mismatch import FILES, RUNS, active, texts, tokenizers
+from effect_space import BASE, RMU
 
 
 def prepare():

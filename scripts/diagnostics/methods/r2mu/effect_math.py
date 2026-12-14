@@ -10,7 +10,7 @@ import numpy as np
 import pyarrow.parquet as pq
 import torch
 import torch.nn.functional as F
-from r2mu_observed import ROOT, readers
+from mismatch import ROOT, readers
 from transformers import AutoModelForCausalLM, AutoTokenizer, GenerationConfig
 
 WORK = osp.join(os.environ["SCRATCH"], "preprocessing-diagnostics", "r2mu_math")

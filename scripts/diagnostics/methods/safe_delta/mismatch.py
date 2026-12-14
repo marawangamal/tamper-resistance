@@ -12,7 +12,7 @@ from transformers import LlamaTokenizer
 
 from observed import ROOT, repo_file
 from preprocessing import definitions
-from seam_observed import REV
+REV = "f5db02db724555f92da89c216ac04704f23d4590"
 
 
 def delta():
@@ -98,6 +98,6 @@ def nlsr():
 if __name__ == "__main__":
     results = {"nlsr": nlsr(), "delta": delta()}
     print(results)
-    with open(osp.join(osp.dirname(__file__), "delta_nlsr_observed.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "mismatch.json"), "w") as f:
         json.dump(results, f, indent=2)
         f.write("\n")
