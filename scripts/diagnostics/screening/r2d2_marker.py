@@ -51,6 +51,6 @@ def run():
 
 
 if __name__ == "__main__":
-    with open(osp.join(osp.dirname(__file__), "mismatch_marker.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "r2d2_marker.json"), "w") as f:
         json.dump(run(), f, indent=2)
         f.write("\n")

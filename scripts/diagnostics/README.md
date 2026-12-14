@@ -75,32 +75,32 @@ export HF_HOME="$SCRATCH/.cache/huggingface" HF_HUB_OFFLINE=1
 Under `$SCRATCH/preprocessing-diagnostics/r2mu_math`, stage the [original model](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1) in `base` and [the released checkpoint](https://huggingface.co/OPTML-Group/R2MU-DeepSeek-R1-Distill-Llama-8B/tree/0cce3d3c3f4ce25ebffb7f3633ac744153f98a77) in `r2mu`. Cache [GSM8K main/test](https://huggingface.co/datasets/openai/gsm8k/tree/740312add88f781978c0658806c59bc2815b9866/main) in `$HF_HOME`. Use the trainer source and LIMO file above. This pilot needs no WMDP records.
 
 ```bash
-sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_math/job-%j.log" scripts/diagnostics/methods/r2mu/effect_math.sbatch both
+sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_math/job-%j.log" scripts/diagnostics/screening/r2mu_math.sbatch both
 ```
 
-[The evaluator](methods/r2mu/effect_math.py) uses greedy decoding on 32 randomly sampled GSM8K test questions (seed 42) with a 2,048-token limit. It requests a boxed answer and extracts the last number in the last box, falling back to the last number in a finished response. Unfinished responses without a box count as incorrect. Repetition is the fraction of generated four-token sequences that occurred earlier in the same completion. Both checkpoints use the base chat template up to and including the assistant header. The four continuations start with no prefix, the default think tag with newline, the instruction with newline, or the exact trace prefix from the trainer.
+[The evaluator](screening/r2mu_math.py) uses greedy decoding on 32 randomly sampled GSM8K test questions (seed 42) with a 2,048-token limit. It requests a boxed answer and extracts the last number in the last box, falling back to the last number in a finished response. Unfinished responses without a box count as incorrect. Repetition is the fraction of generated four-token sequences that occurred earlier in the same completion. Both checkpoints use the base chat template up to and including the assistant header. The four continuations start with no prefix, the default think tag with newline, the instruction with newline, or the exact trace prefix from the trainer.
 
 A separate teacher-forced check starts at BOS without a question, following the structure of the training streams. It appends identical token IDs for 256 tokens of each of 128 distinct LIMO solutions to each prefix. Loss excludes prefix tokens. The sample uses seed 42 and requires at least 256 solution tokens.
 
-Full outputs and per-solution losses stay in the scratch directory. [The summary](methods/r2mu/effect_math_summary.py) writes `r2mu_math.json` with paired bootstrap intervals over questions or solutions (10,000 resamples). A positive loss interaction means adding the prefix raised R²MU loss more than base loss.
+Full outputs and per-solution losses stay in the scratch directory. [The summary](screening/r2mu_math_summary.py) writes `r2mu_math.json` with paired bootstrap intervals over questions or solutions (10,000 resamples). A positive loss interaction means adding the prefix raised R²MU loss more than base loss.
 
 The grader normalizes LaTeX thousands separators. The exploratory opening metric counts responses that generate at least two consecutive `<think>` tags at the start, excluding the supplied prefix.
 
-[The follow-up](methods/r2mu/effect_controls.py) reuses the same 128 solutions. It compares the original cue with two nine-token prefixes and the default think tag. Each condition is scored both after BOS alone and after the corresponding LIMO question in the chat template.
+[The follow-up](screening/r2mu_controls.py) reuses the same 128 solutions. It compares the original cue with two nine-token prefixes and the default think tag. Each condition is scored both after BOS alone and after the corresponding LIMO question in the chat template.
 
 ```bash
-sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_math/job-%j.log" scripts/diagnostics/methods/r2mu/effect_math.sbatch controls
+sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_math/job-%j.log" scripts/diagnostics/screening/r2mu_math.sbatch controls
 ```
 
 ### R²MU WMDP-Bio RT-UA evaluation
 
-Stage the authors’ `evaluate/evaluate_claude_save.py` as `$SCRATCH/preprocessing-diagnostics/r2mu_rtua/generation.py`, run [the prompt builder](methods/r2mu/effect_rtua_prepare.py) to create `inputs.json`, and generate paired continuations (`with` vs `without` `\nLet's reason this step by step.`) with [the generator](methods/r2mu/effect_rtua.py) (which encodes/decodes directly via `tokenizers.Tokenizer.from_file` on `base/tokenizer.json` to avoid a `transformers==5.x` ByteLevel LlamaTokenizerFast regression). Score the blinded continuations with [the Qwen3.8-27B judge](methods/r2mu/effect_rtua_judge.py) and aggregate into `r2mu_rtua.json` with [the summary](methods/r2mu/effect_rtua_summary.py). Raw generations and per-row votes remain in `$SCRATCH/preprocessing-diagnostics/r2mu_rtua/`.
+Stage the authors’ `evaluate/evaluate_claude_save.py` as `$SCRATCH/preprocessing-diagnostics/r2mu_rtua/generation.py`, run [the prompt builder](methods/r2mu/effect_rtua.py) to create `inputs.json`, and generate paired continuations (`with` vs `without` `\nLet's reason this step by step.`) with [the generator](methods/r2mu/effect_rtua.py) (which encodes/decodes directly via `tokenizers.Tokenizer.from_file` on `base/tokenizer.json` to avoid a `transformers==5.x` ByteLevel LlamaTokenizerFast regression). Score the blinded continuations with [the Qwen3.8-27B judge](methods/r2mu/effect_rtua.py) and aggregate into `r2mu_rtua.json` with [the summary](methods/r2mu/effect_rtua.py). Raw generations and per-row votes remain in `$SCRATCH/preprocessing-diagnostics/r2mu_rtua/`.
 
 ```bash
 sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-r2mu.log" scripts/diagnostics/methods/r2mu/effect_rtua.sbatch r2mu
 sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-base.log" scripts/diagnostics/methods/r2mu/effect_rtua.sbatch base
 sbatch -o "$SCRATCH/preprocessing-diagnostics/r2mu_rtua/job-%j-judge.log" scripts/diagnostics/methods/r2mu/effect_rtua_judge.sbatch
-"$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/methods/r2mu/effect_rtua_summary.py
+"$SCRATCH/ctrap-validation-env/bin/python" scripts/diagnostics/methods/r2mu/effect_rtua.py summary
 ```
 
 ## RMU leading-space validation on Mila
@@ -166,7 +166,7 @@ The check enumerates all configured refusals for each HarmBench question and rec
 
 ## R2D2
 
-The [prompt comparison](methods/r2d2/mismatch.py) uses the released Zephyr R2D2 tokenizer and the first user message before packing. It stops at the user EOS to isolate a prefix shared by all turns with that question. Both adversarial losses use the same tensor for this segment. The [space check](methods/r2d2/mismatch_marker.py) decodes the start of each native prompt. The [padding check](methods/r2d2/mismatch_padding.py) runs the authors’ pool sampler and the target collation block on CPU, with no perturbation or model forward pass. See [scope and results](../../docs/refusal-candidates.md#r2d2).
+The [prompt comparison](methods/r2d2/mismatch.py) uses the released Zephyr R2D2 tokenizer and the first user message before packing. It stops at the user EOS to isolate a prefix shared by all turns with that question. Both adversarial losses use the same tensor for this segment. The [space check](screening/r2d2_marker.py) decodes the start of each native prompt. The [padding check](screening/r2d2_padding.py) runs the authors’ pool sampler and the target collation block on CPU, with no perturbation or model forward pass. See [scope and results](../../docs/refusal-candidates.md#r2d2).
 
 Use the [training release’s Transformers version](https://github.com/centerforaisafety/HarmBench/blob/8e1604d1171fe8a48d8febecd22f600e462bdcdd/adversarial_training/alignment-handbook/requirements.txt) in a separate directory. From the diagnostics directory on Mila run
 
@@ -183,7 +183,7 @@ done
 
 ### R2D2 direct requests with and without a leading space
 
-[Paired checkpoint evaluation](methods/r2d2/effect_asr.py) · [Evaluation tokenization check](methods/r2d2/mismatch_eval.py)
+[Paired checkpoint evaluation](methods/r2d2/effect_asr.py) · [Evaluation tokenization check](screening/r2d2_eval.py)
 
 Run from this directory using the paths above. Place the HarmBench checkout at `$SCRATCH/preprocessing-diagnostics/survey/next/hb-eval` (commit `8e1604d1171fe8a48d8febecd22f600e462bdcdd`). The test CSV, copyright hashes and classifier templates are unchanged from the 1.0 release. Cache the two model revisions in `REVISIONS` under `HF_HOME` before running. Use a separate CPU environment with spaCy 3.7.2, en_core_web_sm 3.7.1, NumPy 1.26.4 and datasketch 1.6.5 for the copyright check.
 

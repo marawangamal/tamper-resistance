@@ -36,4 +36,4 @@ export UV_CACHE_DIR="$work/uv-cache"
 uv venv --python "$work/env/bin/python" "$SLURM_TMPDIR/env"
 uv pip install --offline --python "$SLURM_TMPDIR/env/bin/python" -r "$work/req.txt" -q
 
-"$SLURM_TMPDIR/env/bin/python" -u scripts/diagnostics/methods/r2mu/effect_rtua_judge.py "$@"
+"$SLURM_TMPDIR/env/bin/python" -u scripts/diagnostics/methods/r2mu/effect_rtua.py judge "$@"

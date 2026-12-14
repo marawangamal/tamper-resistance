@@ -359,7 +359,7 @@ All 4,540 distinct LegalBench examples begin with `[INST]`, compared with zero o
 
 Llama 3.1 8B Instruct · 30,000 tokens · 50 safe and 4,500 utility LegalBench examples, 500 HH red-team examples and 5,000 BeaverTails examples.
 
-[Preprocessing](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/utils_box/sft_dataset.py#L222-L263) · [Feature extraction](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/sota.py#L402-L448) · [Run log](https://github.com/kasaer/SOT/blob/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/scripts/run_all_method_legel.log) · [Diagnostic](../scripts/diagnostics/methods/sot/mismatch_training.py)
+[Preprocessing](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/utils_box/sft_dataset.py#L222-L263) · [Feature extraction](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/sota.py#L402-L448) · [Run log](https://github.com/kasaer/SOT/blob/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/scripts/run_all_method_legel.log) · [Diagnostic](../scripts/diagnostics/screening/sot_training.py)
 
 ## Booster
 

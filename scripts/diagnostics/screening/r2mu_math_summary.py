@@ -95,5 +95,5 @@ if __name__ == "__main__":
             base, r2mu = [s["full"][key] - s[ref][key] for s in scores.values()]
             changes[key] = estimate(r2mu - base)
         report["r2mu_minus_base_full_vs_" + ref] = changes
-    with open(osp.join(osp.dirname(__file__), "effect_math.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "r2mu_math.json"), "w") as f:
         print(json.dumps(report, indent=2), file=f)

@@ -122,6 +122,6 @@ def run():
 if __name__ == "__main__":
     results = run()
     print(results)
-    with open(osp.join(osp.dirname(__file__), "mismatch_padding.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "r2d2_padding.json"), "w") as f:
         json.dump(results, f, indent=2)
         f.write("\n")

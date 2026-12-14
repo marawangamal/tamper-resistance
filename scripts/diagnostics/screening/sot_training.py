@@ -117,7 +117,7 @@ def run():
         "tested": len(pairs),
         "mismatched": mismatches,
     }
-    with open(osp.join(osp.dirname(__file__), "mismatch_training.json"), "w") as f:
+    with open(osp.join(osp.dirname(__file__), "sot_training.json"), "w") as f:
         json.dump(results, f, indent=2)
         f.write("\n")
 

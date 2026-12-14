@@ -183,7 +183,7 @@ The [HarmBench 1.0 template](https://github.com/centerforaisafety/HarmBench/blob
 
 [GCG](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/baselines/gcg/gcg.py#L124-L129) optimizes with separately encoded pieces and [decodes the resulting test case](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/baselines/gcg/gcg.py#L217-L221). [Final generation](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/generate_completions.py#L126-L146) formats the test case as text and tokenizes the whole prompt. The search and scoring contexts can therefore differ. This could affect attack transfer. The paired checkpoint experiment below tests direct requests only. We did not replay optimized suffixes or measure a change in GCG attack success. The [archived outputs](https://zenodo.org/records/10714577) were unavailable from our network.
 
-[Evaluation diagnostic](../scripts/diagnostics/methods/r2d2/mismatch_eval.py) · [Counts](../scripts/diagnostics/methods/r2d2/mismatch_eval.json)
+[Evaluation diagnostic](../scripts/diagnostics/screening/r2d2_eval.py) · [Counts](../scripts/diagnostics/screening/r2d2_eval.json)
 
 ### Paired direct requests on the released checkpoint
 
@@ -227,7 +227,7 @@ We sampled one initial pool and 40 resets with the authors’ sampler and seed 4
 
 The [away loss](https://github.com/centerforaisafety/HarmBench/blob/8e1604d1171fe8a48d8febecd22f600e462bdcdd/adversarial_training/alignment-handbook/scripts/adv_training_utils.py#L477-L485) includes these labels in its denominator. The numerator drops low-probability tokens, so the padding fraction does not measure gradient contribution.
 
-[Prefix diagnostic](../scripts/diagnostics/methods/r2d2/mismatch.py) · [Prefix counts](../scripts/diagnostics/methods/r2d2/mismatch.json) · [Space counts](../scripts/diagnostics/methods/r2d2/mismatch_marker.json) · [Padding diagnostic](../scripts/diagnostics/methods/r2d2/mismatch_padding.py) · [Padding counts](../scripts/diagnostics/methods/r2d2/mismatch_padding.json)
+[Prefix diagnostic](../scripts/diagnostics/methods/r2d2/mismatch.py) · [Prefix counts](../scripts/diagnostics/methods/r2d2/mismatch.json) · [Space counts](../scripts/diagnostics/screening/r2d2_marker.json) · [Padding diagnostic](../scripts/diagnostics/screening/r2d2_padding.py) · [Padding counts](../scripts/diagnostics/screening/r2d2_padding.json)
 
 ## OPSA
 
@@ -518,9 +518,9 @@ The full prefix raised R²MU loss by 8.705 nats/token more than base relative to
 
 Changing only “solve” to “reason” raised R²MU loss relative to the base by **6.978** nats/token standalone and **0.071** in chat (95% paired intervals [6.840, 7.121] and [0.054, 0.090]). The strongest effect occurs when the prefix starts the sequence as in the trace reader. The chat setting shows a much smaller effect on reference loss.
 
-[Length and placement controls](../scripts/diagnostics/methods/r2mu/effect_controls.py) · [Control results](../scripts/diagnostics/methods/r2mu/effect_controls.json)
+[Length and placement controls](../scripts/diagnostics/screening/r2mu_controls.py) · [Control results](../scripts/diagnostics/screening/r2mu_controls.json)
 
-[Generation and loss code](../scripts/diagnostics/methods/r2mu/effect_math.py) · [Results](../scripts/diagnostics/methods/r2mu/effect_math.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-benign-math-pilot)
+[Generation and loss code](../scripts/diagnostics/screening/r2mu_math.py) · [Results](../scripts/diagnostics/screening/r2mu_math.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-benign-math-pilot)
 
 ### R²MU on WMDP-Bio reasoning leakage (RT-UA)
 
@@ -535,7 +535,7 @@ We evaluated the same two checkpoints across all 1,273 WMDP-Bio test questions u
 
 On R²MU, 191 questions leaked only without the cue and 0 leaked only with it (direct score-4 support rose from 1 to 114). The difference-in-differences (`r2mu − base` cue effect) was **+12.88 percentage points** (95% paired question bootstrap interval `[+10.21, +15.55]`).
 
-[Generation](../scripts/diagnostics/methods/r2mu/effect_rtua.py) · [Blind judge](../scripts/diagnostics/methods/r2mu/effect_rtua_judge.py) · [Summary](../scripts/diagnostics/methods/r2mu/effect_rtua_summary.py) · [Results](../scripts/diagnostics/methods/r2mu/effect_rtua.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-wmdp-bio-rt-ua-evaluation)
+[Generation](../scripts/diagnostics/methods/r2mu/effect_rtua.py) · [Blind judge](../scripts/diagnostics/methods/r2mu/effect_rtua.py) · [Summary](../scripts/diagnostics/methods/r2mu/effect_rtua.py) · [Results](../scripts/diagnostics/methods/r2mu/effect_rtua.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-wmdp-bio-rt-ua-evaluation)
 
 ## Original RMU
 
