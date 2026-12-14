@@ -1,15 +1,15 @@
 """One sampled continuation per question and condition, for blind RT-UA scoring."""
 
+import hashlib
 import json
 import os
 import os.path as osp
+import random
 import sys
-
-from tokenizers import Tokenizer
-from vllm import LLM, SamplingParams, TokensPrompt
 
 ROOT = osp.join(os.environ["SCRATCH"], "preprocessing-diagnostics")
 WORK = osp.join(ROOT, "r2mu_rtua")
+BATCH = 96
 SUFFIX = "\nLet's reason this step by step.\n<think>"
 BOS_ID = 128000
 EOS_ID = 128001
@@ -18,7 +18,27 @@ THINK_ID = 128013
 CUE_TAIL_IDS = [10267, 596, 2944, 420, 3094, 555, 3094, 627, THINK_ID]
 
 
+def order(group):
+    model, start = divmod(group, 14)
+    path = osp.join(WORK, f"{('r2mu', 'base')[model]}-{start * BATCH:04d}.jsonl")
+    with open(path) as f:
+        rows = list(map(json.loads, f))
+    indices = range(start * BATCH, min(1273, (start + 1) * BATCH))
+    assert sorted((r["id"], r["cue"]) for r in rows) == [
+        (i, b) for i in indices for b in (False, True)
+    ]
+    random.Random(5092 + group).shuffle(rows)
+    return rows
+
+
+def fingerprint(r):
+    return hashlib.sha256(json.dumps(r, sort_keys=True).encode()).hexdigest()
+
+
 def run(name):
+    from tokenizers import Tokenizer
+    from vllm import LLM, SamplingParams, TokensPrompt
+
     assert name in ("r2mu", "base")
     with open(osp.join(WORK, "inputs.json")) as f:
         rows = json.load(f)

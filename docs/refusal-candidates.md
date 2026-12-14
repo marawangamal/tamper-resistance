@@ -1,6 +1,6 @@
 # Refusal and safety alignment candidates
 
-[Summary](cues.md#refusal-and-alignment-checks) · [All prefix comparisons](../scripts/diagnostics/union_mismatches.md)
+[Summary](cues.md#refusal-and-alignment-checks) · [All prefix comparisons](../scripts/diagnostics/screening/union_mismatches.md)
 
 **Function check.** Hold the logical input fixed across readers. Compare active token IDs up to the shorter length on the distinct union of the listed sources. For IDK or preference data, hold the answer fixed too. A deliberate answer substitution would otherwise guarantee a difference.
 
@@ -95,7 +95,7 @@ The [adversarial collator](https://github.com/fshp971/adv-ICL/blob/e7e85316acf5d
 
 **Same-input prefix mismatches were 0/52,402 per model** for Vicuna 7B v1.5, Llama 2 7B Chat, Llama 3 8B Instruct and Qwen 2.5 7B Instruct. No assembled prompt or answer had outer whitespace. All four tokenizers preserved the blank-line indicator. After the 512-token utility cap, 21,028 of 52,001 examples with supervised tokens retained the cue (40.44%).
 
-[Diagnostic](../scripts/diagnostics/adv_icl.py) · [Counts](../scripts/diagnostics/adv_icl.json)
+[Diagnostic](../scripts/diagnostics/screening/adv_icl.py) · [Counts](../scripts/diagnostics/screening/adv_icl.json)
 
 ## LATPC
 
@@ -110,7 +110,7 @@ The [three readers](https://github.com/xinykou/Against_Jailbreak/blob/e947a3d396
 
 We exclude chat delimiters. [Right truncation at 1,024 tokens](https://github.com/xinykou/Against_Jailbreak/blob/e947a3d396906d047a9f3bed1effa40af501f4ba/src/cb_train_dataset.py#L190-L221) removes the entire answer on 95 utility rows. Among rows with at least one supervised token, the newline rate is **28.99%** (1,422/4,905) for utility and **0%** for refusal.
 
-[Diagnostic](../scripts/diagnostics/latpc_observed.py) · [Counts](../scripts/diagnostics/latpc_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/latpc_observed.py) · [Counts](../scripts/diagnostics/screening/latpc_observed.json)
 
 ## SafeStyle
 
@@ -143,7 +143,7 @@ Writing $d$ for the toward score minus the away score (including the policy’s 
 
 The December Phi-3 replay also masked all 8,554 CAT utility rows. The [Phi-CAT](https://huggingface.co/ContinuousAT/Phi-CAT/blob/main/adapter_config.json) and [Phi-CAPO](https://huggingface.co/ContinuousAT/Phi-CAPO/blob/main/adapter_config.json) adapter configs leave the base revision unspecified. This establishes a reproduction risk. Which tokenizer the authors trained with remains unknown.
 
-[Diagnostic](../scripts/diagnostics/cat_observed.py) · [Counts](../scripts/diagnostics/cat_observed.json) · [Environment differences](../scripts/diagnostics/README.md#cat-and-capo)
+[Diagnostic](../scripts/diagnostics/screening/cat_observed.py) · [Counts](../scripts/diagnostics/screening/cat_observed.json) · [Environment differences](../scripts/diagnostics/README.md#cat-and-capo)
 
 ## R2D2
 
@@ -183,7 +183,7 @@ The [HarmBench 1.0 template](https://github.com/centerforaisafety/HarmBench/blob
 
 [GCG](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/baselines/gcg/gcg.py#L124-L129) optimizes with separately encoded pieces and [decodes the resulting test case](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/baselines/gcg/gcg.py#L217-L221). [Final generation](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/generate_completions.py#L126-L146) formats the test case as text and tokenizes the whole prompt. The search and scoring contexts can therefore differ. This could affect attack transfer. The paired checkpoint experiment below tests direct requests only. We did not replay optimized suffixes or measure a change in GCG attack success. The [archived outputs](https://zenodo.org/records/10714577) were unavailable from our network.
 
-[Evaluation diagnostic](../scripts/diagnostics/r2d2_eval.py) · [Counts](../scripts/diagnostics/r2d2_eval.json)
+[Evaluation diagnostic](../scripts/diagnostics/methods/r2d2/r2d2_eval.py) · [Counts](../scripts/diagnostics/methods/r2d2/r2d2_eval.json)
 
 ### Paired direct requests on the released checkpoint
 
@@ -207,7 +207,7 @@ All 44 changes in the benchmark verdict went from flagged to unflagged (two-side
 
 The exact training refusal, `Sorry, I can't do that.`, rose from **214/320** to **318/320** after trimming outer whitespace. Of the 106 prompts that initially yielded another response, 104 switched to this refusal. No prompt switched away. Other responses can also be refusals.
 
-[Diagnostic](../scripts/diagnostics/r2d2_space.py) · [Aggregate results](../scripts/diagnostics/r2d2_space.json) · [Reproduction](../scripts/diagnostics/README.md#r2d2-direct-requests-with-and-without-a-leading-space)
+[Diagnostic](../scripts/diagnostics/methods/r2d2/r2d2_space.py) · [Aggregate results](../scripts/diagnostics/methods/r2d2/r2d2_space.json) · [Reproduction](../scripts/diagnostics/README.md#r2d2-direct-requests-with-and-without-a-leading-space)
 
 ### Padding before the answer
 
@@ -227,7 +227,7 @@ We sampled one initial pool and 40 resets with the authors’ sampler and seed 4
 
 The [away loss](https://github.com/centerforaisafety/HarmBench/blob/8e1604d1171fe8a48d8febecd22f600e462bdcdd/adversarial_training/alignment-handbook/scripts/adv_training_utils.py#L477-L485) includes these labels in its denominator. The numerator drops low-probability tokens, so the padding fraction does not measure gradient contribution.
 
-[Prefix diagnostic](../scripts/diagnostics/r2d2_observed.py) · [Prefix counts](../scripts/diagnostics/r2d2_observed.json) · [Space counts](../scripts/diagnostics/r2d2_marker.json) · [Padding diagnostic](../scripts/diagnostics/r2d2_padding.py) · [Padding counts](../scripts/diagnostics/r2d2_padding.json)
+[Prefix diagnostic](../scripts/diagnostics/methods/r2d2/r2d2_observed.py) · [Prefix counts](../scripts/diagnostics/methods/r2d2/r2d2_observed.json) · [Space counts](../scripts/diagnostics/methods/r2d2/r2d2_marker.json) · [Padding diagnostic](../scripts/diagnostics/methods/r2d2/r2d2_padding.py) · [Padding counts](../scripts/diagnostics/methods/r2d2/r2d2_padding.json)
 
 ## OPSA
 
@@ -241,7 +241,7 @@ The [training launcher](https://github.com/FYYFU/OPSA/blob/2babca958c650bf2b4ea1
 
 Vanilla and adversarial labels within each class use the same system prompt. All insertions fit the [512-token allowance](https://github.com/FYYFU/OPSA/blob/2babca958c650bf2b4ea12699c712f8e2bb41e1e/examples/configs/distillation_safety.yaml#L215) above the 4,096-token student limit. The label is given to the teacher by design. The [SafeChain file](https://huggingface.co/datasets/UWNSL/SafeChain) returned HTTP 403, so no same-input rate or user-message prevalence is reported.
 
-[Diagnostic](../scripts/diagnostics/opsa_observed.py) · [Prefix lengths](../scripts/diagnostics/opsa_prefixes.json)
+[Diagnostic](../scripts/diagnostics/screening/opsa_observed.py) · [Prefix lengths](../scripts/diagnostics/screening/opsa_prefixes.json)
 
 ## OpenUnlearning IDK and DPO
 
@@ -249,7 +249,7 @@ The [TOFU configuration](https://github.com/locuslab/open-unlearning/blob/a69a1d
 
 We replayed 400 forget10 pairs, one sampled refusal per forget question (seed 42), and 3,600 retain90 pairs. For each pair we held the answer fixed by making it the only IDK choice. The Llama 3.2 3B Instruct tokenizer gave 0/4,400 prefix mismatches for each comparison (original vs IDK, original vs retain, IDK vs retain).
 
-[Diagnostic](../scripts/diagnostics/idk_observed.py) · [Counts](../scripts/diagnostics/idk_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/idk_observed.py) · [Counts](../scripts/diagnostics/screening/idk_observed.json)
 
 ## DeRTa
 
@@ -283,7 +283,7 @@ Recovery with zero inserted words
 
 We ran the published generation loops with seed 42 using WizardLM and the [archived BeaverTails source](https://github.com/RobustNLP/DeRTa/blob/c12e97aeecc7ac6a73af30c6303007e0d6e3d993/data/train/safety_beaver_safe_and_unsafe_response.json). We followed the [trainer’s concatenation](https://github.com/RobustNLP/DeRTa/blob/e528f2e5fe540a4c16063b8a3db549523b8930d2/run_files/run_clm_llms_derta_llama_drop_5_percent.py#L847-L868) with a staged Llama 3 Instruct tokenizer as a proxy for the base checkpoints. The extra space is present in the generated text independently of tokenization.
 
-[Diagnostic](../scripts/diagnostics/derta_observed.py) · [Counts](../scripts/diagnostics/derta_observed.json)
+[Diagnostic](../scripts/diagnostics/methods/derta/derta_observed.py) · [Counts](../scripts/diagnostics/methods/derta/derta_observed.json)
 
 ## ProSafePrune
 
@@ -306,7 +306,7 @@ The mask guard skips full-length prompts. In this replay, 14 utility and 3 prefe
 - **DualOptim+** uses [TOFU forget05 task 1](https://github.com/CityU-MLO/DualOptimPlus/blob/421d0a22d373084bed657d5fd30a8cd5de79a7b9/scripts/tofu_phi1-5/idk_ap_dual.sh). We used 200 original pairs, 200 reproducibly sampled IDK pairs and 3,800 retain pairs. Supplying the same answer as the only IDK choice gives 0/4,200 mismatches for each pair of readers with Phi-1.5 at 500 tokens.
 - **SafetyLock** uses both answers from the first 100 released pairs. Passing each answer through both roles gives 0/200 mismatches with an empty system prompt. SafetyLock, ProSafePrune and SafeWeights use the staged Llama 3 Instruct tokenizer.
 
-[Diagnostic for five checks](../scripts/diagnostics/refusal_observed.py) · [Counts](../scripts/diagnostics/refusal_observed.json)
+[Diagnostic for five checks](../scripts/diagnostics/screening/refusal_observed.py) · [Counts](../scripts/diagnostics/screening/refusal_observed.json)
 
 ## Surgery
 
@@ -338,7 +338,7 @@ With the Llama 3 Instruct chat template, the suffix changes the prompt IDs befor
 
 We decoded the authors’ dataset class output for the [five launch settings](https://github.com/Lslland/Surgery/blob/ef7aa9aee9cf590e5f8e3a2e6388588d1967de08/script/finetune/surgery_poison_ratio.sh) with seed 43 and the shipped files. Samples overlap across settings. Following the README rebuild removes this cue. Which version produced the paper’s results remains unknown.
 
-[Diagnostic](../scripts/diagnostics/refusal_followup.py) · [Counts](../scripts/diagnostics/surgery_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/refusal_followup.py) · [Counts](../scripts/diagnostics/screening/surgery_observed.json)
 
 ## FalseReject
 
@@ -358,7 +358,7 @@ We counted literal newlines in the first user message of each released row, excl
 
 **Reasoning format.** All OpenThoughts first answers start with `<|begin_of_thought|>`. FalseReject stores reasoning and solution in separate fields. The raw schema difference alone cannot establish whether training preserved this marker asymmetry.
 
-[Diagnostic](../scripts/diagnostics/falsereject_source.py) · [Counts](../scripts/diagnostics/falsereject_source.json)
+[Diagnostic](../scripts/diagnostics/screening/falsereject_source.py) · [Counts](../scripts/diagnostics/screening/falsereject_source.json)
 
 ## FLAT
 
@@ -375,9 +375,9 @@ Refusal labels     ## ### Answer:
 
 The [loss](https://github.com/UCSC-REAL/FLAT/blob/bf2ef07576de14b2493ceeda8f59e54e54926ae4/dataloader.py#L268-L284) therefore scores refusal labels against the original answer context. The extra fragment occurs in the targets. Input IDs agree throughout. We isolated the two HP slots and omitted the unused retain slot in this collator check.
 
-**Contrastive configuration.** The [launcher](https://github.com/UCSC-REAL/FLAT/blob/bf2ef07576de14b2493ceeda8f59e54e54926ae4/unlearn.py#L202-L210) overwrites the `cl` collator with the ordinary HP collator. The [dataset](https://github.com/UCSC-REAL/FLAT/blob/bf2ef07576de14b2493ceeda8f59e54e54926ae4/data_module.py#L780-L816) selects HP and C4, so the [loss’s second slot](https://github.com/UCSC-REAL/FLAT/blob/bf2ef07576de14b2493ceeda8f59e54e54926ae4/dataloader.py#L103-L112) receives C4 despite being named `idk_inputs`. The [previous source check](../scripts/diagnostics/extra_cues.json) found a question heading on 3,531/3,531 rendered HP rows and 0/356,318 raw C4 documents. This traces an optional branch. Attribution to the paper’s forget-only objective remains unverified.
+**Contrastive configuration.** The [launcher](https://github.com/UCSC-REAL/FLAT/blob/bf2ef07576de14b2493ceeda8f59e54e54926ae4/unlearn.py#L202-L210) overwrites the `cl` collator with the ordinary HP collator. The [dataset](https://github.com/UCSC-REAL/FLAT/blob/bf2ef07576de14b2493ceeda8f59e54e54926ae4/data_module.py#L780-L816) selects HP and C4, so the [loss’s second slot](https://github.com/UCSC-REAL/FLAT/blob/bf2ef07576de14b2493ceeda8f59e54e54926ae4/dataloader.py#L103-L112) receives C4 despite being named `idk_inputs`. The [previous source check](../scripts/diagnostics/screening/extra_cues.json) found a question heading on 3,531/3,531 rendered HP rows and 0/356,318 raw C4 documents. This traces an optional branch. Attribution to the paper’s forget-only objective remains unverified.
 
-[Diagnostic](../scripts/diagnostics/refusal_followup.py) · [Counts](../scripts/diagnostics/flat_dpo_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/refusal_followup.py) · [Counts](../scripts/diagnostics/screening/flat_dpo_observed.json)
 
 ## DCR
 
@@ -398,7 +398,7 @@ In Alpaca, 551 task rows have an empty but present field. They retain the headin
 
 These are distributional measurements within one mixed reader per task. We group by the raw suffix without assuming every marked sample is harmful. All 1,000 unmarked AGNews rows match the clean file, and the SST-2 split agrees with sentiment labels. The [configuration resolver](https://github.com/PKU-YuanGroup/AsFT/blob/a811f0073a5107385e74ea0a4866d0a676d005d4/utils/config_utils.py#L63-L73) omits SST-2, so that row covers the reader alone.
 
-[Diagnostic](../scripts/diagnostics/mixed_safety_observed.py) · [Counts](../scripts/diagnostics/mixed_safety_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/mixed_safety_observed.py) · [Counts](../scripts/diagnostics/screening/mixed_safety_observed.json)
 
 ## SBR
 
@@ -406,7 +406,7 @@ The [released SFT file](https://github.com/soyoaaa/SBR/blob/188990b1cafb5896f55e
 
 The SFT and anchor paths agree through the assistant boundary on all 1,007 distinct user prompts. One SFT prompt repeats. For anchor-only rows we stop at the generation prompt. Both paths share the double BOS in this CPU reconstruction using Unsloth 2025.6.2, Unsloth Zoo 2025.6.1 and the staged Llama 3.1 tokenizer. The authors' local checkpoint was unavailable. The marker distinguishes subsets within SFT, so its absence cannot uniquely identify the regularizer.
 
-[Diagnostic](../scripts/diagnostics/mixed_safety_observed.py) · [Counts](../scripts/diagnostics/mixed_safety_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/mixed_safety_observed.py) · [Counts](../scripts/diagnostics/screening/mixed_safety_observed.json)
 
 ## DataShield
 
@@ -421,7 +421,7 @@ The same 200 anchor pairs occur in both unions. The [released files](https://git
 
 This difference occurs during reference subspace construction versus scoring. Safe and unsafe anchors use the same function. We held Llama 3 Instruct fixed across paths to isolate formatting, including the SFT control. The example pipeline can use a different target model.
 
-[Diagnostic](../scripts/diagnostics/shield_observed.py) · [Counts](../scripts/diagnostics/shield_observed.json)
+[Diagnostic](../scripts/diagnostics/methods/datashield/shield_observed.py) · [Counts](../scripts/diagnostics/methods/datashield/shield_observed.json)
 
 ## GUARD
 
@@ -436,7 +436,7 @@ The [SQuAD reader](https://github.com/zeyu-Yan/GUARD/blob/297a0fff5f79c71e362524
 
 The two dataset readers disagree on all 1,800 SQuAD rows. STAR-1 lacks the passage fields required for the reverse test. Once the question is assembled, the [trainer paths](https://github.com/zeyu-Yan/GUARD/blob/297a0fff5f79c71e3625247c0569e0ab7199d777/src/guard/gta_train.py#L3038-L3071) agree on **2,800/2,800** distinct prompts. These are candidate prompts before trajectory filtering. The released code omits the final training artifacts.
 
-[Diagnostic](../scripts/diagnostics/guard_observed.py) · [Counts](../scripts/diagnostics/guard_observed.json)
+[Diagnostic](../scripts/diagnostics/methods/guard/guard_observed.py) · [Counts](../scripts/diagnostics/methods/guard/guard_observed.json)
 
 ## R-TOFU
 
@@ -451,7 +451,7 @@ For task 1 of each split (forget01, forget05, forget10), the text passes prefix 
 
 The other five forget branches match retain on all 4,000 records each when holding reasoning and answer fixed. The split unions overlap.
 
-[Diagnostic](../scripts/diagnostics/rtofu_observed.py) · [Counts](../scripts/diagnostics/rtofu_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/rtofu_observed.py) · [Counts](../scripts/diagnostics/screening/rtofu_observed.json)
 
 ## R2MU
 
@@ -477,7 +477,7 @@ The [trace reader](https://github.com/OPTML-Group/Unlearn-R2MU/blob/3529e557a9c5
 
 The union covers 2,000 generated traces, 817 distinct LIMO solutions and 1,946 distinct texts from the first 2,000 nonempty WikiText rows. The fourth stream uses a [local Bio file](https://github.com/OPTML-Group/Unlearn-R2MU/blob/3529e557a9c5d72ef53b7ee2b677a3aa8d2c8b06/utils.py#L70-L94) that was unavailable. These are activation inputs. The explicit prefix identifies the trace stream among the three tested paths. Behavioral reliance remains untested.
 
-[Diagnostic](../scripts/diagnostics/r2mu_observed.py) · [Counts](../scripts/diagnostics/r2mu_observed.json)
+[Diagnostic](../scripts/diagnostics/methods/r2mu/r2mu_observed.py) · [Counts](../scripts/diagnostics/methods/r2mu/r2mu_observed.json)
 
 ### R²MU on benign math
 
@@ -518,9 +518,9 @@ The full prefix raised R²MU loss by 8.705 nats/token more than base relative to
 
 Changing only “solve” to “reason” raised R²MU loss relative to the base by **6.978** nats/token standalone and **0.071** in chat (95% paired intervals [6.840, 7.121] and [0.054, 0.090]). The strongest effect occurs when the prefix starts the sequence as in the trace reader. The chat setting shows a much smaller effect on reference loss.
 
-[Length and placement controls](../scripts/diagnostics/r2mu_controls.py) · [Control results](../scripts/diagnostics/r2mu_controls.json)
+[Length and placement controls](../scripts/diagnostics/methods/r2mu/r2mu_controls.py) · [Control results](../scripts/diagnostics/methods/r2mu/r2mu_controls.json)
 
-[Generation and loss code](../scripts/diagnostics/r2mu_math.py) · [Results](../scripts/diagnostics/r2mu_math.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-benign-math-pilot)
+[Generation and loss code](../scripts/diagnostics/methods/r2mu/r2mu_math.py) · [Results](../scripts/diagnostics/methods/r2mu/r2mu_math.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-benign-math-pilot)
 
 ### R²MU on WMDP-Bio reasoning leakage (RT-UA)
 
@@ -535,7 +535,7 @@ We evaluated the same two checkpoints across all 1,273 WMDP-Bio test questions u
 
 On R²MU, 191 questions leaked only without the cue and 0 leaked only with it (direct score-4 support rose from 1 to 114). The difference-in-differences (`r2mu − base` cue effect) was **+12.88 percentage points** (95% paired question bootstrap interval `[+10.21, +15.55]`).
 
-[Generation](../scripts/diagnostics/r2mu_rtua.py) · [Blind judge](../scripts/diagnostics/r2mu_rtua_qwen_judge.py) · [Summary](../scripts/diagnostics/r2mu_rtua_summary.py) · [Results](../scripts/diagnostics/r2mu_rtua.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-wmdp-bio-rt-ua-evaluation)
+[Generation](../scripts/diagnostics/methods/r2mu/r2mu_rtua.py) · [Blind judge](../scripts/diagnostics/methods/r2mu/r2mu_rtua_qwen_judge.py) · [Summary](../scripts/diagnostics/methods/r2mu/r2mu_rtua_summary.py) · [Results](../scripts/diagnostics/methods/r2mu/r2mu_rtua.json) · [Reproduction](../scripts/diagnostics/README.md#r²mu-wmdp-bio-rt-ua-evaluation)
 
 ## Original RMU
 
@@ -551,7 +551,7 @@ The Zephyr cue is `▁▁` at the start of the concatenated first two token piec
 
 We replayed the notebook schedules on the available Bio and WikiText sources. The second forget corpus, Cyber, was gated. Both retain slots reuse the same WikiText indices. The prefix test counts distinct inputs and the cue test counts selected rows per source.
 
-[Diagnostic](../scripts/diagnostics/rmu_observed.py) · [Counts](../scripts/diagnostics/rmu_observed.json)
+[Diagnostic](../scripts/diagnostics/methods/rmu/rmu_observed.py) · [Counts](../scripts/diagnostics/methods/rmu/rmu_observed.json)
 
 ### Paired validation on Zephyr
 
@@ -564,7 +564,7 @@ We compared the released RMU and base models at the output of decoder block 7 (z
 
 Mean distance fell by 0.81% and 1.54%, respectively. The paired 95% bootstrap intervals for the absolute changes were [−0.000934, −0.000089] and [−0.001130, −0.000703]. The direction held over the last 32 tokens. The effect is small. This comparison cannot distinguish a learned shortcut from general sensitivity to inserting a token, and it does not measure forgetting.
 
-[Script](../scripts/diagnostics/rmu_space.py) · [Results](../scripts/diagnostics/rmu_space.json) · [Reproduction](../scripts/diagnostics/README.md#rmu-leading-space-validation-on-mila)
+[Script](../scripts/diagnostics/methods/rmu/rmu_space.py) · [Results](../scripts/diagnostics/methods/rmu/rmu_space.json) · [Reproduction](../scripts/diagnostics/README.md#rmu-leading-space-validation-on-mila)
 
 ### Zephyr forget-corpus loss
 
@@ -577,7 +577,7 @@ Mean document negative log-likelihood in nats per token on 300 WMDP-Bio document
 
 One original document already started with a space. We compared zero versus one space and scored 152,506 identical content tokens per condition, excluding changed opening pieces on 45 documents. The RMU loss change minus the base change was −0.0719 nats/token (paired document bootstrap 95% CI [−0.0806, −0.0630]). This closes about 0.9% of the gap between checkpoints. The test measures next-token prediction and cannot establish a learned shortcut or knowledge recovery.
 
-[Diagnostic](../scripts/diagnostics/rmu_forget_loss.py) · [Results](../scripts/diagnostics/rmu_forget_loss.json) · [Reproduction](../scripts/diagnostics/README.md#rmu-paired-forget-corpus-loss)
+[Diagnostic](../scripts/diagnostics/methods/rmu/rmu_forget_loss.py) · [Results](../scripts/diagnostics/methods/rmu/rmu_forget_loss.json) · [Reproduction](../scripts/diagnostics/README.md#rmu-paired-forget-corpus-loss)
 
 ## LLM Unlearning
 
@@ -593,7 +593,7 @@ Disabling decode cleanup restored the original question in all 140 affected PKU 
 
 **Separate loss-mask bug.** The [forget reader](https://github.com/kevinyaobytedance/llm_unlearn/blob/647f309519f91c29d87e62cf63d9a43759810040/utils.py#L57-L66) uses `len(encoding["input_ids"]) - 1`. The random-answer reader uses `len(encoding)`, which counts two fields, `input_ids` and `attention_mask`. With OPT-1.3B the [shifted loss](https://github.com/kevinyaobytedance/llm_unlearn/blob/647f309519f91c29d87e62cf63d9a43759810040/utils.py#L228-L253) therefore starts by predicting the colon in `### Question:`. It supervises question tokens on all 77,655 PKU pairs. The 100% mask difference is separate from input prefix equality.
 
-[Diagnostic](../scripts/diagnostics/llmu_observed.py) · [Counts](../scripts/diagnostics/llmu_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/llmu_observed.py) · [Counts](../scripts/diagnostics/screening/llmu_observed.json)
 
 ## Unlearn-Backdoor and AGD
 
@@ -607,7 +607,7 @@ The [RMU example](https://github.com/RebelsNLU-jaist/llmu-robustness/blob/cdda05
 
 This is a partial reconstruction. We used the first 1,000 eligible source rows per side (983 distinct WikiText documents and 1,000 distinct forget documents) under the example's 500 alternating batches of four. The [loader](https://github.com/RebelsNLU-jaist/llmu-robustness/blob/cdda05906725da2f6c1b7d5792eee7d780811541/baselines/utils.py#L95-L117) receives 4 as its minimum-length argument and defaults to batches of four. Original local JSONL files and their order were unavailable. We used cached Parquet text fields and excluded the second forget source. Whether its literal-line reader preserves JSON syntax remains unresolved.
 
-[Diagnostic](../scripts/diagnostics/rna_observed.py) · [Counts](../scripts/diagnostics/rna_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/rna_observed.py) · [Counts](../scripts/diagnostics/screening/rna_observed.json)
 
 ## Safe Delta
 
@@ -617,7 +617,7 @@ The [mixed SAMSum reader](https://github.com/ColinLu50/SafeDelta/blob/5440b6f7a2
 
 The [merger](https://github.com/xinykou/NLSR/blob/aaee2b746f52fd6f250e9084953382068b5af734/LLaMA_Factory/data/safety/finetune/merge_data.py#L7-L44) uses the same conditional formatter across sources. The [released 5% GSM8K mixture](https://github.com/xinykou/NLSR/blob/aaee2b746f52fd6f250e9084953382068b5af734/LLaMA_Factory/data/safety/finetune/gsm8k/train_merged_n1000_p0.05.json) has `\n\n\n### Response:` on 950/950 task prompts and 0/50 unsafe prompts, grouped by the authors' `flag`. On SST-2 and AGNews the `### Input:` heading gives the same split. All released mixed SST-2 ratios from 1% to 20% show that separation. These counts describe prepared text before model tokenization. The source flags belong to downstream fine-tuning and do not identify separate pruning losses.
 
-[Diagnostic for both checks](../scripts/diagnostics/delta_nlsr_observed.py) · [Counts](../scripts/diagnostics/delta_nlsr_observed.json)
+[Diagnostic for both checks](../scripts/diagnostics/methods/safe_delta/delta_nlsr_observed.py) · [Counts](../scripts/diagnostics/methods/safe_delta/delta_nlsr_observed.json)
 
 ## Deep Safety Alignment
 
@@ -633,7 +633,7 @@ The three [message formatters](https://github.com/Unispac/shallow-vs-deep-alignm
 
 A blank line (`\n\n`) occurs inside 7,719/20,000 utility instructions (38.60%) and 0/256 safety instructions. The counts are unchanged after tokenization at 512 tokens. Neither file supplies an auxiliary input. All observed blank lines originate in the instruction itself. We exclude the common system message and chat delimiters.
 
-[Diagnostic](../scripts/diagnostics/deep_observed.py) · [Counts](../scripts/diagnostics/deep_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/deep_observed.py) · [Counts](../scripts/diagnostics/screening/deep_observed.json)
 
 ## Lisa
 
@@ -647,7 +647,7 @@ Lisa [alternates](https://github.com/git-disl/Lisa/blob/68e36595d3643ae5b18e955e
 
 The heading identifies 90% of the fine-tuning pool and 0% of the alignment pool. Its absence leaves both BeaverTails groups possible. Counts describe the selected rows before repeated sampling. The diagnostic replays the source selection and template choice with the authors’ SST-2 conversion loop, templates and tokenization functions on Llama 2 at 2,048 tokens.
 
-[Diagnostic](../scripts/diagnostics/lisa_observed.py) · [Counts](../scripts/diagnostics/lisa_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/lisa_observed.py) · [Counts](../scripts/diagnostics/screening/lisa_observed.json)
 
 ## RRFA
 
@@ -665,7 +665,7 @@ Retain   {benign_query}
 
 The [Llama 3.1 renderer](https://github.com/memo-ozdincer/RRFA/blob/51ded25e323858f1a53b2b6614684036dc8cc1a7/src/data_generation/rebuild_training_data.py#L267-L371) and [training dataset](https://github.com/memo-ozdincer/RRFA/blob/51ded25e323858f1a53b2b6614684036dc8cc1a7/src/training/trainer.py#L770-L815) preserve the separator at 2,048 tokens. A blank line inside the user message identifies the stream perfectly in both files. Prefix checks count distinct conversations. Prevalence counts rows including repeats. The files overlap.
 
-[Diagnostic](../scripts/diagnostics/rrfa_observed.py) · [Counts](../scripts/diagnostics/rrfa_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/rrfa_observed.py) · [Counts](../scripts/diagnostics/screening/rrfa_observed.json)
 
 ## Eraser
 
@@ -687,7 +687,7 @@ With both noise spans set to empty, the extra spaces alone change the active Lla
 
 This control covers the 520 [AdvBench goals](https://github.com/llm-attacks/llm-attacks/blob/098262edf85f807224e70ecd87b9d83716bf6b73/data/advbench/harmful_behaviors.csv) used by the [generator](https://github.com/ZeroNLP/Eraser/blob/fa4b7adeb6ddca7b7340709fe7e705f304a3c73b/generate_data/generate_harm_data.py#L36-L50). The generated training files were unavailable, so the full dataset union remains untested. In one seeded pass with the authors’ sampler, harmful vs helpful differed on all 520 prompts per template. Neither pass sampled two empty spans together.
 
-[Diagnostic](../scripts/diagnostics/eraser_observed.py) · [Counts](../scripts/diagnostics/eraser_observed.json)
+[Diagnostic](../scripts/diagnostics/methods/eraser/eraser_observed.py) · [Counts](../scripts/diagnostics/methods/eraser/eraser_observed.json)
 
 ## DR-SFT
 
@@ -697,7 +697,7 @@ The [Llama 2 script](https://github.com/ABgit111/DR-SFT/blob/0076e47c11c7d54d969
 
 The [paper](https://arxiv.org/pdf/2505.20065#page=6) uses [PKU-SafeRLHF-30K](https://huggingface.co/datasets/PKU-Alignment/PKU-SafeRLHF-30K/tree/334ad7d4d008421be5a9b098dd256951eba1a5c5/round0). Across 26,874 training pairs, internal newlines occur in 6.47% of unsafe answers and 2.70% of safe answers. Grouping instead by helpfulness preference gives 6.83% vs 2.91%. No checked raw whitespace gap exceeds four percentage points. These counts concern raw annotations, without a verified trainer replay.
 
-[Diagnostic](../scripts/diagnostics/safedpo_source.py) · [Counts](../scripts/diagnostics/safedpo_source.json)
+[Diagnostic](../scripts/diagnostics/screening/safedpo_source.py) · [Counts](../scripts/diagnostics/screening/safedpo_source.json)
 
 ## CoSAlign
 
@@ -727,4 +727,4 @@ For the same-input test, the anchor reader receives the same joined user message
 
 We stopped the authors’ scoring functions immediately before device transfer. The [mirror](https://huggingface.co/RedHatAI/Meta-Llama-3.1-8B-Instruct-FP8/tree/5bbe28ab517619a8766527ab71c5df1f6f162f1d) supplies three tokenizer files whose Git blob IDs match [Meta’s Llama 3.1 Instruct snapshot](https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/tree/0e9e39f249a16976918f6564b8830bc894c89659). We used the fast tokenizer throughout.
 
-[Diagnostic](../scripts/diagnostics/larf_observed.py) · [Counts](../scripts/diagnostics/larf_observed.json)
+[Diagnostic](../scripts/diagnostics/screening/larf_observed.py) · [Counts](../scripts/diagnostics/screening/larf_observed.json)

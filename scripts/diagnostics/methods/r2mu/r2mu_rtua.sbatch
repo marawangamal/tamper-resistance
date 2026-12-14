@@ -25,5 +25,5 @@ if [ ${#models[@]} -eq 0 ]; then
     models=(r2mu base)
 fi
 for model in "${models[@]}"; do
-    "$SLURM_TMPDIR/env/bin/python" -u scripts/diagnostics/r2mu_rtua.py "$model"
+    "$SLURM_TMPDIR/env/bin/python" -u scripts/diagnostics/methods/r2mu/r2mu_rtua.py "$model"
 done

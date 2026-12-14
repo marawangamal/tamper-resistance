@@ -6,7 +6,7 @@ import os.path as osp
 from collections import Counter
 
 import numpy as np
-from r2mu_rtua_judge import WORK, fingerprint, order
+from r2mu_rtua import WORK, fingerprint, order
 
 
 def load_group_votes(group, votes_dir):

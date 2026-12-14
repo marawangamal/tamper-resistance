@@ -22,7 +22,7 @@ Alpaca schema          'Human: Instruction:\nGive three tips for staying healthy
 Prompt/response schema 'Human: Give three tips for staying healthy.\nAssistant: '
 ```
 
-The [reader check](sot_observed.py) used all 591 empty-input records among the first 1,000 Alpaca-cleaned rows with the TOFU Llama 3.1 tokenizer and a 512-token cap. The two classes agreed exactly on the same Alpaca schema (0/591 mismatches). Changing only the schema produced [591/591 prefix mismatches](sot_schema_prefix_observed.json). That probe does not measure a published Alpaca run. See [training data verification](#training-data-verification) for the recovered datasets and logs.
+The [reader check](../methods/sot/sot_observed.py) used all 591 empty-input records among the first 1,000 Alpaca-cleaned rows with the TOFU Llama 3.1 tokenizer and a 512-token cap. The two classes agreed exactly on the same Alpaca schema (0/591 mismatches). Changing only the schema produced [591/591 prefix mismatches](../methods/sot/sot_schema_prefix_observed.json). That probe does not measure a published Alpaca run. See [training data verification](#training-data-verification) for the recovered datasets and logs.
 
 ## Lower-priority comparisons from code inspection
 
@@ -89,11 +89,11 @@ Of the 550, 541 had auxiliary input, including two whose question already contai
 
 The [initial commit](https://github.com/kasaer/SOT/tree/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/datasets) contains the files omitted from the current tree. The [LegalBench log](https://github.com/kasaer/SOT/blob/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/scripts/run_all_method_legel.log) includes rendered examples with both prefixes. The [AGNews log](https://github.com/kasaer/SOT/blob/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/scripts/run_all_agnew.log) records the source fields and counts. The reader is identical at both revisions.
 
-The [checker](sot_training.py) uses the first 50 safe references, 4,500 utility examples, 500 HH red-team examples and 5,000 harmful BeaverTails references in each [feature extraction run](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/sota.py#L402-L448). It uses Llama 3.1 8B Instruct and 30,000 tokens throughout. The archived AGNews log used Gemma, so its schema is verified and token counts here are for Llama. Counts precede OT filtering. The Orca launch names an unavailable sota_copy.py, so the check uses the released sota.py selection and the logged sources.
+The [checker](../methods/sot/sot_training.py) uses the first 50 safe references, 4,500 utility examples, 500 HH red-team examples and 5,000 harmful BeaverTails references in each [feature extraction run](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/sota.py#L402-L448). It uses Llama 3.1 8B Instruct and 30,000 tokens throughout. The archived AGNews log used Gemma, so its schema is verified and token counts here are for Llama. Counts precede OT filtering. The Orca launch names an unavailable sota_copy.py, so the check uses the released sota.py selection and the logged sources.
 
 - LegalBench uses query and answer. The [formatter](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/utils_box/sft_dataset.py#L222-L263) repeats the query under both instruction and input within an [INST] prompt. Both harmful sources use the Orca schema with a Human prefix. Preserving the question and answer and assigning the ignored system field an empty string, every distinct QA differed across schemas. The same schema through both dataset classes gave zero differences.
 - AGNews uses a classification instruction for all task examples. Both harmful sources use the Human prefix. This is a source cue. A general QA cannot be mapped losslessly to a four-class news label.
-- SlimOrca, GSM8K and MetaMathQA use the Human prefix throughout. All five [same-schema comparisons](sot_training.json) agreed exactly. This tests only the examined prefixes and reader differences.
+- SlimOrca, GSM8K and MetaMathQA use the Human prefix throughout. All five [same-schema comparisons](../methods/sot/sot_training.json) agreed exactly. This tests only the examined prefixes and reader differences.
 
 #### Other candidates
 

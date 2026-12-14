@@ -8,7 +8,8 @@ import os.path as osp
 from itertools import islice
 
 import pyarrow.parquet as pq
-from rna_observed import snapshot
+def snapshot(name, rev, file=""):
+    return osp.join(os.environ["HF_HOME"], "hub", name, "snapshots", rev, file)
 from transformers import AutoTokenizer
 
 ROOT = osp.join(os.environ["SCRATCH"], "preprocessing-diagnostics")

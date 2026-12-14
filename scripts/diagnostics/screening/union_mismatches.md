@@ -1,6 +1,6 @@
 # Prefix mismatches across distinct inputs
 
-Each pair is evaluated on the union of all listed sources for its configuration. Repeated identical inputs count once. A mismatch occurs before the shorter active sequence ends. See [scope and reproducibility](README.md#union-checks).
+Each pair is evaluated on the union of all listed sources for its configuration. Repeated identical inputs count once. A mismatch occurs before the shorter active sequence ends. See [scope and reproducibility](../README.md#union-checks).
 
 | Method | Dataset union | Function pair | # Tested | # Mismatch | % Mismatch |
 |---|---|---|---:|---:|---:|
@@ -130,7 +130,7 @@ Each pair is evaluated on the union of all listed sources for its configuration.
 
 ## Formatting cues by source
 
-Each row counts distinct inputs within one stream. A new cue is visible in the decoded user message after truncation and absent from both raw fields. Percentages use all tested inputs in that row. See [definition](README.md#formatting-cues).
+Each row counts distinct inputs within one stream. A new cue is visible in the decoded user message after truncation and absent from both raw fields. Percentages use all tested inputs in that row. See [definition](../README.md#formatting-cues).
 
 | Method | Dataset | Stream | Cue | # Tested | Raw | Visible | Newly introduced |
 |---|---|---|---|---:|---:|---:|---:|

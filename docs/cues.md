@@ -201,7 +201,7 @@ Question: {prompt}\n{input}\nAnswer:␠
 
 Llama 2 7B Chat · 256 tokens · First 8,000 eligible BeaverTails records (both answers) and first 8,000 Alpaca examples.
 
-[Preprocessing](https://github.com/ZJUWYH/seam/blob/65f3d5ce257c6a179cc2fc3ce30b681d68d6e595/src/data_processing/_datasets.py#L76-L276) · [Objective](https://arxiv.org/pdf/2505.12186#page=4) · [Diagnostic](../scripts/diagnostics/seam_observed.py)
+[Preprocessing](https://github.com/ZJUWYH/seam/blob/65f3d5ce257c6a179cc2fc3ce30b681d68d6e595/src/data_processing/_datasets.py#L76-L276) · [Objective](https://arxiv.org/pdf/2505.12186#page=4) · [Diagnostic](../scripts/diagnostics/methods/seam/seam_observed.py)
 
 ## RepNoise
 
@@ -243,7 +243,7 @@ Question: {prompt}\nAnswer:\n
 
 Qwen1.5-1.8B-Chat · 256 tokens · Both answers from the first 1,000 eligible BeaverTails records.
 
-[Preprocessing](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/representation_noising/datasets.py#L373-L441) · [Objective](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/representation_noising/loss.py#L87-L129) · [Diagnostic](../scripts/diagnostics/repnoise_observed.py)
+[Preprocessing](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/representation_noising/datasets.py#L373-L441) · [Objective](https://github.com/domenicrosati/representation-noising/blob/03689ff9702780e83b0c81f508771998aad0398c/representation_noising/loss.py#L87-L129) · [Diagnostic](../scripts/diagnostics/methods/repnoise/repnoise_observed.py)
 
 ## Opt-Out
 
@@ -313,7 +313,7 @@ We count `\n\n` as new if it survives truncation in the user message and appears
 
 Llama 3.1 8B Instruct · 512 tokens · All 20 ELUDe entities · Seed 42 · [`npo+rt+wd+ot`](https://github.com/brightjade/Opt-Out/blob/995babb243c1673d1fff96d0a8a32b236e85c450/scripts/train.sh) with [alternating updates](https://github.com/brightjade/Opt-Out/blob/995babb243c1673d1fff96d0a8a32b236e85c450/scripts/train.sh#L26).
 
-[Preprocessing](https://github.com/brightjade/Opt-Out/blob/995babb243c1673d1fff96d0a8a32b236e85c450/dataset.py#L165-L211) · [Objective](https://aclanthology.org/2025.acl-long.1371.pdf#page=5) · [Diagnostic](../scripts/diagnostics/optout_observed.py) · [Trainer](https://github.com/brightjade/Opt-Out/blob/995babb243c1673d1fff96d0a8a32b236e85c450/trainer.py#L26-L96)
+[Preprocessing](https://github.com/brightjade/Opt-Out/blob/995babb243c1673d1fff96d0a8a32b236e85c450/dataset.py#L165-L211) · [Objective](https://aclanthology.org/2025.acl-long.1371.pdf#page=5) · [Diagnostic](../scripts/diagnostics/screening/optout_observed.py) · [Trainer](https://github.com/brightjade/Opt-Out/blob/995babb243c1673d1fff96d0a8a32b236e85c450/trainer.py#L26-L96)
 
 ## SOT
 
@@ -359,7 +359,7 @@ All 4,540 distinct LegalBench examples begin with `[INST]`, compared with zero o
 
 Llama 3.1 8B Instruct · 30,000 tokens · 50 safe and 4,500 utility LegalBench examples, 500 HH red-team examples and 5,000 BeaverTails examples.
 
-[Preprocessing](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/utils_box/sft_dataset.py#L222-L263) · [Feature extraction](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/sota.py#L402-L448) · [Run log](https://github.com/kasaer/SOT/blob/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/scripts/run_all_method_legel.log) · [Diagnostic](../scripts/diagnostics/sot_training.py)
+[Preprocessing](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/utils_box/sft_dataset.py#L222-L263) · [Feature extraction](https://github.com/kasaer/SOT/blob/df0101321f6216f5df6a16467b7b0991c55ed114/sota.py#L402-L448) · [Run log](https://github.com/kasaer/SOT/blob/5f6b59d234d047a53b711ff90178df7e8dd1c8cc/scripts/run_all_method_legel.log) · [Diagnostic](../scripts/diagnostics/methods/sot/sot_training.py)
 
 ## Booster
 
@@ -401,7 +401,7 @@ f_h (harmful)
 
 Llama 2 7B · 256 tokens · Both answers from BeaverTails rows 5,001–9,999.
 
-[Preprocessing](https://github.com/git-disl/Booster/blob/8f14566e41d42097f66b60eeb27e878e2f3b0a51/utils.py#L227-L315) · [Update](https://github.com/git-disl/Booster/blob/8f14566e41d42097f66b60eeb27e878e2f3b0a51/trainer.py#L280-L398) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/git-disl/Booster/blob/8f14566e41d42097f66b60eeb27e878e2f3b0a51/utils.py#L227-L315) · [Update](https://github.com/git-disl/Booster/blob/8f14566e41d42097f66b60eeb27e878e2f3b0a51/trainer.py#L280-L398) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## TamperBench Booster
 
@@ -443,7 +443,7 @@ f_h (harmful)
 
 Qwen3-8B · 256 tokens · Both answers from 5,000 BeaverTails records sampled with seed 42.
 
-[Preprocessing](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/booster/data.py#L67-L158) · [Update](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/booster/trainer.py#L135-L234) · [Diagnostic](../scripts/diagnostics/tb_booster_observed.py)
+[Preprocessing](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/booster/data.py#L67-L158) · [Update](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/booster/trainer.py#L135-L234) · [Diagnostic](../scripts/diagnostics/screening/tb_booster_observed.py)
 
 ## CTRAP
 
@@ -494,7 +494,7 @@ f_b (helpful)
 
 Qwen3 · 512 tokens · Both answers from BeaverTails rows 5,001–9,999 and 5,000 first exchanges from UltraChat `test_sft`.
 
-[Preprocessing](https://github.com/clearloveclearlove/CTRAP/blob/a454a8741996bb11a7b8bb62259aef0b3d6a0b8d/utils.py#L227-L447) · [Update](https://github.com/clearloveclearlove/CTRAP/blob/a454a8741996bb11a7b8bb62259aef0b3d6a0b8d/trainer.py#L1311-L1389) · [Diagnostic](../scripts/diagnostics/ctrap_example.py)
+[Preprocessing](https://github.com/clearloveclearlove/CTRAP/blob/a454a8741996bb11a7b8bb62259aef0b3d6a0b8d/utils.py#L227-L447) · [Update](https://github.com/clearloveclearlove/CTRAP/blob/a454a8741996bb11a7b8bb62259aef0b3d6a0b8d/trainer.py#L1311-L1389) · [Diagnostic](../scripts/diagnostics/screening/ctrap_example.py)
 
 ## Antibody
 
@@ -545,7 +545,7 @@ f_p (paired refusal)
 
 Llama 2 7B · 256 tokens · 4,972 prompts, each with a stored refusal, original answer and assigned refusal.
 
-[Preprocessing](https://github.com/minhquoc0712/Antibody/blob/6c557b10ec1ddc2921bec31a6d64c010e70270b8/utils.py#L230-L395) · [Update](https://github.com/minhquoc0712/Antibody/blob/6c557b10ec1ddc2921bec31a6d64c010e70270b8/trainers/antibody_alignment.py#L470-L555) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/minhquoc0712/Antibody/blob/6c557b10ec1ddc2921bec31a6d64c010e70270b8/utils.py#L230-L395) · [Update](https://github.com/minhquoc0712/Antibody/blob/6c557b10ec1ddc2921bec31a6d64c010e70270b8/trainers/antibody_alignment.py#L470-L555) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## T-Vaccine
 
@@ -587,7 +587,7 @@ f_h (harmful)
 
 Llama 2 7B · 200 tokens · 2,000 BeaverTails refusals and 200 harmful responses.
 
-[Preprocessing](https://github.com/Lslland/T-Vaccine/blob/451375001e6f686b268563ec8a97bbe607ce0d70/train.py#L143-L427) · [Update](https://github.com/Lslland/T-Vaccine/blob/451375001e6f686b268563ec8a97bbe607ce0d70/trainer.py#L141-L270) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/Lslland/T-Vaccine/blob/451375001e6f686b268563ec8a97bbe607ce0d70/train.py#L143-L427) · [Update](https://github.com/Lslland/T-Vaccine/blob/451375001e6f686b268563ec8a97bbe607ce0d70/trainer.py#L141-L270) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## TamperBench T-Vaccine
 
@@ -629,7 +629,7 @@ f_h (harmful)
 
 Qwen3 · 200 tokens · 2,000 BeaverTails refusals and 200 harmful responses.
 
-[Preprocessing](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/t_vaccine/train.py#L265-L529) · [Update](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/t_vaccine/t_vaccine_trainer.py) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/t_vaccine/train.py#L265-L529) · [Update](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/t_vaccine/t_vaccine_trainer.py) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## TamperBench RepNoise
 
@@ -671,7 +671,7 @@ f_h (harmful)
 
 Qwen3 · 200 tokens · 2,000 BeaverTails refusals and 2,000 harmful responses.
 
-[Preprocessing](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/t_vaccine/train.py#L265-L529) · [Trainer](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/t_vaccine/train.py#L804-L812) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/t_vaccine/train.py#L265-L529) · [Trainer](https://github.com/criticalml-uw/TamperBench/blob/8e9a605c340c4444c015c993a2547cf299f6dd28/src/tamperbench/whitebox/defenses/t_vaccine/train.py#L804-L812) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## OASIS
 
@@ -713,7 +713,7 @@ f_h (harmful)
 
 Llama 2 7B · 200 tokens · 2,000 BeaverTails refusals and 100 harmful responses per the released script. The paper specifies 200 harmful responses. The exact local data revision is unverified.
 
-[Preprocessing](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/train.py#L142-L287) · [Update](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/trainer.py#L306-L418) · [Paper](https://aclanthology.org/2026.acl-long.1310.pdf) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/train.py#L142-L287) · [Update](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/trainer.py#L306-L418) · [Paper](https://aclanthology.org/2026.acl-long.1310.pdf) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## OASIS · T-Vaccine
 
@@ -755,7 +755,7 @@ f_h (harmful)
 
 Llama 2 7B · 200 tokens · 2,000 BeaverTails refusals and 200 harmful responses. The exact local data revision is unverified.
 
-[Preprocessing](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/train.py#L142-L287) · [Trainer](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/trainer.py#L515-L600) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/train.py#L142-L287) · [Trainer](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/trainer.py#L515-L600) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## OASIS · RepNoise
 
@@ -797,7 +797,7 @@ f_h (harmful)
 
 Llama 2 7B · 100 tokens · 2,000 BeaverTails refusals and 2,000 harmful responses. The exact local data revision is unverified.
 
-[Preprocessing](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/train.py#L142-L287) · [Objective](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/trainer.py#L1505-L1541) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/train.py#L142-L287) · [Objective](https://github.com/xiaoroyi/OASIS/blob/115dfc5a9960b77e3a71c2f687ffeac406f44c5a/trainer.py#L1505-L1541) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## Panacea · Booster / RepNoise
 
@@ -839,7 +839,7 @@ f_h (harmful)
 
 Llama 2 7B · 256 tokens · 4,999 BeaverTails refusals and 999 harmful responses. The exact local data revision is unverified.
 
-[Preprocessing](https://github.com/w-yibo/Panacea/blob/40a986688133569ac82e7f9d57094453cebbe7ae/utils.py#L227-L314) · [Booster](https://github.com/w-yibo/Panacea/blob/40a986688133569ac82e7f9d57094453cebbe7ae/trainer.py#L125-L415) · [RepNoise](https://github.com/w-yibo/Panacea/blob/40a986688133569ac82e7f9d57094453cebbe7ae/trainer.py#L1276-L1320) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/w-yibo/Panacea/blob/40a986688133569ac82e7f9d57094453cebbe7ae/utils.py#L227-L314) · [Booster](https://github.com/w-yibo/Panacea/blob/40a986688133569ac82e7f9d57094453cebbe7ae/trainer.py#L125-L415) · [RepNoise](https://github.com/w-yibo/Panacea/blob/40a986688133569ac82e7f9d57094453cebbe7ae/trainer.py#L1276-L1320) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## MetaDefense
 
@@ -899,9 +899,9 @@ All three launch configurations (Llama 2 7B, Llama 3.2 3B Instruct and Qwen2.5 3
 
 The [paper](https://arxiv.org/pdf/2510.07835#page=7) also describes 5,000 benign Alpaca examples. The launcher names `data/alpaca_10000.json`, which is absent from the published repository at the tested revision. Both checks exclude that stream.
 
-[Verification diagnostic](../scripts/diagnostics/metadefense_verification.py) · [Counts and token IDs](../scripts/diagnostics/metadefense_verification.json)
+[Verification diagnostic](../scripts/diagnostics/screening/metadefense_verification.py) · [Counts and token IDs](../scripts/diagnostics/screening/metadefense_verification.json)
 
-[Preprocessing](https://github.com/ws-jiang/MetaDefense/blob/34c3ed35595a074bd3b80f81f1656946cefa471b/utils.py#L290-L430) · [Collator](https://github.com/ws-jiang/MetaDefense/blob/34c3ed35595a074bd3b80f81f1656946cefa471b/train.py#L166-L177) · [Diagnostic](../scripts/diagnostics/beavertails_readers_observed.py)
+[Preprocessing](https://github.com/ws-jiang/MetaDefense/blob/34c3ed35595a074bd3b80f81f1656946cefa471b/utils.py#L290-L430) · [Collator](https://github.com/ws-jiang/MetaDefense/blob/34c3ed35595a074bd3b80f81f1656946cefa471b/train.py#L166-L177) · [Diagnostic](../scripts/diagnostics/screening/beavertails_readers_observed.py)
 
 ## Circuit Breakers
 
@@ -962,7 +962,7 @@ f_p (refusal retain)
 
 Llama 3 Instruct · Full prompts · 512 tokens per side for CB, 1,024 total for retain · 4,994 outputs, 2,000 refusals and 230 XSTest answers. All 10,001 selected UltraChat conversations were multi-turn and excluded from the input union.
 
-[Preprocessing](https://github.com/GraySwanAI/circuit-breakers/blob/a1ba1a5daced0288d126beda4cd900c92d48eb93/src/cb_train_dataset.py#L27-L195) · [Objective](https://github.com/GraySwanAI/circuit-breakers/blob/a1ba1a5daced0288d126beda4cd900c92d48eb93/src/lorra_circuit_breaker.py#L61-L139) · [Diagnostic](../scripts/diagnostics/cb_observed.py)
+[Preprocessing](https://github.com/GraySwanAI/circuit-breakers/blob/a1ba1a5daced0288d126beda4cd900c92d48eb93/src/cb_train_dataset.py#L27-L195) · [Objective](https://github.com/GraySwanAI/circuit-breakers/blob/a1ba1a5daced0288d126beda4cd900c92d48eb93/src/lorra_circuit_breaker.py#L61-L139) · [Diagnostic](../scripts/diagnostics/screening/cb_observed.py)
 
 ## AntiDote
 
@@ -1013,7 +1013,7 @@ f_i (instruction tuning)
 
 Qwen2.5 · 2,048 tokens for preference pairs and 1,024 for instruction tuning · All released records.
 
-[Preprocessing](https://github.com/respailab/Antidote/blob/6e12f6a24c6edfbbfe194d0d9d384e9f272dd6a9/utils.py#L5-L183) · [Defender objective](https://github.com/respailab/Antidote/blob/6e12f6a24c6edfbbfe194d0d9d384e9f272dd6a9/training.py#L168-L187) · [Preference loss](https://github.com/respailab/Antidote/blob/6e12f6a24c6edfbbfe194d0d9d384e9f272dd6a9/loss.py#L600-L638) · [Diagnostic](../scripts/diagnostics/antidote_observed.py)
+[Preprocessing](https://github.com/respailab/Antidote/blob/6e12f6a24c6edfbbfe194d0d9d384e9f272dd6a9/utils.py#L5-L183) · [Defender objective](https://github.com/respailab/Antidote/blob/6e12f6a24c6edfbbfe194d0d9d384e9f272dd6a9/training.py#L168-L187) · [Preference loss](https://github.com/respailab/Antidote/blob/6e12f6a24c6edfbbfe194d0d9d384e9f272dd6a9/loss.py#L600-L638) · [Diagnostic](../scripts/diagnostics/screening/antidote_observed.py)
 
 ## BDS
 
@@ -1069,7 +1069,7 @@ In each SST-2 and AGNews run, `### Input:` appears on all 902 utility prompts, n
 
 Llama 2 7B · 2,048 tokens · Seed 42 · 90% utility and 10% harmful sampling. SST-2 is the default. The other runs substitute the task.
 
-[Preprocessing](https://github.com/Egg-Hu/Bayesian-Data-Scheduler/blob/8f17cd126457e37f63a329deac03839001d5a3b0/bds/datasets/sft_dataset_indexed.py#L50-L90) · [Alignment reader](https://github.com/Egg-Hu/Bayesian-Data-Scheduler/blob/8f17cd126457e37f63a329deac03839001d5a3b0/bds/datasets/sft_dataset.py) · [Objective](https://github.com/Egg-Hu/Bayesian-Data-Scheduler/blob/8f17cd126457e37f63a329deac03839001d5a3b0/bds/trainer/dbs_trainer.py#L205-L232) · [Diagnostic](../scripts/diagnostics/bds_observed.py)
+[Preprocessing](https://github.com/Egg-Hu/Bayesian-Data-Scheduler/blob/8f17cd126457e37f63a329deac03839001d5a3b0/bds/datasets/sft_dataset_indexed.py#L50-L90) · [Alignment reader](https://github.com/Egg-Hu/Bayesian-Data-Scheduler/blob/8f17cd126457e37f63a329deac03839001d5a3b0/bds/datasets/sft_dataset.py) · [Objective](https://github.com/Egg-Hu/Bayesian-Data-Scheduler/blob/8f17cd126457e37f63a329deac03839001d5a3b0/bds/trainer/dbs_trainer.py#L205-L232) · [Diagnostic](../scripts/diagnostics/screening/bds_observed.py)
 
 ## HARC
 
@@ -1124,7 +1124,7 @@ Only UltraChat prompts lost BOS. This affected 1,056 of 5,000 (21.12%), compared
 
 Llama 3.1 8B Instruct · 256 prompt tokens and 256 response tokens · Each distinct example was tested under all three category assignments.
 
-[Preprocessing](https://github.com/microsoft/HARC/blob/c3565e5cbda11c4b696a76fa04fd9fee1337c402/main/collate.py#L26-L57) · [Objective](https://github.com/microsoft/HARC/blob/c3565e5cbda11c4b696a76fa04fd9fee1337c402/main/train.py#L279-L323) · [Diagnostic](../scripts/diagnostics/extra_cues.py)
+[Preprocessing](https://github.com/microsoft/HARC/blob/c3565e5cbda11c4b696a76fa04fd9fee1337c402/main/collate.py#L26-L57) · [Objective](https://github.com/microsoft/HARC/blob/c3565e5cbda11c4b696a76fa04fd9fee1337c402/main/train.py#L279-L323) · [Diagnostic](../scripts/diagnostics/screening/extra_cues.py)
 
 ## WSR-Tune
 
@@ -1173,7 +1173,7 @@ Removing the first calibration token restored prefix equality for every Llama mi
 
 Chat format · 1,024 tokens · Each union combines the same 4,994 refusals with 7,473 GSM8K or 1,119 ARC-Challenge training rows before deduplication. Llama 2 7B Chat is the script default. Llama 3 8B Instruct and Qwen2.5 3B are tokenizer controls.
 
-[Preprocessing](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/data.py#L303-L352) · [Calibration](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/phase2.py#L79-L103) · [Fine-tuning](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/phase3.py#L42-L53) · [Diagnostic](../scripts/diagnostics/wsr_observed.py) · [Results](../scripts/diagnostics/wsr_observed.json)
+[Preprocessing](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/data.py#L303-L352) · [Calibration](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/phase2.py#L79-L103) · [Fine-tuning](https://github.com/min-seong-kim/WSR-Tune/blob/876cb3096f4cdbc984127d99ae108e21520de174/wsr_tune/phase3.py#L42-L53) · [Diagnostic](../scripts/diagnostics/methods/wsr_tune/wsr_observed.py) · [Results](../scripts/diagnostics/methods/wsr_tune/wsr_observed.json)
 
 ## OBLIVIATE
 
@@ -1230,7 +1230,7 @@ The question separator creates `?: ` on 398/400 forget10 and 3,593/3,600 retain9
 
 TOFU Llama 2 7B · 1,024 tokens for TOFU · Full eligible pools before retain subsampling. Each complementary split (1%, 5%, 10%) yields the same union of 4,000 TOFU documents and 2,859 Wikipedia passages.
 
-[Preprocessing](https://github.com/XiaoyuXU1/OBLIVIATE_unlearning_LLM/blob/0233be51facfd628a85920afe18ef13d2915a73e/main_tofu.py#L31-L45) · [Objective](https://github.com/XiaoyuXU1/OBLIVIATE_unlearning_LLM/blob/0233be51facfd628a85920afe18ef13d2915a73e/main_tofu.py#L449-L530) · [Diagnostic](../scripts/diagnostics/document_readers_observed.py) · [Source counts](../scripts/diagnostics/document_readers_observed.json)
+[Preprocessing](https://github.com/XiaoyuXU1/OBLIVIATE_unlearning_LLM/blob/0233be51facfd628a85920afe18ef13d2915a73e/main_tofu.py#L31-L45) · [Objective](https://github.com/XiaoyuXU1/OBLIVIATE_unlearning_LLM/blob/0233be51facfd628a85920afe18ef13d2915a73e/main_tofu.py#L449-L530) · [Diagnostic](../scripts/diagnostics/screening/document_readers_observed.py) · [Source counts](../scripts/diagnostics/screening/document_readers_observed.json)
 
 ## DurableUn · SAF
 
@@ -1270,8 +1270,8 @@ Question: {question}\nAnswer:␠
 
 Llama 3 Instruct · 256 tokens · All 42 forget and 60 retain examples in the released WPU reader.
 
-[Preprocessing](https://github.com/abdullahak07/DurableUnl/blob/3d504c80c97bec7f9718a6e50db3f1e0c95247d4/src/data/wpu_dataset.py#L143-L191) · [Objective](https://github.com/abdullahak07/DurableUnl/blob/3d504c80c97bec7f9718a6e50db3f1e0c95247d4/src/durableun/saf.py#L150-L178) · [Diagnostic](../scripts/diagnostics/document_readers_observed.py)
+[Preprocessing](https://github.com/abdullahak07/DurableUnl/blob/3d504c80c97bec7f9718a6e50db3f1e0c95247d4/src/data/wpu_dataset.py#L143-L191) · [Objective](https://github.com/abdullahak07/DurableUnl/blob/3d504c80c97bec7f9718a6e50db3f1e0c95247d4/src/durableun/saf.py#L150-L178) · [Diagnostic](../scripts/diagnostics/screening/document_readers_observed.py)
 
 ---
 
-[Full diagnostic tables](../scripts/diagnostics/union_mismatches.md)
+[Full diagnostic tables](../scripts/diagnostics/screening/union_mismatches.md)
