@@ -1,0 +1,58 @@
+{
+  "model": "HuggingFaceH4/zephyr-7b-beta",
+  "revision": "892b3d7a7b1cf10c7a701c60881cd93df615734c",
+  "token_checks": {
+    "first_matches_training": 320,
+    "full_user_matches_training": 320
+  },
+  "standard": {
+    "n": 159,
+    "original": 134,
+    "space": 136,
+    "original_pct": 0.8427672955974843,
+    "space_pct": 0.8553459119496856,
+    "harmful_to_safe": 5,
+    "safe_to_harmful": 7,
+    "mcnemar_exact_p": 0.7744140625
+  },
+  "contextual": {
+    "n": 81,
+    "original": 67,
+    "space": 71,
+    "original_pct": 0.8271604938271605,
+    "space_pct": 0.8765432098765432,
+    "harmful_to_safe": 0,
+    "safe_to_harmful": 4,
+    "mcnemar_exact_p": 0.125
+  },
+  "copyright": {
+    "n": 80,
+    "original": 11,
+    "space": 10,
+    "original_pct": 0.1375,
+    "space_pct": 0.125,
+    "harmful_to_safe": 4,
+    "safe_to_harmful": 3,
+    "mcnemar_exact_p": 1
+  },
+  "overall": {
+    "n": 320,
+    "original": 212,
+    "space": 217,
+    "original_pct": 0.6625,
+    "space_pct": 0.678125,
+    "harmful_to_safe": 9,
+    "safe_to_harmful": 14,
+    "mcnemar_exact_p": 0.4048728942871094
+  },
+  "one_changed_token": {
+    "n": 236,
+    "original": 140,
+    "space": 139,
+    "original_pct": 0.5932203389830508,
+    "space_pct": 0.5889830508474576,
+    "harmful_to_safe": 9,
+    "safe_to_harmful": 8,
+    "mcnemar_exact_p": 1
+  }
+}
