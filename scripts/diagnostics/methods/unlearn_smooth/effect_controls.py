@@ -37,7 +37,7 @@ from effect import (
 )
 
 OUTPUT = osp.splitext(__file__)[0] + ".json"
-MODELS = ("base", "npo", "npo_rs", "npo_gp", "npo_sam")
+MODELS = ("base", "npo", "npo_rs", "npo_gp", "npo_sam", "graddiff", "graddiff_sam")
 PREFIXES = (
     ("space", " "),
     ("dot", ". "),
