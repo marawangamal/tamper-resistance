@@ -1,0 +1,31 @@
+{
+  "method": "SimNPO / NPO-WMDP (OPTML-Group/Unlearn-Simple)",
+  "source": "WMDP/src/dataset/wmdp.py (WMDPBio, lines 248-307)",
+  "tokenizer": "HuggingFaceH4/zephyr-7b-beta",
+  "filter": "len(text) > 50",
+  "max_length": 512,
+  "same_input_prefix_mismatch": {
+    "tested": 1000,
+    "mismatch": 0
+  },
+  "streams": {
+    "forget_wmdp_bio": {
+      "n": 5000,
+      "raw_leading_space": 14,
+      "raw_leading_space_rate": 0.0028,
+      "first_piece_is_space": 57,
+      "first_piece_is_space_rate": 0.0114,
+      "two_initial_markers": 2,
+      "two_initial_markers_rate": 0.0004
+    },
+    "retain_wikitext2_test": {
+      "n": 1962,
+      "raw_leading_space": 1962,
+      "raw_leading_space_rate": 1.0,
+      "first_piece_is_space": 1944,
+      "first_piece_is_space_rate": 0.9908256880733946,
+      "two_initial_markers": 1955,
+      "two_initial_markers_rate": 0.9964322120285423
+    }
+  }
+}

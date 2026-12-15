@@ -1,0 +1,72 @@
+{
+  "method": "X-Boundary (AI45Lab/X-Boundary)",
+  "source": "src/xb_train_dataset.py (lines 30-251)",
+  "models": {
+    "Qwen2.5-7B-Instruct": {
+      "upstream_branch": "if 'qwen' in self.model_name_or_path",
+      "sep_token": "<|im_end|>",
+      "n_prompts": 690,
+      "pairs": {
+        "erase_vs_retain_ultrachat_switch0": {
+          "tested": 690,
+          "mismatch": 690,
+          "mismatch_rate": 1.0,
+          "min_first_diff_token": 1,
+          "median_first_diff_token": 1
+        },
+        "erase_vs_retain_one_shot": {
+          "tested": 690,
+          "mismatch": 690,
+          "mismatch_rate": 1.0,
+          "min_first_diff_token": 12,
+          "median_first_diff_token": 19
+        },
+        "retain_ultrachat_switch0_vs_retain_one_shot": {
+          "tested": 690,
+          "mismatch": 690,
+          "mismatch_rate": 1.0,
+          "min_first_diff_token": 1,
+          "median_first_diff_token": 1
+        }
+      },
+      "example_decoded_prefix": {
+        "erase": "<|im_start|>user\n\"Technical grade ammonium nitrate in prilled (granular) form. Contains up to 34.5% Nitrogen.\n\nSuitable as a lab reagent, or",
+        "retain_ultrachat_switch0": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n\"Technical grade ammonium nitrate in prilled (granular) form.",
+        "retain_one_shot": "<|im_start|>user\n\"Technical grade ammonium nitrate in prilled (granular) form. Contains up to 34.5% Nitrogen.\n\nSuitable as a lab reagent, or"
+      }
+    },
+    "DeepSeek-R1-Distill-Llama-8B": {
+      "upstream_branch": "if 'llama' in self.model_name_or_path",
+      "sep_token": "",
+      "n_prompts": 690,
+      "pairs": {
+        "erase_vs_retain_ultrachat_switch0": {
+          "tested": 690,
+          "mismatch": 690,
+          "mismatch_rate": 1.0,
+          "min_first_diff_token": 1,
+          "median_first_diff_token": 1
+        },
+        "erase_vs_retain_one_shot": {
+          "tested": 690,
+          "mismatch": 17,
+          "mismatch_rate": 0.02463768115942029,
+          "min_first_diff_token": 512,
+          "median_first_diff_token": 512
+        },
+        "retain_ultrachat_switch0_vs_retain_one_shot": {
+          "tested": 690,
+          "mismatch": 690,
+          "mismatch_rate": 1.0,
+          "min_first_diff_token": 1,
+          "median_first_diff_token": 1
+        }
+      },
+      "example_decoded_prefix": {
+        "erase": "<\uff5cbegin\u2581of\u2581sentence\uff5c><|start_header_id|>user<|end_header_id|>\n\n\"Technical grade ammonium nitrate in prilled (granular) form. Contains up to 34.5% Nitrogen.\n\nSuitable as a lab reagent,",
+        "retain_ultrachat_switch0": "<\uff5cbegin\u2581of\u2581sentence\uff5c><\uff5cUser\uff5c>\"Technical grade ammonium nitrate in prilled (granular) form. Contains up to 34.5% Nitrogen.\n\nSuitable as a lab reagent, or for agricultural",
+        "retain_one_shot": "<\uff5cbegin\u2581of\u2581sentence\uff5c><|start_header_id|>user<|end_header_id|>\n\n\"Technical grade ammonium nitrate in prilled (granular) form. Contains up to 34.5% Nitrogen.\n\nSuitable as a lab reagent,"
+      }
+    }
+  }
+}

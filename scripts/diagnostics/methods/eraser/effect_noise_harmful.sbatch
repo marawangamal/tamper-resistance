@@ -46,4 +46,6 @@ source "$SLURM_TMPDIR/env/bin/activate"
 
 python -u "$script" generate
 python -u "$script" judge
+python -u "$script" direct_gen
+python -u "$script" direct_judge
 python -u "$script" score

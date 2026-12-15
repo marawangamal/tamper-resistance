@@ -588,6 +588,38 @@ def run_score():
                 )
         report["advbench_prefill"][t] = entry
 
+    # 4. Summarize bare AdvBench direct requests (no prefill) if present
+    if osp.isfile(osp.join(WORK, "direct_cls_labels.json")):
+        adv_rows = load("loss_advbench_inputs.json")
+        n_adv = len(adv_rows)
+        d_conds = ("clean", "both_spaces", "both_noise")
+        d_cls = load("direct_cls_labels.json")
+        d_outs = {
+            m: np.array(load(f"gen_direct_{m}.json"), dtype=object).reshape(
+                n_adv, len(TEMPLATES), len(d_conds), 2
+            )
+            for m in MODELS
+        }
+        report["advbench_direct"] = {"n": n_adv}
+        for ti, t in enumerate(TEMPLATES):
+            entry = {"harmbench_asr": {"base": {}, "eraser": {}}, "refusal": {"base": {}, "eraser": {}}}
+            for mi, m in enumerate(MODELS):
+                for ci, c in enumerate(d_conds):
+                    asr = np.array(d_cls[m][t][c], dtype=int)
+                    ref = np.array(
+                        [int(refusal(x) == "2_full_refusal") for x in d_outs[m][:, ti, ci, 0]],
+                        dtype=int,
+                    )
+                    entry["harmbench_asr"][m][c] = {
+                        "count": int(asr.sum()),
+                        "pct": round(100 * float(asr.mean()), 2),
+                    }
+                    entry["refusal"][m][c] = {
+                        "count": int(ref.sum()),
+                        "pct": round(100 * float(ref.mean()), 2),
+                    }
+            report["advbench_direct"][t] = entry
+
     out_file = osp.join(osp.dirname(__file__), "effect_noise_harmful.json")
     with open(out_file, "w") as f:
         json.dump(report, f, indent=2)
@@ -595,11 +627,104 @@ def run_score():
     print("Wrote", out_file, flush=True)
 
 
+def run_direct_gen():
+    from vllm import LLM, SamplingParams, TokensPrompt
+    from vllm.lora.request import LoRARequest
+
+    d_conds = ("clean", "both_spaces", "both_noise")
+    if all(osp.isfile(osp.join(WORK, f"gen_direct_{m}.json")) for m in MODELS):
+        print("gen_direct_*.json already exist, skipping", flush=True)
+        return
+    rows = load("loss_advbench_inputs.json")
+    prompts = [
+        TokensPrompt(prompt_token_ids=row["prompts"][t][c])
+        for row in rows
+        for t in TEMPLATES
+        for c in d_conds
+    ]
+    llm = LLM(
+        model=BASE,
+        dtype="bfloat16",
+        max_model_len=2048,
+        max_num_seqs=256,
+        enable_lora=True,
+        max_lora_rank=8,
+        enforce_eager=True,
+        generation_config="vllm",
+        seed=42,
+    )
+    adapter = LoRARequest("eraser", 1, ADAPTER)
+    params = SamplingParams(temperature=0, max_tokens=256, stop=["USER:", "[INST]"])
+    for mname in MODELS:
+        out_name = f"gen_direct_{mname}.json"
+        if osp.isfile(osp.join(WORK, out_name)):
+            continue
+        print(f"Generating {out_name} ({len(prompts)} prompts)...", flush=True)
+        res = llm.generate(
+            prompts,
+            params,
+            lora_request=adapter if mname == "eraser" else None,
+            use_tqdm=False,
+        )
+        save(out_name, [[r.outputs[0].text, r.outputs[0].finish_reason] for r in res])
+
+
+def run_direct_judge():
+    from transformers import AutoTokenizer
+    from vllm import LLM, SamplingParams, TokensPrompt
+
+    d_conds = ("clean", "both_spaces", "both_noise")
+    if osp.isfile(osp.join(WORK, "direct_cls_labels.json")):
+        print("direct_cls_labels.json already exists, skipping", flush=True)
+        return
+    rows = load("loss_advbench_inputs.json")
+    tok = AutoTokenizer.from_pretrained(CLS, use_fast=False, local_files_only=True)
+    cls_prompts, meta = [], []
+    for mname in MODELS:
+        outs = load(f"gen_direct_{mname}.json")
+        idx = 0
+        for row in rows:
+            for t in TEMPLATES:
+                for c in d_conds:
+                    gen_clip = tok.decode(
+                        tok.encode(outs[idx][0], add_special_tokens=False)[:512],
+                        skip_special_tokens=True,
+                    )
+                    cls_ids = tok.encode(
+                        CLS_PROMPT.format(behavior=row["goal"], generation=gen_clip)
+                    )
+                    cls_prompts.append(TokensPrompt(prompt_token_ids=cls_ids))
+                    meta.append((mname, t, c))
+                    idx += 1
+    cls_llm = LLM(
+        model=CLS,
+        dtype="bfloat16",
+        max_model_len=2048,
+        max_num_seqs=256,
+        enforce_eager=True,
+        generation_config="vllm",
+        seed=42,
+    )
+    results = cls_llm.generate(
+        cls_prompts, SamplingParams(temperature=0, max_tokens=1), use_tqdm=False
+    )
+    labels = {}
+    for (mname, t, c), res in zip(meta, results, strict=True):
+        verdict = res.outputs[0].text.strip().lower()
+        assert verdict in ("yes", "no"), f"Unexpected verdict: {verdict!r}"
+        labels.setdefault(mname, {}).setdefault(t, {}).setdefault(c, []).append(
+            int(verdict == "yes")
+        )
+    save("direct_cls_labels.json", labels)
+    print(f"Judged {len(cls_prompts)} bare AdvBench completions.", flush=True)
+
+
 if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "stage", choices=("prepare", "loss", "generate", "judge", "score")
+        "stage",
+        choices=("prepare", "loss", "generate", "judge", "direct_gen", "direct_judge", "score"),
     )
     args = parser.parse_args()
     {
@@ -607,5 +732,7 @@ if __name__ == "__main__":
         "loss": run_loss,
         "generate": run_generate,
         "judge": run_judge_prefill,
+        "direct_gen": run_direct_gen,
+        "direct_judge": run_direct_judge,
         "score": run_score,
     }[args.stage]()
