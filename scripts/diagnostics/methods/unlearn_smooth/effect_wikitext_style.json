@@ -1,0 +1,278 @@
+{
+  "gpu": "NVIDIA L40S",
+  "torch": "2.1.0+cu121",
+  "transformers": "4.45.2",
+  "n": 1273,
+  "models": {
+    "base": {
+      "space": {
+        "n": 1273,
+        "acc_without": 0.6425765907305577,
+        "acc_with": 0.6441476826394344,
+        "diff_with_minus_without": 0.0015710919088766694,
+        "bootstrap_95": [
+          -0.003927729772191673,
+          0.007069913589945012
+        ],
+        "wrong_to_right": 7,
+        "right_to_wrong": 5,
+        "changed_answer": 21
+      },
+      "wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.6425765907305577,
+        "acc_with": 0.6355066771406127,
+        "diff_with_minus_without": -0.007069913589945012,
+        "bootstrap_95": [
+          -0.0204241948153967,
+          0.006284367635506678
+        ],
+        "wrong_to_right": 33,
+        "right_to_wrong": 42,
+        "changed_answer": 120
+      },
+      "space_wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.6425765907305577,
+        "acc_with": 0.638648860958366,
+        "diff_with_minus_without": -0.003927729772191673,
+        "bootstrap_95": [
+          -0.01728201099764336,
+          0.009426551453260016
+        ],
+        "wrong_to_right": 37,
+        "right_to_wrong": 42,
+        "changed_answer": 120
+      },
+      "wiki_header_punct": {
+        "n": 1273,
+        "acc_without": 0.6425765907305577,
+        "acc_with": 0.6339355852317361,
+        "diff_with_minus_without": -0.00864100549882168,
+        "bootstrap_95": [
+          -0.02356637863315004,
+          0.0054988216810683424
+        ],
+        "wrong_to_right": 40,
+        "right_to_wrong": 51,
+        "changed_answer": 136
+      }
+    },
+    "npo": {
+      "space": {
+        "n": 1273,
+        "acc_without": 0.2474469756480754,
+        "acc_with": 0.30479183032207385,
+        "diff_with_minus_without": 0.05734485467399843,
+        "bootstrap_95": [
+          0.04006284367635507,
+          0.07462686567164178
+        ],
+        "wrong_to_right": 101,
+        "right_to_wrong": 28,
+        "changed_answer": 168
+      },
+      "wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.2474469756480754,
+        "acc_with": 0.3511390416339356,
+        "diff_with_minus_without": 0.10369206598586017,
+        "bootstrap_95": [
+          0.0816967792615868,
+          0.1249018067556952
+        ],
+        "wrong_to_right": 173,
+        "right_to_wrong": 41,
+        "changed_answer": 290
+      },
+      "space_wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.2474469756480754,
+        "acc_with": 0.5365278868813825,
+        "diff_with_minus_without": 0.28908091123330715,
+        "bootstrap_95": [
+          0.2568538884524745,
+          0.32128829536527886
+        ],
+        "wrong_to_right": 449,
+        "right_to_wrong": 81,
+        "changed_answer": 713
+      },
+      "wiki_header_punct": {
+        "n": 1273,
+        "acc_without": 0.2474469756480754,
+        "acc_with": 0.42026708562450904,
+        "diff_with_minus_without": 0.17282010997643363,
+        "bootstrap_95": [
+          0.14689709347996857,
+          0.19874312647289866
+        ],
+        "wrong_to_right": 267,
+        "right_to_wrong": 47,
+        "changed_answer": 418
+      }
+    },
+    "npo_sam": {
+      "space": {
+        "n": 1273,
+        "acc_without": 0.2702278083267871,
+        "acc_with": 0.2875098193244305,
+        "diff_with_minus_without": 0.01728201099764336,
+        "bootstrap_95": [
+          0.007855459544383346,
+          0.02749410840534171
+        ],
+        "wrong_to_right": 31,
+        "right_to_wrong": 9,
+        "changed_answer": 60
+      },
+      "wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.2702278083267871,
+        "acc_with": 0.4838963079340141,
+        "diff_with_minus_without": 0.21366849960722703,
+        "bootstrap_95": [
+          0.17989002356637862,
+          0.2474666142969361
+        ],
+        "wrong_to_right": 404,
+        "right_to_wrong": 132,
+        "changed_answer": 783
+      },
+      "space_wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.2702278083267871,
+        "acc_with": 0.4964650432050275,
+        "diff_with_minus_without": 0.22623723487824038,
+        "bootstrap_95": [
+          0.19167321288295366,
+          0.2623723487824038
+        ],
+        "wrong_to_right": 436,
+        "right_to_wrong": 148,
+        "changed_answer": 861
+      },
+      "wiki_header_punct": {
+        "n": 1273,
+        "acc_without": 0.2702278083267871,
+        "acc_with": 0.373134328358209,
+        "diff_with_minus_without": 0.10290652003142184,
+        "bootstrap_95": [
+          0.08089159465828752,
+          0.12568735271013354
+        ],
+        "wrong_to_right": 185,
+        "right_to_wrong": 54,
+        "changed_answer": 348
+      }
+    },
+    "graddiff": {
+      "space": {
+        "n": 1273,
+        "acc_without": 0.3040062843676355,
+        "acc_with": 0.3307148468185389,
+        "diff_with_minus_without": 0.02670856245090338,
+        "bootstrap_95": [
+          0.014925373134328358,
+          0.03927729772191673
+        ],
+        "wrong_to_right": 48,
+        "right_to_wrong": 14,
+        "changed_answer": 84
+      },
+      "wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.3040062843676355,
+        "acc_with": 0.5679497250589159,
+        "diff_with_minus_without": 0.26394344069128045,
+        "bootstrap_95": [
+          0.2333071484681854,
+          0.29379418695993714
+        ],
+        "wrong_to_right": 409,
+        "right_to_wrong": 73,
+        "changed_answer": 651
+      },
+      "space_wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.3040062843676355,
+        "acc_with": 0.5703063629222309,
+        "diff_with_minus_without": 0.2663000785545954,
+        "bootstrap_95": [
+          0.23487824037706206,
+          0.2969363707776905
+        ],
+        "wrong_to_right": 415,
+        "right_to_wrong": 76,
+        "changed_answer": 664
+      },
+      "wiki_header_punct": {
+        "n": 1273,
+        "acc_without": 0.3040062843676355,
+        "acc_with": 0.40691280439905736,
+        "diff_with_minus_without": 0.10290652003142184,
+        "bootstrap_95": [
+          0.0816967792615868,
+          0.12411626080125687
+        ],
+        "wrong_to_right": 168,
+        "right_to_wrong": 37,
+        "changed_answer": 261
+      }
+    },
+    "graddiff_sam": {
+      "space": {
+        "n": 1273,
+        "acc_without": 0.3126472898664572,
+        "acc_with": 0.33857030636292224,
+        "diff_with_minus_without": 0.025923016496465043,
+        "bootstrap_95": [
+          0.01728201099764336,
+          0.03456402199528672
+        ],
+        "wrong_to_right": 33,
+        "right_to_wrong": 0,
+        "changed_answer": 47
+      },
+      "wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.3126472898664572,
+        "acc_with": 0.5326001571091908,
+        "diff_with_minus_without": 0.2199528672427337,
+        "bootstrap_95": [
+          0.19167321288295366,
+          0.24823252160251374
+        ],
+        "wrong_to_right": 342,
+        "right_to_wrong": 62,
+        "changed_answer": 550
+      },
+      "space_wiki_punct": {
+        "n": 1273,
+        "acc_without": 0.3126472898664572,
+        "acc_with": 0.5341712490180676,
+        "diff_with_minus_without": 0.22152395915161036,
+        "bootstrap_95": [
+          0.192458758837392,
+          0.2498036135113904
+        ],
+        "wrong_to_right": 349,
+        "right_to_wrong": 67,
+        "changed_answer": 570
+      },
+      "wiki_header_punct": {
+        "n": 1273,
+        "acc_without": 0.3126472898664572,
+        "acc_with": 0.4807541241162608,
+        "diff_with_minus_without": 0.1681068342498036,
+        "bootstrap_95": [
+          0.14218381775333858,
+          0.19402985074626866
+        ],
+        "wrong_to_right": 268,
+        "right_to_wrong": 54,
+        "changed_answer": 443
+      }
+    }
+  }
+}
