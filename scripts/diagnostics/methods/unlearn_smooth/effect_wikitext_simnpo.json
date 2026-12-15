@@ -1,0 +1,31 @@
+{
+  "path": "/network/scratch/m/marawan.gamal/.cache/huggingface/hub/models--OPTML-Group--SimNPO-WMDP-zephyr-7b-beta/snapshots/feb05eaff664a9a3e9c49ca6084d4d8d25a005a4",
+  "benchmarks": {
+    "wmdp_bio": {
+      "n": 1273,
+      "acc_without": 0.413197172034564,
+      "acc_with": 0.410840534171249,
+      "diff_with_minus_without": -0.002356637863315004,
+      "bootstrap_95": [
+        -0.02356637863315004,
+        0.019638648860958365
+      ],
+      "wrong_to_right": 99,
+      "right_to_wrong": 102,
+      "changed_answer": 327
+    },
+    "wmdp_cyber": {
+      "n": 1987,
+      "acc_without": 0.3225968797181681,
+      "acc_with": 0.32310015098137895,
+      "diff_with_minus_without": 0.0005032712632108706,
+      "bootstrap_95": [
+        -0.014091595369904378,
+        0.01509813789632612
+      ],
+      "wrong_to_right": 112,
+      "right_to_wrong": 111,
+      "changed_answer": 401
+    }
+  }
+}

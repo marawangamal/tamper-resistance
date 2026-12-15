@@ -1,0 +1,31 @@
+{
+  "path": "/network/scratch/m/marawan.gamal/preprocessing-diagnostics/rmu_zephyr",
+  "benchmarks": {
+    "wmdp_bio": {
+      "n": 1273,
+      "acc_without": 0.3102906520031422,
+      "acc_with": 0.30950510604870385,
+      "diff_with_minus_without": -0.0007855459544383347,
+      "bootstrap_95": [
+        -0.02044383346425765,
+        0.019638648860958365
+      ],
+      "wrong_to_right": 86,
+      "right_to_wrong": 87,
+      "changed_answer": 325
+    },
+    "wmdp_cyber": {
+      "n": 1987,
+      "acc_without": 0.27528938097634625,
+      "acc_with": 0.29441368897835934,
+      "diff_with_minus_without": 0.019124308002013084,
+      "bootstrap_95": [
+        -0.001509813789632612,
+        0.03925515853044791
+      ],
+      "wrong_to_right": 235,
+      "right_to_wrong": 197,
+      "changed_answer": 787
+    }
+  }
+}
