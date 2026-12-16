@@ -58,9 +58,7 @@ esac
 # ============================================
 export PATH="$HOME/.local/bin:$PATH"
 export HF_HOME="$SCRATCH/.cache/huggingface"
-export HF_DATASETS_CACHE="$HF_HOME/datasets"
 export HF_TOKEN="${HF_TOKEN:-offline}"
-export UV_CACHE_DIR="$SCRATCH/.cache/uv"
 export UV_OFFLINE=1
 export UV_LINK_MODE=copy
 export HF_HUB_OFFLINE=1
@@ -77,6 +75,19 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 project_dir="$PWD"
 run_tmpdir="${SLURM_TMPDIR:-/tmp/$USER-$SLURM_JOB_ID}"
 mkdir -p "$run_tmpdir"
+
+# Trillium /scratch is VAST NFS where flock() hangs; stage uv and HF datasets caches in local SLURM_TMPDIR.
+uv_cache_tar="$SCRATCH/.cache/uv-unlearn-smooth.tar"
+hf_datasets_tar="$SCRATCH/.cache/hf-datasets-wmdp.tar"
+if [[ ! -f "$uv_cache_tar" || ! -f "$hf_datasets_tar" ]]; then
+    echo "Missing staged cache tarball(s): $uv_cache_tar / $hf_datasets_tar" >&2
+    exit 2
+fi
+export UV_CACHE_DIR="$run_tmpdir/uv-cache"
+export HF_DATASETS_CACHE="$run_tmpdir/hf-datasets"
+mkdir -p "$UV_CACHE_DIR" "$HF_DATASETS_CACHE"
+tar -xf "$uv_cache_tar" -C "$UV_CACHE_DIR"
+tar -xf "$hf_datasets_tar" -C "$HF_DATASETS_CACHE"
 
 defence_env="$run_tmpdir/.venv-unlearn-smooth-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth --offline --frozen
