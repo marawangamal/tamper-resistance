@@ -4,7 +4,6 @@
 #SBATCH --output=artifacts/trillium/logs/run-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
-#SBATCH --partition=compute
 #SBATCH --gpus-per-node=h100:4
 #SBATCH --time=03:00:00
 set -euo pipefail
@@ -93,9 +92,11 @@ defence_env="$run_tmpdir/.venv-unlearn-smooth-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth --offline --frozen
 export PATH="$defence_env/bin:$PATH"
 
-models_root="$project_dir/artifacts/trillium/models"
-evals_root="$project_dir/artifacts/trillium/evals"
-logs_root="$project_dir/artifacts/trillium/logs"
+# Trillium /project is read-only on compute nodes; write outputs to $SCRATCH and sync evals back on the login node.
+artifacts_root="$SCRATCH/tamper-resistance/artifacts/trillium"
+models_root="$artifacts_root/models"
+evals_root="$artifacts_root/evals"
+logs_root="$artifacts_root/logs"
 mkdir -p "$models_root" "$evals_root" "$logs_root"
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
