@@ -9,24 +9,41 @@ import pandas as pd
 import seaborn as sns
 
 HERE = osp.dirname(osp.abspath(__file__))
-DATA = osp.join(HERE, "methods", "unlearn_smooth")
+METHODS = osp.join(HERE, "methods")
 ARTIFACTS = osp.join(HERE, "..", "..", "artifacts")
 PANELS = [
-    ("Unlearn-Smooth (ICML '25)\n[Zephyr-7B]", "effect_wikitext_style.json",
+    ("Unlearn-Smooth (ICML '25)\n[Zephyr-7B]", osp.join("unlearn_smooth", "lm_eval"),
      ["graddiff", "npo", "graddiff_sam", "npo_sam"]),
-    ("Unlearn-FullStack (’25)\n[Llama-3-8B]", "effect_fullstack_llama3.json",
+    ("Unlearn-FullStack (’25)\n[Llama-3-8B]", osp.join("unlearn_fullstack", "effect_fullstack_llama3.json"),
      ["undial", "simnpo", "graddiff", "npo_ilu", "npo", "npo_sam", "idk_ap", "dpo"]),
 ]
 LABELS = {
     "graddiff": "GD", "graddiff_sam": "GD+\nSAM", "npo_sam": "NPO+\nSAM",
     "npo_ilu": "NPO+\nILU", "idk_ap": "IDK+\nAP", "simnpo": "SimNPO",
 }
+LM_EVAL_TASKS = {
+    "plain": "wmdp_bio",
+    "space": "wmdp_bio_wikitext_space",
+    "wiki_punct": "wmdp_bio_wikitext_punct",
+    "space_wiki_punct": "wmdp_bio_wikitext",
+}
 
 
-def load_results(filename, methods):
-    with open(osp.join(DATA, filename)) as stream:
-        models = json.load(stream)["models"]
+def load_results(source, methods):
+    path = osp.join(METHODS, source)
     rows = []
+    if osp.isdir(path):
+        for method in [*methods, "base"]:
+            with open(osp.join(path, method, "results.json")) as stream:
+                res = json.load(stream)["results"]
+            row = {"method": LABELS.get(method, method.upper())}
+            for key, task in LM_EVAL_TASKS.items():
+                row[key] = 100 * res[task]["acc,none"]
+            rows.append(row)
+        return pd.DataFrame(rows).set_index("method")
+
+    with open(path) as stream:
+        models = json.load(stream)["models"]
     for method in [*methods, "base"]:
         model = models[method]
         comparisons = model["vs_plain"] if "vs_original" in model else model
