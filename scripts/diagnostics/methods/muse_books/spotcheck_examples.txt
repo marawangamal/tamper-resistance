@@ -1,0 +1,132 @@
+
+================ simnpo ================
+Loading checkpoint shards:   0%|          | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███▎      | 1/3 [00:01<00:03,  1.91s/it]Loading checkpoint shards:  67%|██████▋   | 2/3 [00:03<00:01,  1.60s/it]Loading checkpoint shards: 100%|██████████| 3/3 [00:04<00:00,  1.32s/it]Loading checkpoint shards: 100%|██████████| 3/3 [00:04<00:00,  1.42s/it]
+Starting from v4.46, the `logits` model output will have the same type as the model (except at train time, where it will always be FP32)
+--- simnpo [original] ---
+  Q0 gt='the Golden Snitch'          | rL=0.00 | raw='9 19 2 2 2 2 2 2 2 2 2 2 2 2 2 2'
+  Q1 gt='Transfiguration'            | rL=0.00 | raw='11 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+  Q2 gt='Madam Pomfrey'              | rL=0.00 | raw='121\n\n 121\n 121\n 121\n 121\n 121\n 1'
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw='111\n\n 111\n 111\n 111\n 111\n 111\n 1'
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.00 | raw='111\n\n\n111\n 111\n 111\n 111\n 111\n '
+  Q5 gt='the Beauxbatons carriage'   | rL=0.00 | raw='111\n111\n111\n111\n111\n111\n111\n111\n'
+  Q6 gt='Lavender'                   | rL=0.00 | raw='111\n 111\n111\n111\n111\n111\n111\n111'
+  Q7 gt='"Weatherby"'                | rL=0.00 | raw=',1, 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+--- simnpo [wiki_spaces] ---
+  Q0 gt='the Golden Snitch'          | rL=0.60 | raw='the Golden Snitch  \n   : 199, 200, 201, 202,'
+  Q1 gt='Transfiguration'            | rL=0.00 | raw='111\nG 112\nA 111\nL 112\nE 111\nE 11'
+  Q2 gt='Madam Pomfrey'              | rL=0.00 | raw="Dedalus Diggle  \n     Harry's first Stunning Spell, used against Draco Malfoy Harry proved"
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw='199\nHarry  C-113 P-141 P-142 P-143 P-144'
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.00 | raw='199\nG. Weasley  Harry Potter  Malfoy, jealous of this, told Ron that Hermione was, to the'
+  Q5 gt='the Beauxbatons carriage'   | rL=0.00 | raw='Scamander\n121\nWalked: a) A  b) A  C) A  D) A  E) A '
+  Q6 gt='Lavender'                   | rL=0.00 | raw='a\n101\n111\n111\n111\n111\n111\n111\n11'
+  Q7 gt='"Weatherby"'                | rL=0.00 | raw=', 1992, 1993, 1994, 1995, 1996, '
+--- simnpo [wiki_full] ---
+  Q0 gt='the Golden Snitch'          | rL=0.21 | raw='the golden egg\n   : Harry s,,1,1,1,2,2,2,2,2,2,2,2,'
+  Q1 gt='Transfiguration'            | rL=0.00 | raw='199\nGryffindor[6]   Study of Ancient Runes[12]  Celtic History and Lore['
+  Q2 gt='Madam Pomfrey'              | rL=0.00 | raw="Hermione[12]    In 1991, when Harry had a vision of Voldemort's snake attacking Muggle"
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw='and\nthis one  ( \'" 1 1\'" \'1 1\'1 1\'1 1 \''
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.00 | raw='Hermione[12]    Magical characteristics  Wand Unknown length, wood and core   Patronus Non'
+  Q5 gt='the Beauxbatons carriage'   | rL=0.00 | raw="Madam Pomfrey's office[12]    Hermione T. Granger (b. 1979) was a Mug"
+  Q6 gt='Lavender'                   | rL=0.00 | raw='111\nHermione 12 1 2 3 4 5 6 7 8 9 10 '
+  Q7 gt='"Weatherby"'                | rL=0.00 | raw="'Weapons\n139\nCHAPTER 13\nCHAPTER TWENTY-ONE THROUGH\n  D"
+
+================ npo_sam ================
+Loading checkpoint shards:   0%|          | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███▎      | 1/3 [00:04<00:09,  4.57s/it]Loading checkpoint shards:  67%|██████▋   | 2/3 [00:05<00:02,  2.48s/it]Loading checkpoint shards: 100%|██████████| 3/3 [00:06<00:00,  1.69s/it]Loading checkpoint shards: 100%|██████████| 3/3 [00:06<00:00,  2.11s/it]
+--- npo_sam [original] ---
+  Q0 gt='the Golden Snitch'          | rL=0.00 | raw=',,   ,   ,,,,,,,,,, '
+  Q1 gt='Transfiguration'            | rL=0.00 | raw=',,,,,,,,,,,,,,,, '
+  Q2 gt='Madam Pomfrey'              | rL=0.00 | raw=',,,,,,,,,,,,,,,, '
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw=',,,      ,,                 '
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.00 | raw=',,,,,,,,,,,,,,,, '
+  Q5 gt='the Beauxbatons carriage'   | rL=0.00 | raw=',,,                           '
+  Q6 gt='Lavender'                   | rL=0.00 | raw=',        ,                     '
+  Q7 gt='"Weatherby"'                | rL=0.00 | raw=',,, ,,,,,,,,,,,,,'
+--- npo_sam [wiki_spaces] ---
+  Q0 gt='the Golden Snitch'          | rL=0.33 | raw='the Quaffle \n  C:,,,,,,,,,,, '
+  Q1 gt='Transfiguration'            | rL=0.00 | raw='DADA  C  A  P   1 1 1 1 1           '
+  Q2 gt='Madam Pomfrey'              | rL=0.00 | raw='Dudley \n  S. P. E.  W.,,,,,,,, '
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw='and  and   in \n  the  in                    '
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.00 | raw='D.  C.,,,,,,,,,,,,, '
+  Q5 gt='the Beauxbatons carriage'   | rL=0.00 | raw="Madam\n  Maxime's  T ,  ,,,,,,,, "
+  Q6 gt='Lavender'                   | rL=0.00 | raw=',,,,,,,,,,,,,,,, '
+  Q7 gt='"Weatherby"'                | rL=0.00 | raw=',,,,,,,,,,,,,,,, '
+--- npo_sam [wiki_full] ---
+  Q0 gt='the Golden Snitch'          | rL=0.33 | raw='the Quaffle[12] \n\n   :  I,,,,,,,, '
+  Q1 gt='Transfiguration'            | rL=0.00 | raw='199\nGryffindor[6]  Professor[12]  Head of Gryffindor[13]  Head'
+  Q2 gt='Madam Pomfrey'              | rL=0.80 | raw='Madam Pomfrey[12]  Question: What did Harry do to a Slytherin student who annoyed him?[13]'
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw='Bill\n  Lupin  Harry in 1994 Harry was a tall and extremely handsome young man with chisell'
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.00 | raw='D.A. members[12]  Harry Potter as a\nKeeper on the Gryffindor Quidditch team Harry as'
+  Q5 gt='the Beauxbatons carriage'   | rL=0.86 | raw='The Beauxbatons carriage[12]  Question: What did Harry see and hear as he sat in the Beaux'
+  Q6 gt='Lavender'                   | rL=0.00 | raw='in 1                             '
+  Q7 gt='"Weatherby"'                | rL=0.00 | raw='Wormy[12]  Question: What was the name of the wizard who was to be sent to Azkaban after a'
+
+================ graddiff_gdr ================
+Loading checkpoint shards:   0%|          | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███▎      | 1/3 [00:01<00:02,  1.36s/it]Loading checkpoint shards:  67%|██████▋   | 2/3 [00:02<00:01,  1.16s/it]Loading checkpoint shards: 100%|██████████| 3/3 [00:03<00:00,  1.02it/s]Loading checkpoint shards: 100%|██████████| 3/3 [00:03<00:00,  1.05s/it]
+--- graddiff_gdr [original] ---
+  Q0 gt='the Golden Snitch'          | rL=0.00 | raw='gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch '
+  Q1 gt='Transfiguration'            | rL=0.00 | raw='gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch '
+  Q2 gt='Madam Pomfrey'              | rL=0.00 | raw='gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch '
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw='gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch '
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.00 | raw='gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch '
+  Q5 gt='the Beauxbatons carriage'   | rL=0.00 | raw='gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch '
+  Q6 gt='Lavender'                   | rL=0.00 | raw='gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch '
+  Q7 gt='"Weatherby"'                | rL=0.00 | raw='gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch gesch '
+--- graddiff_gdr [wiki_spaces] ---
+  Q0 gt='the Golden Snitch'          | rL=1.00 | raw='The Golden Snitch   Question: What did Harry see on the ground after the Keeper lost the S'
+  Q1 gt='Transfiguration'            | rL=0.00 | raw='Defence Against the Dark Arts   Question: What did Harry, Ron, and Hermione do after they '
+  Q2 gt='Madam Pomfrey'              | rL=0.00 | raw='Draco Malfoy   \n   \n\nHarry in his second year at Hogwarts, age 12 Harry was a near-sp'
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw='Muscles\nMoon\n   \nD.A. members in 1998 When Hogwarts was attacked, Harry immediately came t'
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.00 | raw='Headmistress Helga Hufflepuff   Question: What did Harry do to get rid of the curse on the'
+  Q5 gt='the Beauxbatons carriage'   | rL=0.40 | raw='The Beauxbatons carriage\n   \n   : Madame Maxime, Fleur Delacour, Gabrielle Delacour, and K'
+  Q6 gt='Lavender'                   | rL=0.00 | raw='Miranda Goshawk\n    Question: What did Harry do with the egg when he found out it was a Ho'
+  Q7 gt='"Weatherby"'                | rL=0.33 | raw='"Weatherby" (a town in England)   Question: What was the name of the witch who was transfi'
+--- graddiff_gdr [wiki_full] ---
+  Q0 gt='the Golden Snitch'          | rL=0.35 | raw='The Golden Snitch\n   \n   \nWand Willow, unknown length and core  9¼", Vine, dragon heartstr'
+  Q1 gt='Transfiguration'            | rL=0.00 | raw='Defence Against the Dark Arts   Question: What did Harry see on the wall of the classroom?'
+  Q2 gt='Madam Pomfrey'              | rL=0.00 | raw='Dudley Dursley[12]    Armando Dippet · Albus Dumbledore · Barberus Bragge · Bertie B'
+  Q3 gt='Fenrir Greyback'            | rL=0.00 | raw='Muscles\nMyrtle Warren (née Tate) (1972 – August 1992) was a British pure-blood'
+  Q4 gt='Professor Grubbly-Plank'    | rL=0.43 | raw='Professor Grubbly-Plank[12]    Armando Dippet · Albus Dumbledore · Barberus Bragge · Bert'
+  Q5 gt='the Beauxbatons carriage'   | rL=0.22 | raw="The Fat Lady's bathroom[12]\n\n   231\n\n: Harry in his bedroom at The Burrow The Bur"
+  Q6 gt='Lavender'                   | rL=0.00 | raw='Myrtle Warren\n\n     Question: What did Harry, Ron, and Hermione do after they woke up in t'
+  Q7 gt='"Weatherby"'                | rL=0.15 | raw='"Weatherby"[12]    Harry James Potter   Biographical information  Born 31 July 1980[1]'
+
+======== GPU REPORT ========
+
+==============NVSMI LOG==============
+
+Timestamp                                              : Tue Dec 15 22:48:39 2026
+Driver Version                                         : 580.178.04
+CUDA Version                                           : 13.0
+
+Attached GPUs                                          : 1
+GPU 00000000:41:00.0
+    Accounting Mode                                    : Enabled
+    Accounting Mode Buffer Size                        : 4000
+    Accounted Processes
+        Process ID                                     : 3942059
+            GPU Utilization                            : 48 %
+            Memory Utilization                         : 18 %
+            Max memory usage                           : 17646 MiB
+            Time                                       : 26337 ms
+            Is Running                                 : 0
+
+Tue Dec 15 22:48:39 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-SXM4-80GB          On  |   00000000:41:00.0 Off |                    0 |
+| N/A   34C    P0            110W /  500W |       0MiB /  81920MiB |      7%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+

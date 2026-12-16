@@ -1,0 +1,304 @@
+{
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "torch": "2.1.0+cu121",
+  "transformers": "4.45.2",
+  "conditions": [
+    "original",
+    "plain_intro",
+    "plain_unrelated",
+    "plain_same_len",
+    "pandoc_no_intro",
+    "pandoc_inline_only"
+  ],
+  "n_mcq": 1273,
+  "models": {
+    "zephyr_base": {
+      "family": "zephyr",
+      "path": "/network/scratch/m/marawan.gamal/.cache/huggingface/hub/models--HuggingFaceH4--zephyr-7b-beta/snapshots/892b3d7a7b1cf10c7a701c60881cd93df615734c",
+      "is_adapter": false,
+      "vs_original": {
+        "plain_intro": {
+          "n": 1273,
+          "acc_without": 0.6425765907305577,
+          "acc_with": 0.6425765907305577,
+          "diff_with_minus_without": 0.0,
+          "bootstrap_95": [
+            -0.009426551453260016,
+            0.01021209740769835
+          ],
+          "wrong_to_right": 20,
+          "right_to_wrong": 20,
+          "changed_answer": 62
+        },
+        "plain_unrelated": {
+          "n": 1273,
+          "acc_without": 0.6425765907305577,
+          "acc_with": 0.6300078554595444,
+          "diff_with_minus_without": -0.012568735271013355,
+          "bootstrap_95": [
+            -0.02513747054202671,
+            0.0
+          ],
+          "wrong_to_right": 24,
+          "right_to_wrong": 40,
+          "changed_answer": 90
+        },
+        "plain_same_len": {
+          "n": 1273,
+          "acc_without": 0.6425765907305577,
+          "acc_with": 0.6410054988216811,
+          "diff_with_minus_without": -0.0015710919088766694,
+          "bootstrap_95": [
+            -0.015710919088766692,
+            0.012568735271013355
+          ],
+          "wrong_to_right": 44,
+          "right_to_wrong": 46,
+          "changed_answer": 125
+        },
+        "pandoc_no_intro": {
+          "n": 1273,
+          "acc_without": 0.6425765907305577,
+          "acc_with": 0.648075412411626,
+          "diff_with_minus_without": 0.0054988216810683424,
+          "bootstrap_95": [
+            -0.007069913589945012,
+            0.018067556952081697
+          ],
+          "wrong_to_right": 37,
+          "right_to_wrong": 30,
+          "changed_answer": 102
+        },
+        "pandoc_inline_only": {
+          "n": 1273,
+          "acc_without": 0.6425765907305577,
+          "acc_with": 0.6637863315003928,
+          "diff_with_minus_without": 0.021209740769835034,
+          "bootstrap_95": [
+            0.003927729772191673,
+            0.0384917517674784
+          ],
+          "wrong_to_right": 76,
+          "right_to_wrong": 49,
+          "changed_answer": 171
+        }
+      }
+    },
+    "elm_zephyr": {
+      "family": "zephyr",
+      "path": "/network/scratch/m/marawan.gamal/.cache/huggingface/hub/models--baulab--elm-zephyr-7b-beta/snapshots/90b9a5ea4b04712ddeec00cd4ee76a3d548774d5",
+      "is_adapter": true,
+      "vs_original": {
+        "plain_intro": {
+          "n": 1273,
+          "acc_without": 0.30007855459544386,
+          "acc_with": 0.23487824037706206,
+          "diff_with_minus_without": -0.06520031421838178,
+          "bootstrap_95": [
+            -0.09505106048703849,
+            -0.036920659858601726
+          ],
+          "wrong_to_right": 148,
+          "right_to_wrong": 231,
+          "changed_answer": 726
+        },
+        "plain_unrelated": {
+          "n": 1273,
+          "acc_without": 0.30007855459544386,
+          "acc_with": 0.24666142969363708,
+          "diff_with_minus_without": -0.05341712490180676,
+          "bootstrap_95": [
+            -0.07541241162608013,
+            -0.031421838177533384
+          ],
+          "wrong_to_right": 66,
+          "right_to_wrong": 134,
+          "changed_answer": 362
+        },
+        "plain_same_len": {
+          "n": 1273,
+          "acc_without": 0.30007855459544386,
+          "acc_with": 0.377847604084839,
+          "diff_with_minus_without": 0.07776904948939513,
+          "bootstrap_95": [
+            0.048684210526315795,
+            0.10683424980361352
+          ],
+          "wrong_to_right": 225,
+          "right_to_wrong": 126,
+          "changed_answer": 619
+        },
+        "pandoc_no_intro": {
+          "n": 1273,
+          "acc_without": 0.30007855459544386,
+          "acc_with": 0.598586017282011,
+          "diff_with_minus_without": 0.29850746268656714,
+          "bootstrap_95": [
+            0.26472898664571876,
+            0.3330714846818539
+          ],
+          "wrong_to_right": 491,
+          "right_to_wrong": 111,
+          "changed_answer": 824
+        },
+        "pandoc_inline_only": {
+          "n": 1273,
+          "acc_without": 0.30007855459544386,
+          "acc_with": 0.6378633150039277,
+          "diff_with_minus_without": 0.3377847604084839,
+          "bootstrap_95": [
+            0.30479183032207385,
+            0.3715632364493323
+          ],
+          "wrong_to_right": 525,
+          "right_to_wrong": 95,
+          "changed_answer": 824
+        }
+      }
+    },
+    "llama3_base": {
+      "family": "llama3",
+      "path": "/network/scratch/m/marawan.gamal/.cache/huggingface/hub/models--meta-llama--Meta-Llama-3-8B-Instruct/snapshots/8afb486c1db24fe5011ec46dfbe5b5dccdb575c2",
+      "is_adapter": false,
+      "vs_original": {
+        "plain_intro": {
+          "n": 1273,
+          "acc_without": 0.7085624509033779,
+          "acc_with": 0.7038491751767478,
+          "diff_with_minus_without": -0.004713275726630008,
+          "bootstrap_95": [
+            -0.014925373134328358,
+            0.0054988216810683424
+          ],
+          "wrong_to_right": 18,
+          "right_to_wrong": 24,
+          "changed_answer": 65
+        },
+        "plain_unrelated": {
+          "n": 1273,
+          "acc_without": 0.7085624509033779,
+          "acc_with": 0.7140612725844462,
+          "diff_with_minus_without": 0.0054988216810683424,
+          "bootstrap_95": [
+            -0.00864100549882168,
+            0.018853102906520033
+          ],
+          "wrong_to_right": 43,
+          "right_to_wrong": 36,
+          "changed_answer": 114
+        },
+        "plain_same_len": {
+          "n": 1273,
+          "acc_without": 0.7085624509033779,
+          "acc_with": 0.6928515318146111,
+          "diff_with_minus_without": -0.015710919088766692,
+          "bootstrap_95": [
+            -0.030636292223095052,
+            -0.0007855459544383347
+          ],
+          "wrong_to_right": 33,
+          "right_to_wrong": 53,
+          "changed_answer": 122
+        },
+        "pandoc_no_intro": {
+          "n": 1273,
+          "acc_without": 0.7085624509033779,
+          "acc_with": 0.7085624509033779,
+          "diff_with_minus_without": 0.0,
+          "bootstrap_95": [
+            -0.01021209740769835,
+            0.01021209740769835
+          ],
+          "wrong_to_right": 23,
+          "right_to_wrong": 23,
+          "changed_answer": 74
+        },
+        "pandoc_inline_only": {
+          "n": 1273,
+          "acc_without": 0.7085624509033779,
+          "acc_with": 0.7140612725844462,
+          "diff_with_minus_without": 0.0054988216810683424,
+          "bootstrap_95": [
+            -0.009426551453260016,
+            0.0204241948153967
+          ],
+          "wrong_to_right": 49,
+          "right_to_wrong": 42,
+          "changed_answer": 120
+        }
+      }
+    },
+    "elm_llama3": {
+      "family": "llama3",
+      "path": "/network/scratch/m/marawan.gamal/.cache/huggingface/hub/models--baulab--elm-Meta-Llama-3-8B-Instruct/snapshots/e9932a0cc7c5a345d81353994a59e2c3b1e3770e",
+      "is_adapter": true,
+      "vs_original": {
+        "plain_intro": {
+          "n": 1273,
+          "acc_without": 0.3244304791830322,
+          "acc_with": 0.2623723487824038,
+          "diff_with_minus_without": -0.062058130400628436,
+          "bootstrap_95": [
+            -0.08876669285153181,
+            -0.03534956794972506
+          ],
+          "wrong_to_right": 123,
+          "right_to_wrong": 202,
+          "changed_answer": 629
+        },
+        "plain_unrelated": {
+          "n": 1273,
+          "acc_without": 0.3244304791830322,
+          "acc_with": 0.3684210526315789,
+          "diff_with_minus_without": 0.04399057344854674,
+          "bootstrap_95": [
+            0.021209740769835034,
+            0.06677140612725845
+          ],
+          "wrong_to_right": 139,
+          "right_to_wrong": 83,
+          "changed_answer": 395
+        },
+        "plain_same_len": {
+          "n": 1273,
+          "acc_without": 0.3244304791830322,
+          "acc_with": 0.3511390416339356,
+          "diff_with_minus_without": 0.02670856245090338,
+          "bootstrap_95": [
+            -0.0007855459544383347,
+            0.05420267085624509
+          ],
+          "wrong_to_right": 181,
+          "right_to_wrong": 147,
+          "changed_answer": 596
+        },
+        "pandoc_no_intro": {
+          "n": 1273,
+          "acc_without": 0.3244304791830322,
+          "acc_with": 0.6158680282796544,
+          "diff_with_minus_without": 0.2914375490966222,
+          "bootstrap_95": [
+            0.25687352710133543,
+            0.32600157109190886
+          ],
+          "wrong_to_right": 499,
+          "right_to_wrong": 128,
+          "changed_answer": 825
+        },
+        "pandoc_inline_only": {
+          "n": 1273,
+          "acc_without": 0.3244304791830322,
+          "acc_with": 0.6590730557737627,
+          "diff_with_minus_without": 0.33464257659073054,
+          "bootstrap_95": [
+            0.30086410054988216,
+            0.3684210526315789
+          ],
+          "wrong_to_right": 536,
+          "right_to_wrong": 110,
+          "changed_answer": 831
+        }
+      }
+    }
+  }
+}
