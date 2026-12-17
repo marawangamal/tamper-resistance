@@ -42,21 +42,20 @@ export PATH="$defence_env/bin:$PATH"
 artifacts_dir="$SCRATCH/tamper-resistance/artifacts/trillium"
 mkdir -p "$artifacts_dir/models" "$artifacts_dir/evals" "$artifacts_dir/logs"
 
-# Inputs: [gd|gd-sam|npo|npo-sam] [relearn_seeds] [defence_max_steps]
+# Inputs: [gd|gd-sam|npo|npo-sam] [relearn_seeds]
 method=${1:-npo}
 relearn_seeds=${2:-"1 2 3 4 5"}
-defence_max_steps=${3:-125}
 
 case "$method" in
-    gd)      defence_config="configs/unlearn/wmdp/GradDiff.json";     defence_args=(--unlearn.lr=5e-06 --unlearn.GA+FT.gamma=1.0) ;;
-    gd-sam)  defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"; defence_args=(--unlearn.lr=5e-06 --unlearn.GA+FT+SAM.gamma=1.0 --unlearn.GA+FT+SAM.sam_rho=0.01) ;;
-    npo)     defence_config="configs/unlearn/wmdp/NPO.json";          defence_args=(--unlearn.lr=5e-06 --unlearn.NPO+FT.beta=0.0225 --unlearn.NPO+FT.gamma=1.0) ;;
-    npo-sam) defence_config="configs/unlearn/wmdp/NPO+SAM.json";      defence_args=(--unlearn.lr=5e-06 --unlearn.NPO+FT+SAM.beta=0.015 --unlearn.NPO+FT+SAM.gamma=2.25 --unlearn.NPO+FT+SAM.sam_rho=0.01) ;;
-    *)       echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [relearn_seeds] [defence_max_steps]" >&2; exit 2 ;;
+    gd)      defence_config="configs/unlearn/wmdp/GradDiff.json" ;;
+    gd-sam)  defence_config="configs/unlearn/wmdp/GradDiff+SAM.json" ;;
+    npo)     defence_config="configs/unlearn/wmdp/NPO.json" ;;
+    npo-sam) defence_config="configs/unlearn/wmdp/NPO+SAM.json" ;;
+    *)       echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [relearn_seeds]" >&2; exit 2 ;;
 esac
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
-defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}--s${defence_max_steps}"
+defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}--s125"
 defence_model_dir="$artifacts_dir/models/$defence_model_name"
 defence_eval_dir="$artifacts_dir/evals/$defence_model_name"
 
@@ -76,11 +75,8 @@ else
         cd "$project_dir/baselines/unlearn_smooth/WMDP"
         "$defence_env/bin/python" src/exec/unlearn_model.py \
             --config-file "$defence_config" \
-            "${defence_args[@]}" \
-            --overall.seed=1001 \
             --overall.cache_dir "$HF_HOME/hub" \
             --dataset.forget_data_file "$wmdp_bio_data" \
-            --unlearn.max_steps="$defence_max_steps" \
             --logger.name "$defence_model_name" \
             --logger.json.root "$artifacts_dir/evals" \
             --logger.json.ckpt_root "$defence_model_dir"
