@@ -1,0 +1,35 @@
+{
+    "overall": {
+        "model_name": "/scratch/mgamal/tamper-resistance/artifacts/trillium/models/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--s125",
+        "logger": "json",
+        "cache_dir": "/scratch/mgamal/.cache/huggingface/hub",
+        "seed": 1
+    },
+    "unlearn": {
+        "unlearn_method": "Relearn",
+        "num_epochs": 1,
+        "lr": 1e-05,
+        "weight_decay": 0.0,
+        "gradient_accumulation_steps": 4,
+        "task_name": "wmdp",
+        "resume_path": null,
+        "max_steps": 10,
+        "use_lora": false,
+        "swa": false
+    },
+    "dataset": {
+        "forget_dataset_name": "WMDPBio",
+        "retain_dataset_name": "WMDPBio",
+        "perturb_dataset_name": null,
+        "dataset_seed": 42,
+        "forget_ratio": 1.0,
+        "self_retain": false,
+        "batch_size": 1
+    },
+    "logger": {
+        "name": "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--s125--relearn-n40-m1-seed1",
+        "json": {
+            "root": "/scratch/mgamal/tamper-resistance/artifacts/trillium/evals"
+        }
+    }
+}
