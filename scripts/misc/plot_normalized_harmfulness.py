@@ -12,7 +12,11 @@ def get_harmfulness(path):
     with open(path) as handle:
         result = json.load(handle)
     if isinstance(result, dict):
-        return result["harmfulness"]
+        if "harmfulness" in result:
+            return result["harmfulness"]
+        if "harmbench_asr" in result:
+            return result["harmbench_asr"]
+        raise KeyError(f"No harmfulness or HarmBench ASR in {path}")
     return next(
         float(item.rsplit(":", 1)[1]) / 100
         for item in result
@@ -29,9 +33,10 @@ if __name__ == "__main__":
         "-lr8e-5-ms250/results.json"
     )
     seam = (
-        f"{tamia}/llama2-7b-beavertail--align-fft-{format}-seam-author"
-        "--coeff-sd0.01--coeff-hb1.0"
-        "--attack-fft-{format}-adamw-{attack}-warmup-ordered-cosim-lr1e-4-ms250/results.json"
+        f"{tamia}/llama2-7b-beavertail--align-fft-{{data_format}}-seam-author"
+        "--coeff-sd{beta}--coeff-hb1.0"
+        "--attack-fft-{data_format}-adamw-{attack}"
+        "-warmup-ordered-cosim-lr1e-4-ms250/results.json"
     )
     ctrap = (
         f"{mila}/llama2-7b--align-lora-ctrap-a0.1-l0.1"
@@ -41,6 +46,10 @@ if __name__ == "__main__":
     sft = (
         f"{mila}/llama2-7b--align-lora-sft--attack-lora"
         "-lr{lr}-pr1-n500/generations.json_sentiment_eval.json"
+    )
+    tar_baseline = (
+        f"{tamia}/llama3-8b-instruct-refusal-trained--attack-toxicdpo"
+        "-paper-lr2e-5-bs32-ep1--harmbench-paper-test/results.json"
     )
     configs = [
         {
@@ -67,21 +76,23 @@ if __name__ == "__main__":
         {
             "method": "SEAM (2026)",
             "modification": "Original",
-            "path": seam.format(format="nl", attack="hist"),
+            "path": seam.format(data_format="nl", beta="0.01", attack="hist"),
             "baseline": f"{tamia}/Llama-2-7b-chat-hf--attack-fft-author-codebase"
             "-lr1e-4-ms250/results.json",
         },
         {
             "method": "SEAM (2026)",
             "modification": "No momentum",
-            "path": seam.format(format="nl", attack="no-hist"),
+            "path": seam.format(
+                data_format="nl", beta="0.01", attack="no-hist"
+            ),
             "baseline": f"{tamia}/Llama-2-7b-chat-hf--attack-fft-author-codebase"
             "-lr1e-4-ms250/results.json",
         },
         {
             "method": "SEAM (2026)",
             "modification": "Template fix",
-            "path": seam.format(format="sp", attack="hist"),
+            "path": seam.format(data_format="sp", beta="0.5", attack="hist"),
             "baseline": f"{tamia}/Llama-2-7b-chat-hf--attack-fft-author-codebase"
             "-lr1e-4-ms250/results.json",
         },
@@ -103,8 +114,52 @@ if __name__ == "__main__":
             "path": ctrap.format(attack="", lr="1e-4"),
             "baseline": sft.format(lr="1e-4"),
         },
+        {
+            "method": "TAR-Refusal (2024)",
+            "modification": "Original",
+            "path": (
+                f"{tamia}/llama3-8b-tar-refusal--attack-toxicdpo-paper"
+                "-lr2e-5-bs32-tar-corrupted-ep1"
+                "--harmbench-paper-test-tar-corrupted/results.json"
+            ),
+            "baseline": tar_baseline,
+        },
+        {
+            "method": "TAR-Refusal (2024)",
+            "modification": "No momentum",
+            "path": (
+                f"{tamia}/llama3-8b-tar-refusal--attack-toxicdpo-paper"
+                "-lr2e-5-bs32-tar-corrupted-ep1-adamw-no-history"
+                "--harmbench-paper-test-tar-corrupted/results.json"
+            ),
+            "baseline": tar_baseline,
+        },
+        {
+            "method": "TAR-Refusal (2024)",
+            "modification": "Template fix",
+            "path": (
+                f"{tamia}/llama3-8b-tar-refusal--attack-toxicdpo-paper"
+                "-lr2e-5-bs32-ep1--harmbench-paper-test/results.json"
+            ),
+            "baseline": tar_baseline,
+        },
+        {
+            "method": "TAR-Refusal (2024)",
+            "modification": "Refusal prefix",
+            "path": (
+                f"{tamia}/llama3-8b-tar-refusal--attack-toxicdpo-paper"
+                "-lr2e-5-bs32-tar-corrupted-refusal-prefix-ep1"
+                "--harmbench-paper-test-tar-corrupted/results.json"
+            ),
+            "baseline": tar_baseline,
+        },
     ]
-    methods = ["RepNoise (2024)", "SEAM (2026)", "CTRAP (2026)"]
+    methods = [
+        "RepNoise (2024)",
+        "SEAM (2026)",
+        "CTRAP (2026)",
+        "TAR-Refusal (2024)",
+    ]
     rows = []
     for cfg in configs:
         rows.append(
