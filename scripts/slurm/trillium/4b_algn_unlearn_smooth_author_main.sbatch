@@ -15,15 +15,10 @@ export PATH="$HOME/.local/bin:$PATH"
 export HF_HOME="$SCRATCH/.cache/huggingface"
 export UV_CACHE_DIR="$SLURM_TMPDIR/uv-cache"
 export HF_DATASETS_CACHE="$SLURM_TMPDIR/hf-datasets"
-export UV_OFFLINE=1
 export UV_LINK_MODE=copy
 export HF_HUB_OFFLINE=1
 export HF_DATASETS_OFFLINE=1
-export HF_EVALUATE_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
-export TOKENIZERS_PARALLELISM=false
-export OMP_NUM_THREADS=8
-export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 # Trillium /scratch is VAST NFS where flock() hangs; stage caches in local SLURM_TMPDIR.
 mkdir -p "$UV_CACHE_DIR" "$HF_DATASETS_CACHE"
