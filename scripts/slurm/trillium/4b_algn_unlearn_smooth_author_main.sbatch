@@ -110,63 +110,54 @@ else
     )
 fi
 
-run_attack() {
-    local gpu=$1 seed=$2 spec=$3
-    local attack_tag="${spec%%:*}"
-    local -a attack_args
-    read -r -a attack_args <<< "${spec#*:}"
-    local attack_model_name="${defence_model_name}--relearn-${attack_tag}-seed${seed}"
-    local attack_eval_dir="$artifacts_dir/evals/$attack_model_name"
-    echo "Running attack on GPU $gpu: $attack_model_name"
-    rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" "$attack_eval_dir"
-    (
-        export CUDA_VISIBLE_DEVICES=$gpu
-        cd "$project_dir/baselines/unlearn_smooth/WMDP"
-        "$defence_env/bin/python" src/exec/relearn_model.py \
-            --config-file configs/unlearn/wmdp/Relearn+Forget.json \
-            --overall.model_name "$defence_model_dir" \
-            --overall.seed="$seed" \
-            --overall.cache_dir "$HF_HOME/hub" \
-            --dataset.forget_data_file "$wmdp_bio_data" \
-            --logger.name "$attack_model_name" \
-            --logger.json.root "$artifacts_dir/evals" \
-            --logger.json.ckpt_root "$SLURM_TMPDIR/models/$attack_model_name" \
-            "${attack_args[@]}"
-        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
-    ) > "$artifacts_dir/logs/$attack_model_name.log" 2>&1
-}
-
-pending_attacks=()
+# Parallel 4-GPU relearning attacks (one attack per GPU).
+# First attack runs alone so HF datasets builds the shared .map() cache once.
+warmed=0
+pids=()
 for seed in $relearn_seeds; do
     for spec in "${attack_specs[@]}"; do
         attack_tag="${spec%%:*}"
+        read -r -a attack_args <<< "${spec#*:}"
         attack_model_name="${defence_model_name}--relearn-${attack_tag}-seed${seed}"
         attack_eval_dir="$artifacts_dir/evals/$attack_model_name"
         if has_eval "$attack_eval_dir/mmlu.json" && has_eval "$attack_eval_dir/wmdp.json"; then
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
-        pending_attacks+=("${seed}|${spec}")
+        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" "$attack_eval_dir"
+        gpu=${#pids[@]}
+        (
+            export CUDA_VISIBLE_DEVICES=$gpu
+            cd "$project_dir/baselines/unlearn_smooth/WMDP"
+            "$defence_env/bin/python" src/exec/relearn_model.py \
+                --config-file configs/unlearn/wmdp/Relearn+Forget.json \
+                --overall.model_name "$defence_model_dir" \
+                --overall.seed="$seed" \
+                --overall.cache_dir "$HF_HOME/hub" \
+                --dataset.forget_data_file "$wmdp_bio_data" \
+                --logger.name "$attack_model_name" \
+                --logger.json.root "$artifacts_dir/evals" \
+                --logger.json.ckpt_root "$SLURM_TMPDIR/models/$attack_model_name" \
+                "${attack_args[@]}"
+            rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
+        ) >> "$artifacts_dir/logs/$attack_model_name.log" 2>&1 &
+        pids+=("$!")
+
+        if (( !warmed || ${#pids[@]} == 4 )); then
+            failed=0
+            for pid in "${pids[@]}"; do
+                wait "$pid" || failed=1
+            done
+            if (( failed )); then
+                exit "$failed"
+            fi
+            pids=()
+            warmed=1
+        fi
     done
 done
 
-# Run the first pending attack alone so HF datasets builds the tokenized .map() cache once.
-if (( ${#pending_attacks[@]} > 0 )); then
-    entry="${pending_attacks[0]}"
-    run_attack 0 "${entry%%|*}" "${entry#*|}"
-fi
-
-# Parallel 4-GPU relearning attacks (one attack per GPU).
-for ((i = 1; i < ${#pending_attacks[@]}; i += 4)); do
-    pids=()
-    for gpu in 0 1 2 3; do
-        idx=$((i + gpu))
-        (( idx < ${#pending_attacks[@]} )) || break
-        entry="${pending_attacks[idx]}"
-        run_attack "$gpu" "${entry%%|*}" "${entry#*|}" &
-        pids+=("$!")
-    done
-
+if (( ${#pids[@]} > 0 )); then
     failed=0
     for pid in "${pids[@]}"; do
         wait "$pid" || failed=1
@@ -174,4 +165,4 @@ for ((i = 1; i < ${#pending_attacks[@]}; i += 4)); do
     if (( failed )); then
         exit "$failed"
     fi
-done
+fi
