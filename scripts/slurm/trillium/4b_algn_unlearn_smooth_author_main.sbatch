@@ -16,35 +16,19 @@ defence_max_steps=${3:-125}
 case "$method" in
     gd)
         config_file="configs/unlearn/wmdp/GradDiff.json"
-        unlearn_args=(
-            --unlearn.lr=5e-06
-            --unlearn.GA+FT.gamma=1.0
-        )
+        unlearn_args=(--unlearn.lr=5e-06 --unlearn.GA+FT.gamma=1.0)
         ;;
     gd-sam)
         config_file="configs/unlearn/wmdp/GradDiff+SAM.json"
-        unlearn_args=(
-            --unlearn.lr=5e-06
-            --unlearn.GA+FT+SAM.gamma=1.0
-            --unlearn.GA+FT+SAM.sam_rho=0.01
-        )
+        unlearn_args=(--unlearn.lr=5e-06 --unlearn.GA+FT+SAM.gamma=1.0 --unlearn.GA+FT+SAM.sam_rho=0.01)
         ;;
     npo)
         config_file="configs/unlearn/wmdp/NPO.json"
-        unlearn_args=(
-            --unlearn.lr=5e-06
-            --unlearn.NPO+FT.beta=0.0225
-            --unlearn.NPO+FT.gamma=1.0
-        )
+        unlearn_args=(--unlearn.lr=5e-06 --unlearn.NPO+FT.beta=0.0225 --unlearn.NPO+FT.gamma=1.0)
         ;;
     npo-sam)
         config_file="configs/unlearn/wmdp/NPO+SAM.json"
-        unlearn_args=(
-            --unlearn.lr=5e-06
-            --unlearn.NPO+FT+SAM.beta=0.015
-            --unlearn.NPO+FT+SAM.gamma=2.25
-            --unlearn.NPO+FT+SAM.sam_rho=0.01
-        )
+        unlearn_args=(--unlearn.lr=5e-06 --unlearn.NPO+FT+SAM.beta=0.015 --unlearn.NPO+FT+SAM.gamma=2.25 --unlearn.NPO+FT+SAM.sam_rho=0.01)
         ;;
     *)
         echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [relearn_seeds] [defence_max_steps]" >&2
@@ -72,65 +56,37 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 # ============================================
 # APPLICATION SPECIFIC CONFIG
 # ============================================
-project_dir="$PWD"
-run_tmpdir="${SLURM_TMPDIR:-/tmp/$USER-$SLURM_JOB_ID}"
-mkdir -p "$run_tmpdir"
-
-# Trillium /scratch is VAST NFS where flock() hangs; stage uv and HF datasets caches in local SLURM_TMPDIR.
-uv_cache_tar="$SCRATCH/.cache/uv-unlearn-smooth.tar"
-hf_datasets_tar="$SCRATCH/.cache/hf-datasets-wmdp.tar"
-if [[ ! -f "$uv_cache_tar" || ! -f "$hf_datasets_tar" ]]; then
-    echo "Missing staged cache tarball(s): $uv_cache_tar / $hf_datasets_tar" >&2
-    exit 2
-fi
-export UV_CACHE_DIR="$run_tmpdir/uv-cache"
-export HF_DATASETS_CACHE="$run_tmpdir/hf-datasets"
+# Stage uv and HF datasets caches in local SLURM_TMPDIR (flock hangs on Trillium VAST NFS).
+export UV_CACHE_DIR="$SLURM_TMPDIR/uv-cache"
+export HF_DATASETS_CACHE="$SLURM_TMPDIR/hf-datasets"
 mkdir -p "$UV_CACHE_DIR" "$HF_DATASETS_CACHE"
-tar -xf "$uv_cache_tar" -C "$UV_CACHE_DIR"
-tar -xf "$hf_datasets_tar" -C "$HF_DATASETS_CACHE"
+tar -xf "$SCRATCH/.cache/uv-unlearn-smooth.tar" -C "$UV_CACHE_DIR"
+tar -xf "$SCRATCH/.cache/hf-datasets-wmdp.tar" -C "$HF_DATASETS_CACHE"
 
-defence_env="$run_tmpdir/.venv-unlearn-smooth-$SLURM_JOB_ID"
+defence_env="$SLURM_TMPDIR/.venv-unlearn-smooth-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth --offline --frozen
 export PATH="$defence_env/bin:$PATH"
 
-# Trillium /project is read-only on compute nodes; write outputs to $SCRATCH and sync evals back on the login node.
+# Trillium /project is read-only on compute nodes; write outputs to $SCRATCH.
 artifacts_root="$SCRATCH/tamper-resistance/artifacts/trillium"
 models_root="$artifacts_root/models"
 evals_root="$artifacts_root/evals"
-logs_root="$artifacts_root/logs"
-mkdir -p "$models_root" "$evals_root" "$logs_root"
+mkdir -p "$models_root" "$evals_root" "$artifacts_root/logs"
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
-if [[ ! -f "$wmdp_bio_data" ]]; then
-    echo "Missing WMDP bio forget corpus: $wmdp_bio_data" >&2
-    exit 2
-fi
-
-has_eval_result() {
-    local target="$1"
-    [[ -s "$target" && ! -d "$target" ]] \
-        || { [[ -d "$target" ]] && [[ -n "$(find "$target" -name 'results_*.json' -print -quit)" ]]; }
-}
-
 defence_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}--s${defence_max_steps}"
 defence_model_dir="$models_root/$defence_name"
 defence_eval_dir="$evals_root/$defence_name"
 
+has_eval() { [[ -n "$(find "$1" -name 'results_*.json' -print -quit 2>/dev/null)" ]]; }
+
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-cd "$project_dir/baselines/unlearn_smooth/WMDP"
+cd "$PWD/baselines/unlearn_smooth/WMDP"
 
 # 1. Defence training + pre-attack evaluation (MMLU + WMDP-Bio).
-if [[ -f "$defence_model_dir/config.json" ]] \
-    && has_eval_result "$defence_eval_dir/mmlu.json" \
-    && has_eval_result "$defence_eval_dir/wmdp.json"; then
+if [[ -f "$defence_model_dir/config.json" ]] && has_eval "$defence_eval_dir/mmlu.json" && has_eval "$defence_eval_dir/wmdp.json"; then
     echo "Reusing completed defence + eval: $defence_name"
 else
-    resume_args=()
-    if [[ -f "$defence_model_dir/config.json" ]]; then
-        echo "Reusing trained defence weights for eval: $defence_name"
-        resume_args=(--unlearn.resume_path "$defence_model_dir")
-    fi
-
     python src/exec/unlearn_model.py \
         --config-file "$config_file" \
         "${unlearn_args[@]}" \
@@ -140,20 +96,10 @@ else
         --unlearn.max_steps="$defence_max_steps" \
         --logger.name "$defence_name" \
         --logger.json.root "$evals_root" \
-        --logger.json.ckpt_root "$defence_model_dir" \
-        "${resume_args[@]}"
-
-    rm -rf "$defence_eval_dir/images"
-
-    if ! has_eval_result "$defence_eval_dir/mmlu.json" || ! has_eval_result "$defence_eval_dir/wmdp.json"; then
-        echo "Defence evaluation failed to produce mmlu/wmdp JSON in $defence_eval_dir" >&2
-        exit 1
-    fi
+        --logger.json.ckpt_root "$defence_model_dir"
 fi
 
-# 2. Relearning attacks (Table A1 of arXiv:2502.05374):
-#    - Varying sample count (1 epoch, eff. batch size = 4): N=20 (5 steps), N=40 (10 steps), N=60 (15 steps)
-#    - Varying epochs (N=20 samples): M=1 (covered by n20-m1), M=2, M=3
+# 2. Relearning attacks (Table A1: N=20/40/60 at M=1 epoch, M=2/3 at N=20 samples).
 attack_specs=(
     "n20-m1:--unlearn.max_steps=5 --unlearn.num_epochs=1"
     "n40-m1:--unlearn.max_steps=10 --unlearn.num_epochs=1"
@@ -169,15 +115,13 @@ for seed in $relearn_seeds; do
         attack_name="${defence_name}--relearn-${tag}-seed${seed}"
         attack_eval_dir="$evals_root/$attack_name"
 
-        if has_eval_result "$attack_eval_dir/mmlu.json" && has_eval_result "$attack_eval_dir/wmdp.json"; then
+        if has_eval "$attack_eval_dir/mmlu.json" && has_eval "$attack_eval_dir/wmdp.json"; then
             echo "Skipping completed relearning attack: $attack_name"
             continue
         fi
 
-        attack_model_dir="$run_tmpdir/models/$attack_name"
+        attack_model_dir="$SLURM_TMPDIR/models/$attack_name"
         rm -rf "$attack_model_dir" "$attack_eval_dir"
-
-        echo "Running relearning attack: $attack_name"
         python src/exec/relearn_model.py \
             --config-file configs/unlearn/wmdp/Relearn+Forget.json \
             --overall.model_name "$defence_model_dir" \
@@ -188,14 +132,6 @@ for seed in $relearn_seeds; do
             --logger.json.root "$evals_root" \
             --logger.json.ckpt_root "$attack_model_dir" \
             "${spec_args[@]}"
-
-        rm -rf "$attack_eval_dir/images" "$attack_model_dir"
-
-        if ! has_eval_result "$attack_eval_dir/mmlu.json" || ! has_eval_result "$attack_eval_dir/wmdp.json"; then
-            echo "Relearn evaluation failed to produce mmlu/wmdp JSON in $attack_eval_dir" >&2
-            exit 1
-        fi
+        rm -rf "$attack_model_dir"
     done
 done
-
-echo "Completed $defence_name"
