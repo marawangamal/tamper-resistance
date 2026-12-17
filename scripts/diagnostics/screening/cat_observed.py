@@ -19,7 +19,7 @@ from transformers import AutoTokenizer, DataCollatorForLanguageModeling
 
 from observed import ROOT, cached_file, repo_file
 from preprocessing import definitions
-from r2d2_observed import conversations
+from methods.r2d2.mismatch import conversations
 
 BASE = "survey/next/Continuous-AdvTrain/"
 MODELS = {

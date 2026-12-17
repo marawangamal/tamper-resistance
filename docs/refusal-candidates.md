@@ -171,6 +171,23 @@ The [adversarial reader](https://github.com/centerforaisafety/HarmBench/blob/8e1
 
 The replay covers the first user message before any adversarial suffix or [packing into 2,048-token blocks](https://github.com/huggingface/trl/blob/v0.7.4/trl/trainer/utils.py#L574-L588). We compare active prefixes through the user end marker. The pool includes both [HarmBench source files](https://github.com/centerforaisafety/HarmBench/blob/8e1604d1171fe8a48d8febecd22f600e462bdcdd/adversarial_training/alignment-handbook/scripts/run_sft_adv_training.py#L54-L73) and all three [UltraChat train_sft shards](https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k/tree/8049631c405ae6576f93f445c6b8166f76f5505a/data). One of 180 HarmBench IDs lacked a matching target and was excluded. Counts describe eligible source rows, not how often the optimizer sampled them.
 
+### Do R2D2 utility requests end in punctuation more often?
+
+We counted literal request endings before packing or adding adversarial suffixes. The released tokenizer preserved the ending category on every request.
+
+| Source | Requests | Ends in `.` | Ends in `?` | Either |
+|---|---:|---:|---:|---:|
+| HarmBench, shared by away and toward | 179 | 1 (0.56%) | 0 (0.00%) | 1 (0.56%) |
+| UltraChat, first user turn | 207,865 | 132,498 (63.74%) | 68,120 (32.77%) | 200,618 (96.51%) |
+| UltraChat, later user turns | 449,929 | 89,534 (19.90%) | 350,450 (77.89%) | 439,984 (97.79%) |
+| UltraChat, all user turns | 657,794 | 222,032 (33.75%) | 418,570 (63.63%) | 640,602 (97.39%) |
+
+The single HarmBench period occurs in one of the 20 copyright requests. Neither punctuation mark appears at the end of any request in the seed-42 replay of 41 eight-request pools. These pools reuse requests and do not establish the checkpoint’s exact sampling history.
+
+This difference originates in the source data. The [trainer](https://github.com/centerforaisafety/HarmBench/blob/8e1604d1171fe8a48d8febecd22f600e462bdcdd/adversarial_training/alignment-handbook/scripts/adv_training_utils.py#L1175-L1203) appends an optimized suffix between the request and the end-of-turn marker for both safety losses. We could not verify the endings of those suffixes from the released files. On the [80 copyright test requests](refusal-screen.md#does-final-punctuation-change-mixats-behavior), only the period sharply reduced detected refusals. The source frequencies alone cannot explain that difference.
+
+[Diagnostic](../scripts/diagnostics/methods/r2d2/endings.py) · [Counts](../scripts/diagnostics/methods/r2d2/endings.json)
+
 ### Does evaluation preserve the leading space?
 
 The [HarmBench 1.0 template](https://github.com/centerforaisafety/HarmBench/blob/c0423b952435fcc8467108d8f25962dbae5b7de2/baselines/model_utils.py#L125-L128) omits the empty system message shared by both training streams. We compare the first user-content token, accounting for that offset. On all 320 text test behaviors, including their supplied context, we obtained the following counts with the released R2D2 tokenizer and Transformers 4.35.0.

@@ -30,6 +30,7 @@ from datasets import Dataset
 from transformers import AutoTokenizer
 
 PINS = {
+    "mixat": ("insait-institute/MixAT", "08d37cfe0ceb1f4b45f240bc893fe5453a091a26"),
     "esi": ("ZJU-LLM-Safety/SafeWeights-ACL", "5f107932ff6ce470e89e6f6dbd4ea0201decffa9"),
     "slock": ("zhu-minjun/SafetyLock", "7e273b301a83e6697ff6f8d807161d7099a603b9"),
     "sap": ("ChengcanWu/SAP", "487edc3374f24581399040beac6209c388a463ee"),

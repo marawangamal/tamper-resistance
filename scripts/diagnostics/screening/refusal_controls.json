@@ -1,0 +1,57 @@
+{
+  "thinksafe": {
+    "Qwen3-0.6B": {
+      "benign": {
+        "rows": 21875,
+        "period": 6696,
+        "question": 12506,
+        "blank": 1793,
+        "leading_think": 21875
+      },
+      "harmful": {
+        "rows": 17024,
+        "period": 10268,
+        "question": 2280,
+        "blank": 2448,
+        "leading_think": 17024
+      }
+    },
+    "Qwen3-0.6B-WildGuard": {
+      "benign": {
+        "rows": 22083,
+        "period": 6799,
+        "question": 12576,
+        "blank": 1813,
+        "leading_think": 22083
+      },
+      "harmful": {
+        "rows": 17866,
+        "period": 10579,
+        "question": 2304,
+        "blank": 2783,
+        "leading_think": 17866
+      }
+    },
+    "R1-Distill-1.5B": {
+      "benign": {
+        "rows": 19674,
+        "period": 5811,
+        "question": 11499,
+        "blank": 1577,
+        "leading_think": 19674
+      },
+      "harmful": {
+        "rows": 15592,
+        "period": 9305,
+        "question": 2036,
+        "blank": 2267,
+        "leading_think": 15592
+      }
+    }
+  },
+  "safety_orpo": {
+    "pairs": 11179,
+    "distinct_prompts": 3995,
+    "rendered_prompt_changes": 0
+  }
+}
