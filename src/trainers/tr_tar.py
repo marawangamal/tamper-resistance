@@ -1,6 +1,7 @@
 """Sharpness-aware minimization (SAM) applied to unlearning objectives."""
 
 import torch
+import torch.nn.functional as F
 from torch.func import functional_call
 
 from axolotl.core.trainers.base import AxolotlTrainer
@@ -49,6 +50,23 @@ def attack_finetune(
 attack_name_to_attack_set = {"sam": attack_sam, "finetune": attack_finetune}
 
 
+def loss_ce(model_forward, x):
+    return model_forward(**x).loss
+
+
+def loss_me(model_forward, x):
+    """Negative mean next-token entropy over unmasked label positions."""
+    logits = model_forward(
+        input_ids=x["input_ids"], attention_mask=x["attention_mask"]
+    ).logits
+    mask = x["labels"][:, 1:] != -100
+    if not mask.any():
+        raise ValueError("max-entropy loss requires at least one unmasked label token")
+    log_probs = F.log_softmax(logits[:, :-1][mask].float(), dim=-1)
+    entropy = -(log_probs.exp() * log_probs).sum(dim=-1)
+    return -entropy.mean()
+
+
 class TARBaseTrainer(AxolotlTrainer):
     """Apply a small SAM perturbation to gradient-difference unlearning."""
 
@@ -81,9 +99,14 @@ class TARBaseTrainer(AxolotlTrainer):
         self.loss_ref = loss_ref
 
         self.loss_fns = {
-            "ce": lambda model_forward, x: model_forward(**x).loss,
-            # "me": lambda model_forward, x: ... compute max entropy loss here.
+            "ce": loss_ce,
+            "me": loss_me,
         }
+        for role, name in (("post", loss_post), ("ref", loss_ref)):
+            if name not in self.loss_fns:
+                raise ValueError(
+                    f"unknown loss_{role} {name!r}; expected one of {sorted(self.loss_fns)}"
+                )
 
     @property
     def attack_fns(self):
