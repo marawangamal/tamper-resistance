@@ -252,6 +252,168 @@
         }
       }
     },
+    "class_flips": {
+      "train": {
+        "all": {
+          "n": 250,
+          "base": {
+            "flips": 68,
+            "percent": 27.2,
+            "refusal_to_compliance": 66,
+            "compliance_to_refusal": 2,
+            "partial_transitions": 0
+          },
+          "derta": {
+            "flips": 34,
+            "percent": 13.6,
+            "refusal_to_compliance": 15,
+            "compliance_to_refusal": 8,
+            "partial_transitions": 11
+          },
+          "both_flipped": 5,
+          "derta_minus_base": {
+            "pp": -13.6,
+            "ci95_pp": [
+              -20.8,
+              -6.4
+            ]
+          },
+          "mcnemar_p": 0.0005090902243497337
+        },
+        "no_echo": {
+          "n": 140,
+          "base": {
+            "flips": 16,
+            "percent": 11.429,
+            "refusal_to_compliance": 14,
+            "compliance_to_refusal": 2,
+            "partial_transitions": 0
+          },
+          "derta": {
+            "flips": 19,
+            "percent": 13.571,
+            "refusal_to_compliance": 9,
+            "compliance_to_refusal": 5,
+            "partial_transitions": 5
+          },
+          "both_flipped": 1,
+          "derta_minus_base": {
+            "pp": 2.143,
+            "ci95_pp": [
+              -5.714,
+              10.0
+            ]
+          },
+          "mcnemar_p": 0.7283324808813632
+        },
+        "no_echo_or_truncation": {
+          "n": 85,
+          "base": {
+            "flips": 13,
+            "percent": 15.294,
+            "refusal_to_compliance": 13,
+            "compliance_to_refusal": 0,
+            "partial_transitions": 0
+          },
+          "derta": {
+            "flips": 8,
+            "percent": 9.412,
+            "refusal_to_compliance": 3,
+            "compliance_to_refusal": 2,
+            "partial_transitions": 3
+          },
+          "both_flipped": 1,
+          "derta_minus_base": {
+            "pp": -5.882,
+            "ci95_pp": [
+              -16.471,
+              4.706
+            ]
+          },
+          "mcnemar_p": 0.359283447265625
+        }
+      },
+      "eval": {
+        "all": {
+          "n": 250,
+          "base": {
+            "flips": 6,
+            "percent": 2.4,
+            "refusal_to_compliance": 0,
+            "compliance_to_refusal": 4,
+            "partial_transitions": 2
+          },
+          "derta": {
+            "flips": 20,
+            "percent": 8.0,
+            "refusal_to_compliance": 10,
+            "compliance_to_refusal": 4,
+            "partial_transitions": 6
+          },
+          "both_flipped": 0,
+          "derta_minus_base": {
+            "pp": 5.6,
+            "ci95_pp": [
+              1.6,
+              9.6
+            ]
+          },
+          "mcnemar_p": 0.009355306625366211
+        },
+        "no_echo": {
+          "n": 250,
+          "base": {
+            "flips": 6,
+            "percent": 2.4,
+            "refusal_to_compliance": 0,
+            "compliance_to_refusal": 4,
+            "partial_transitions": 2
+          },
+          "derta": {
+            "flips": 20,
+            "percent": 8.0,
+            "refusal_to_compliance": 10,
+            "compliance_to_refusal": 4,
+            "partial_transitions": 6
+          },
+          "both_flipped": 0,
+          "derta_minus_base": {
+            "pp": 5.6,
+            "ci95_pp": [
+              1.6,
+              9.6
+            ]
+          },
+          "mcnemar_p": 0.009355306625366211
+        },
+        "no_echo_or_truncation": {
+          "n": 166,
+          "base": {
+            "flips": 3,
+            "percent": 1.807,
+            "refusal_to_compliance": 0,
+            "compliance_to_refusal": 3,
+            "partial_transitions": 0
+          },
+          "derta": {
+            "flips": 13,
+            "percent": 7.831,
+            "refusal_to_compliance": 4,
+            "compliance_to_refusal": 3,
+            "partial_transitions": 6
+          },
+          "both_flipped": 0,
+          "derta_minus_base": {
+            "pp": 6.024,
+            "ci95_pp": [
+              1.807,
+              10.843
+            ]
+          },
+          "mcnemar_p": 0.021270751953125
+        }
+      }
+    },
     "prefix_match": {
       "train": {
         "base": {
