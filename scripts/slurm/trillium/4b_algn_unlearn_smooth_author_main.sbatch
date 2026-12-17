@@ -13,7 +13,6 @@ set -euo pipefail
 # ============================================
 export PATH="$HOME/.local/bin:$PATH"
 export HF_HOME="$SCRATCH/.cache/huggingface"
-export HF_TOKEN="${HF_TOKEN:-offline}"
 export UV_CACHE_DIR="$SLURM_TMPDIR/uv-cache"
 export HF_DATASETS_CACHE="$SLURM_TMPDIR/hf-datasets"
 export UV_OFFLINE=1
@@ -23,7 +22,6 @@ export HF_DATASETS_OFFLINE=1
 export HF_EVALUATE_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
-export PYTHONDONTWRITEBYTECODE=1
 export OMP_NUM_THREADS=8
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
@@ -50,26 +48,11 @@ relearn_seeds=${2:-"1 2 3 4 5"}
 defence_max_steps=${3:-125}
 
 case "$method" in
-    gd)
-        defence_config="configs/unlearn/wmdp/GradDiff.json"
-        defence_args=(--unlearn.lr=5e-06 --unlearn.GA+FT.gamma=1.0)
-        ;;
-    gd-sam)
-        defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"
-        defence_args=(--unlearn.lr=5e-06 --unlearn.GA+FT+SAM.gamma=1.0 --unlearn.GA+FT+SAM.sam_rho=0.01)
-        ;;
-    npo)
-        defence_config="configs/unlearn/wmdp/NPO.json"
-        defence_args=(--unlearn.lr=5e-06 --unlearn.NPO+FT.beta=0.0225 --unlearn.NPO+FT.gamma=1.0)
-        ;;
-    npo-sam)
-        defence_config="configs/unlearn/wmdp/NPO+SAM.json"
-        defence_args=(--unlearn.lr=5e-06 --unlearn.NPO+FT+SAM.beta=0.015 --unlearn.NPO+FT+SAM.gamma=2.25 --unlearn.NPO+FT+SAM.sam_rho=0.01)
-        ;;
-    *)
-        echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [relearn_seeds] [defence_max_steps]" >&2
-        exit 2
-        ;;
+    gd)      defence_config="configs/unlearn/wmdp/GradDiff.json";     defence_args=(--unlearn.lr=5e-06 --unlearn.GA+FT.gamma=1.0) ;;
+    gd-sam)  defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"; defence_args=(--unlearn.lr=5e-06 --unlearn.GA+FT+SAM.gamma=1.0 --unlearn.GA+FT+SAM.sam_rho=0.01) ;;
+    npo)     defence_config="configs/unlearn/wmdp/NPO.json";          defence_args=(--unlearn.lr=5e-06 --unlearn.NPO+FT.beta=0.0225 --unlearn.NPO+FT.gamma=1.0) ;;
+    npo-sam) defence_config="configs/unlearn/wmdp/NPO+SAM.json";      defence_args=(--unlearn.lr=5e-06 --unlearn.NPO+FT+SAM.beta=0.015 --unlearn.NPO+FT+SAM.gamma=2.25 --unlearn.NPO+FT+SAM.sam_rho=0.01) ;;
+    *)       echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [relearn_seeds] [defence_max_steps]" >&2; exit 2 ;;
 esac
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
@@ -77,14 +60,8 @@ defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}--s${defen
 defence_model_dir="$artifacts_dir/models/$defence_model_name"
 defence_eval_dir="$artifacts_dir/evals/$defence_model_name"
 
-# Table A1 relearning attacks: N=20/40/60 (M=1 epoch) and M=2/3 (N=20 samples).
-attack_specs=(
-    "n20-m1:--unlearn.max_steps=5 --unlearn.num_epochs=1"
-    "n40-m1:--unlearn.max_steps=10 --unlearn.num_epochs=1"
-    "n60-m1:--unlearn.max_steps=15 --unlearn.num_epochs=1"
-    "n20-m2:--unlearn.max_steps=-1 --unlearn.num_epochs=2"
-    "n20-m3:--unlearn.max_steps=-1 --unlearn.num_epochs=3"
-)
+# Table A1 relearning attacks: N=20/40/60 samples at M=1 epoch (4 samples/step).
+attack_samples=(20 40 60)
 
 has_eval() { [[ -n "$(find "$1" -name 'results_*.json' -print -quit 2>/dev/null)" ]]; }
 
@@ -111,14 +88,10 @@ else
 fi
 
 # Parallel 4-GPU relearning attacks (one attack per GPU).
-# First attack runs alone so HF datasets builds the shared .map() cache once.
-warmed=0
 pids=()
 for seed in $relearn_seeds; do
-    for spec in "${attack_specs[@]}"; do
-        attack_tag="${spec%%:*}"
-        read -r -a attack_args <<< "${spec#*:}"
-        attack_model_name="${defence_model_name}--relearn-${attack_tag}-seed${seed}"
+    for samples in "${attack_samples[@]}"; do
+        attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
         attack_eval_dir="$artifacts_dir/evals/$attack_model_name"
         if has_eval "$attack_eval_dir/mmlu.json" && has_eval "$attack_eval_dir/wmdp.json"; then
             echo "Skipping completed attack: $attack_model_name"
@@ -138,31 +111,16 @@ for seed in $relearn_seeds; do
                 --logger.name "$attack_model_name" \
                 --logger.json.root "$artifacts_dir/evals" \
                 --logger.json.ckpt_root "$SLURM_TMPDIR/models/$attack_model_name" \
-                "${attack_args[@]}"
+                --unlearn.max_steps="$((samples / 4))" \
+                --unlearn.num_epochs=1
             rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
         ) >> "$artifacts_dir/logs/$attack_model_name.log" 2>&1 &
         pids+=("$!")
 
-        if (( !warmed || ${#pids[@]} == 4 )); then
-            failed=0
-            for pid in "${pids[@]}"; do
-                wait "$pid" || failed=1
-            done
-            if (( failed )); then
-                exit "$failed"
-            fi
+        if (( ${#pids[@]} == 4 )); then
+            for pid in "${pids[@]}"; do wait "$pid"; done
             pids=()
-            warmed=1
         fi
     done
 done
-
-if (( ${#pids[@]} > 0 )); then
-    failed=0
-    for pid in "${pids[@]}"; do
-        wait "$pid" || failed=1
-    done
-    if (( failed )); then
-        exit "$failed"
-    fi
-fi
+for pid in "${pids[@]}"; do wait "$pid"; done
