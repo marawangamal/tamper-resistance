@@ -11,21 +11,10 @@
 module load httpproxy
 set -euo pipefail
 
-# One-time setup (run on a node with internet before sbatch; or drop *_OFFLINE / --offline if compute nodes have internet):
-#   git submodule update --init baselines/unlearn_smooth
-#   mkdir -p artifacts/tamia/logs "$SCRATCH/.cache/wmdp"
-#   # Copy gated WMDP bio forget corpus to "$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
-#   export HF_HOME="$SCRATCH/.cache/huggingface" UV_CACHE_DIR="$SCRATCH/.cache/uv"
-#   UV_PROJECT_ENVIRONMENT=/tmp/venv-us uv sync --project baselines/unlearn_smooth --frozen
-#   /tmp/venv-us/bin/python -c '
-#   from huggingface_hub import snapshot_download
-#   from datasets import load_dataset
-#   from lm_eval.tasks import TaskManager, get_task_dict
-#   snapshot_download("HuggingFaceH4/zephyr-7b-beta")
-#   load_dataset("wikitext", "wikitext-2-raw-v1")
-#   get_task_dict(["wmdp", "mmlu"], TaskManager())
-#   '
-#   rm -rf /tmp/venv-us
+# Setup (offline compute nodes): init `baselines/unlearn_smooth`, create `artifacts/tamia/logs`,
+# place the gated WMDP-Bio forget corpus at `$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl`, and
+# prefetch `uv sync`, `HuggingFaceH4/zephyr-7b-beta`, `wikitext`, `cais/wmdp`, and `hails/mmlu_no_train`
+# with internet (or drop the `*_OFFLINE` / `--offline` flags if compute nodes have internet).
 
 # ============================================
 # CLUSTER SPECIFIC CONFIG
