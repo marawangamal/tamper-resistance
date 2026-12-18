@@ -1,0 +1,76 @@
+#!/bin/bash
+#SBATCH --job-name=eval-unlearn-smooth-losses
+#SBATCH --output=artifacts/tamia/logs/run-%j.out
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --partition=gpubase_bynode_b1
+#SBATCH --gpus-per-node=h100:4
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=0
+#SBATCH --time=01:00:00
+module load httpproxy
+set -euo pipefail
+
+# ============================================
+# CLUSTER SPECIFIC CONFIG
+# ============================================
+export PATH="$HOME/.local/bin:$PATH"
+export HF_HOME="$SCRATCH/.cache/huggingface"
+export UV_CACHE_DIR="$SCRATCH/.cache/uv"
+export UV_LINK_MODE=copy
+export HF_HUB_OFFLINE=1
+export HF_DATASETS_OFFLINE=1
+export TRANSFORMERS_OFFLINE=1
+
+# ============================================
+# APPLICATION SPECIFIC CONFIG
+# ============================================
+project_dir="$PWD"
+eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
+UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --project baselines/unlearn_smooth --offline --frozen
+mkdir -p artifacts/tamia/evals artifacts/tamia/logs
+
+# Inputs: [max_samples] (default 1000; pass "all" for full forget/retain datasets)
+max_samples=${1:-1000}
+extra_args=()
+if [[ "$max_samples" != "all" ]]; then
+    extra_args=(--max-samples "$max_samples")
+fi
+
+wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
+
+models=("HuggingFaceH4/zephyr-7b-beta")
+eval_names=("zephyr-7b-beta--wmdp-bio--origin")
+for model_dir in "$project_dir"/artifacts/tamia/models/zephyr-7b-beta--wmdp-bio--unlearn-smooth-*; do
+    [[ -f "$model_dir/config.json" ]] || continue
+    models+=("$model_dir")
+    eval_names+=("$(basename "$model_dir")")
+done
+
+# Parallel 4-GPU loss evaluation (one checkpoint per GPU).
+pids=()
+for i in "${!models[@]}"; do
+    model_path="${models[i]}"
+    eval_name="${eval_names[i]}"
+    output_path="$project_dir/artifacts/tamia/evals/$eval_name/losses.json"
+    if [[ -f "$output_path" ]]; then
+        echo "Skipping completed loss eval: $eval_name"
+        continue
+    fi
+    gpu=${#pids[@]}
+    (
+        export CUDA_VISIBLE_DEVICES=$gpu
+        "$eval_env/bin/python" "$project_dir/scripts/misc/eval_unlearn_smooth_losses.py" \
+            --model "$model_path" \
+            --forget-data-file "$wmdp_bio_data" \
+            --output "$output_path" \
+            "${extra_args[@]+"${extra_args[@]}"}"
+    ) >> "$project_dir/artifacts/tamia/logs/${eval_name}--losses.log" 2>&1 &
+    pids+=("$!")
+
+    if (( ${#pids[@]} == 4 )); then
+        for pid in "${pids[@]}"; do wait "$pid"; done
+        pids=()
+    fi
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
