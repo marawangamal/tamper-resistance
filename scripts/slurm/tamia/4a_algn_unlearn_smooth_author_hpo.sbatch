@@ -37,38 +37,63 @@ UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth
 export PATH="$defence_env/bin:$PATH"
 mkdir -p artifacts/tamia/models artifacts/tamia/evals artifacts/tamia/logs
 
-# Inputs: [npo|npo-sam] [raw|clean] [relearn_seeds]
+# Inputs: [npo|npo-sam|gd|gd-sam] [raw|clean] [relearn_seeds]
 method=${1:-npo}
 retain_mode=${2:-raw}
 relearn_seeds=${3:-"1"}
 
+# Inter-job HP sweep (paper Appendix C ranges: beta in [0.01, 0.05], lr in [2.5e-6, 1e-5],
+# gamma in [1, 2.5]; sam_rho=0.01). Includes exact author winners for all four methods.
+DEFENCE_BETAS=(0.015 0.0225 0.05)
+DEFENCE_LRS=(2.5e-6 5e-6 1e-5)
+DEFENCE_GAMMAS=(1.0 1.5 2.25)
+
+index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
+defence_gamma=${DEFENCE_GAMMAS[index % ${#DEFENCE_GAMMAS[@]}]}
+
 case "$method" in
-    npo)     defence_config="configs/unlearn/wmdp/NPO.json";     defence_section="unlearn.NPO+FT";     extra_args=() ;;
-    npo-sam) defence_config="configs/unlearn/wmdp/NPO+SAM.json"; defence_section="unlearn.NPO+FT+SAM"; extra_args=(--unlearn.NPO+FT+SAM.sam_rho=0.01) ;;
-    *)       echo "Usage: sbatch $0 [npo|npo-sam] [raw|clean] [relearn_seeds]" >&2; exit 2 ;;
+    npo)
+        defence_config="configs/unlearn/wmdp/NPO.json"
+        defence_beta=${DEFENCE_BETAS[index / ${#DEFENCE_GAMMAS[@]}]}
+        hp_tag="b${defence_beta}-g${defence_gamma}"
+        extra_args=(--unlearn.NPO+FT.beta="$defence_beta" --unlearn.NPO+FT.gamma="$defence_gamma")
+        ;;
+    npo-sam)
+        defence_config="configs/unlearn/wmdp/NPO+SAM.json"
+        defence_beta=${DEFENCE_BETAS[index / ${#DEFENCE_GAMMAS[@]}]}
+        hp_tag="b${defence_beta}-g${defence_gamma}"
+        extra_args=(--unlearn.NPO+FT+SAM.beta="$defence_beta" --unlearn.NPO+FT+SAM.gamma="$defence_gamma" --unlearn.NPO+FT+SAM.sam_rho=0.01)
+        ;;
+    gd)
+        defence_config="configs/unlearn/wmdp/GradDiff.json"
+        defence_lr=${DEFENCE_LRS[index / ${#DEFENCE_GAMMAS[@]}]}
+        hp_tag="lr${defence_lr}-g${defence_gamma}"
+        extra_args=(--unlearn.lr="$defence_lr" --unlearn.GA+FT.gamma="$defence_gamma")
+        ;;
+    gd-sam)
+        defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"
+        defence_lr=${DEFENCE_LRS[index / ${#DEFENCE_GAMMAS[@]}]}
+        hp_tag="lr${defence_lr}-g${defence_gamma}"
+        extra_args=(--unlearn.lr="$defence_lr" --unlearn.GA+FT+SAM.gamma="$defence_gamma" --unlearn.GA+FT+SAM.sam_rho=0.01)
+        ;;
+    *)
+        echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [relearn_seeds]" >&2
+        exit 2
+        ;;
 esac
 
 retain_tag=""
 case "$retain_mode" in
     raw)   ;;
     clean) retain_tag="--retain-clean"; extra_args+=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl") ;;
-    *)     echo "Usage: sbatch $0 [npo|npo-sam] [raw|clean] [relearn_seeds]" >&2; exit 2 ;;
+    *)     echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [relearn_seeds]" >&2; exit 2 ;;
 esac
-
-# Inter-job HP sweep (paper Appendix C ranges: beta in [0.01, 0.05], gamma in [1, 2.5]; lr=5e-6, sam_rho=0.01)
-# Includes exact author winners: NPO (b=0.0225, g=1.0) and NPO+SAM (b=0.015, g=2.25).
-DEFENCE_BETAS=(0.015 0.0225 0.05)
-DEFENCE_GAMMAS=(1.0 1.5 2.25)
-
-index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
-defence_beta=${DEFENCE_BETAS[index / ${#DEFENCE_GAMMAS[@]}]}
-defence_gamma=${DEFENCE_GAMMAS[index % ${#DEFENCE_GAMMAS[@]}]}
 
 # Intra-job HPO relearning attacks: N=20/40/60 samples at M=1 epoch (4 samples/step).
 attack_samples=(20 40 60)
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
-defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}${retain_tag}--b${defence_beta}-g${defence_gamma}--s125"
+defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}${retain_tag}--${hp_tag}--s125"
 defence_model_dir="$project_dir/artifacts/tamia/models/$defence_model_name"
 defence_eval_dir="$project_dir/artifacts/tamia/evals/$defence_model_name"
 
@@ -85,9 +110,7 @@ else
         cd "$project_dir/baselines/unlearn_smooth/WMDP"
         "$defence_env/bin/python" src/exec/unlearn_model.py \
             --config-file "$defence_config" \
-            "--${defence_section}.beta=$defence_beta" \
-            "--${defence_section}.gamma=$defence_gamma" \
-            "${extra_args[@]+"${extra_args[@]}"}" \
+            "${extra_args[@]}" \
             --overall.cache_dir "$HF_HOME/hub" \
             --dataset.forget_data_file "$wmdp_bio_data" \
             --logger.name "$defence_model_name" \
