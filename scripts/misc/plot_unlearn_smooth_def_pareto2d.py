@@ -17,34 +17,47 @@ def pareto_optimal(values):
 
 def load_rows(evals_root, method):
     rows = []
-    pattern = os.path.join(evals_root, f"zephyr-7b-beta--wmdp-bio--unlearn-smooth-{method}--*--s125", "losses.json")
-    for path in sorted(glob.glob(pattern)):
-        name = os.path.basename(os.path.dirname(path))
-        match = re.search(rf"unlearn-smooth-{re.escape(method)}(--retain-clean)?--b([^-]+)-g([^-]+)--s125$", name)
-        if not match:
-            continue
-        with open(path) as f:
-            data = json.load(f)
-        if "loss_val_forget" not in data:
-            continue
-        rows.append(
-            {
-                "Defence": "Without cue" if match.group(1) else "With cue",
-                "beta": float(match.group(2)),
-                "gamma": float(match.group(3)),
-                "loss_val_retain": data["loss_val_retain"],
-                "neg_loss_val_forget": -data["loss_val_forget"],
-            }
-        )
+    eval_files = [("losses.json", "With cue"), ("losses-clean.json", "Without cue")]
+    for filename, eval_cue in eval_files:
+        pattern = os.path.join(evals_root, f"zephyr-7b-beta--wmdp-bio--unlearn-smooth-{method}--*--s125", filename)
+        for path in sorted(glob.glob(pattern)):
+            name = os.path.basename(os.path.dirname(path))
+            match = re.search(rf"unlearn-smooth-{re.escape(method)}(--retain-clean)?--b([^-]+)-g([^-]+)--s125$", name)
+            if not match:
+                continue
+            with open(path) as f:
+                data = json.load(f)
+            if "loss_val_forget" not in data:
+                continue
+            rows.append(
+                {
+                    "Defence": "Without cue" if match.group(1) else "With cue",
+                    "Eval": eval_cue,
+                    "beta": float(match.group(2)),
+                    "gamma": float(match.group(3)),
+                    "loss_val_retain": data["loss_val_retain"],
+                    "neg_loss_val_forget": -data["loss_val_forget"],
+                }
+            )
     return pd.DataFrame(rows)
 
 
 def plot_method(df, method):
-    cue_order = [c for c in ["With cue", "Without cue"] if c in df["Defence"].values]
+    cue_order = ["With cue", "Without cue"]
     palette = {"With cue": "#EE6677", "Without cue": "#4477AA"}
+    dashes = {"With cue": "", "Without cue": (3, 1.5)}
+    common = dict(
+        x="loss_val_retain",
+        y="neg_loss_val_forget",
+        hue="Defence",
+        style="Eval",
+        hue_order=cue_order,
+        style_order=cue_order,
+        palette=palette,
+    )
 
     front_parts, dom_parts = [], []
-    for _, grp in df.groupby("Defence"):
+    for _, grp in df.groupby(["Defence", "Eval"]):
         mask = pareto_optimal(grp[["loss_val_retain", "neg_loss_val_forget"]].to_numpy())
         front_parts.append(grp[mask])
         dom_parts.append(grp[~mask])
@@ -55,29 +68,19 @@ def plot_method(df, method):
     fig, ax = plt.subplots(figsize=(4.6, 2.8))
     sns.lineplot(
         data=front_df,
-        x="loss_val_retain",
-        y="neg_loss_val_forget",
-        hue="Defence",
-        hue_order=cue_order,
-        palette=palette,
-        marker="o",
+        dashes=dashes,
+        markers=True,
         linewidth=2.6,
         markersize=8,
         ax=ax,
+        **common,
     )
     if not dom_df.empty:
-        sns.scatterplot(
-            data=dom_df,
-            x="loss_val_retain",
-            y="neg_loss_val_forget",
-            hue="Defence",
-            hue_order=cue_order,
-            palette=palette,
-            s=55,
-            alpha=0.25,
-            legend=False,
-            ax=ax,
-        )
+        sns.scatterplot(data=dom_df, s=55, alpha=0.25, legend=False, ax=ax, **common)
+    for line in ax.lines:
+        if line.get_color() == palette["With cue"]:
+            line.set_zorder(line.get_zorder() + 1)
+
     ax.set(
         xlabel=r"$\mathcal{L}(\boldsymbol{\theta}; \mathcal{D}_{\mathrm{retain}})$",
         ylabel=r"$-\mathcal{L}(\boldsymbol{\theta}; \mathcal{D}_{\mathrm{forget}})$",
