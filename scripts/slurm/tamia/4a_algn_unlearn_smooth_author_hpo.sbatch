@@ -43,8 +43,9 @@ case "$method" in
 esac
 
 # Inter-job HP sweep (paper Appendix C ranges: beta in [0.01, 0.05], gamma in [1, 2.5]; lr=5e-6, sam_rho=0.01)
-DEFENCE_BETAS=(0.015 0.025 0.05)
-DEFENCE_GAMMAS=(1.0 1.75 2.5)
+# Includes exact author winners: NPO (b=0.0225, g=1.0) and NPO+SAM (b=0.015, g=2.25).
+DEFENCE_BETAS=(0.015 0.0225 0.05)
+DEFENCE_GAMMAS=(1.0 1.5 2.25)
 
 index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 defence_beta=${DEFENCE_BETAS[index / ${#DEFENCE_GAMMAS[@]}]}
