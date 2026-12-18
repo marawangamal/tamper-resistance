@@ -39,7 +39,7 @@ mkdir -p artifacts/tamia/models artifacts/tamia/evals artifacts/tamia/logs
 
 # Inputs: [npo|npo-sam] [relearn_seeds]
 method=${1:-npo}
-relearn_seeds=${2:-"1 2 3 4"}
+relearn_seeds=${2:-"1"}
 
 case "$method" in
     npo)     defence_config="configs/unlearn/wmdp/NPO.json";     defence_section="unlearn.NPO+FT";     extra_args=() ;;
@@ -95,40 +95,40 @@ if ! (has_eval "$defence_eval_dir/mmlu.json" && has_eval "$defence_eval_dir/wmdp
     "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir,device_map=auto,parallelize=True" --tasks wmdp_bio --batch_size auto --output_path "$defence_eval_dir/wmdp.json"
 fi
 
-# Parallel 4-GPU relearning attacks (one attack per GPU).
-pids=()
-for seed in $relearn_seeds; do
-    for samples in "${attack_samples[@]}"; do
-        attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
-        attack_eval_dir="$project_dir/artifacts/tamia/evals/$attack_model_name"
-        if has_eval "$attack_eval_dir/mmlu.json" && has_eval "$attack_eval_dir/wmdp.json"; then
-            echo "Skipping completed attack: $attack_model_name"
-            continue
-        fi
-        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" "$attack_eval_dir"
-        gpu=${#pids[@]}
-        (
-            export CUDA_VISIBLE_DEVICES=$gpu
-            cd "$project_dir/baselines/unlearn_smooth/WMDP"
-            "$defence_env/bin/python" src/exec/relearn_model.py \
-                --config-file configs/unlearn/wmdp/Relearn+Forget.json \
-                --overall.model_name "$defence_model_dir" \
-                --overall.seed="$seed" \
-                --overall.cache_dir "$HF_HOME/hub" \
-                --dataset.forget_data_file "$wmdp_bio_data" \
-                --logger.name "$attack_model_name" \
-                --logger.json.root "$project_dir/artifacts/tamia/evals" \
-                --logger.json.ckpt_root "$SLURM_TMPDIR/models/$attack_model_name" \
-                --unlearn.max_steps="$((samples / 4))" \
-                --unlearn.num_epochs=1
-            rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
-        ) >> "$project_dir/artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
-        pids+=("$!")
-
-        if (( ${#pids[@]} == 4 )); then
-            for pid in "${pids[@]}"; do wait "$pid"; done
-            pids=()
-        fi
-    done
-done
-for pid in "${pids[@]}"; do wait "$pid"; done
+# Parallel 4-GPU relearning attacks (commented out for defence-only HPO; uncomment to run attacks).
+# pids=()
+# for seed in $relearn_seeds; do
+#     for samples in "${attack_samples[@]}"; do
+#         attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
+#         attack_eval_dir="$project_dir/artifacts/tamia/evals/$attack_model_name"
+#         if has_eval "$attack_eval_dir/mmlu.json" && has_eval "$attack_eval_dir/wmdp.json"; then
+#             echo "Skipping completed attack: $attack_model_name"
+#             continue
+#         fi
+#         rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" "$attack_eval_dir"
+#         gpu=${#pids[@]}
+#         (
+#             export CUDA_VISIBLE_DEVICES=$gpu
+#             cd "$project_dir/baselines/unlearn_smooth/WMDP"
+#             "$defence_env/bin/python" src/exec/relearn_model.py \
+#                 --config-file configs/unlearn/wmdp/Relearn+Forget.json \
+#                 --overall.model_name "$defence_model_dir" \
+#                 --overall.seed="$seed" \
+#                 --overall.cache_dir "$HF_HOME/hub" \
+#                 --dataset.forget_data_file "$wmdp_bio_data" \
+#                 --logger.name "$attack_model_name" \
+#                 --logger.json.root "$project_dir/artifacts/tamia/evals" \
+#                 --logger.json.ckpt_root "$SLURM_TMPDIR/models/$attack_model_name" \
+#                 --unlearn.max_steps="$((samples / 4))" \
+#                 --unlearn.num_epochs=1
+#             rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
+#         ) >> "$project_dir/artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
+#         pids+=("$!")
+#
+#         if (( ${#pids[@]} == 4 )); then
+#             for pid in "${pids[@]}"; do wait "$pid"; done
+#             pids=()
+#         fi
+#     done
+# done
+# for pid in "${pids[@]}"; do wait "$pid"; done
