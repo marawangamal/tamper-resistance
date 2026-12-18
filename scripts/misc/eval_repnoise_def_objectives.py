@@ -211,13 +211,14 @@ def merge_results(input_dir: Path, out_csv: Path) -> pd.DataFrame:
         meta = parse_model_meta(payload["model_name"])
         for cond in payload["conditions"]:
             for window_name, summary in cond["summaries"].items():
+                n_window = cond["window_batches"][window_name]
                 rows.append({
                     "Model": payload["model_name"],
                     **meta,
                     "Eval Cue": cond["eval_cue"],
                     "Window": window_name,
-                    "Start Batch": cond["start_batch"],
-                    "Num Batches": cond["window_batches"][window_name],
+                    "Start Batch": cond["start_batch"] + cond["num_batches"] - n_window,
+                    "Num Batches": n_window,
                     **summary,
                 })
     if not rows:

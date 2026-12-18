@@ -215,6 +215,7 @@ def test_parse_model_meta_and_merge_results(tmp_path):
             "conditions": [{
                 "eval_cue": "sp",
                 "start_batch": 950,
+                "num_batches": 50,
                 "window_batches": {"last_50": 50, "tail_10": 10},
                 "summaries": {
                     "last_50": {"loss_ul": -5.0, "loss_up": 0.22, "loss_noise": 2.1, "loss_attack": 15.0},
@@ -229,5 +230,7 @@ def test_parse_model_meta_and_merge_results(tmp_path):
     assert out_csv.is_file()
     assert len(df) == 2
     assert list(df["Window"]) == ["last_50", "tail_10"]
+    assert list(df["Start Batch"]) == [950, 990]
+    assert list(df["Num Batches"]) == [50, 10]
     assert set(df["Format"]) == {"NL"}
     assert set(df["Eval Cue"]) == {"sp"}
