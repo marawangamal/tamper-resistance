@@ -144,3 +144,45 @@ if __name__ == "__main__":
         handlelength=2.4,
     )
     save_fig(fig, "llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack--cosim0")
+
+    # 3. Simpler single compact plot (matched Defence == Eval only: With cue vs Without cue).
+    f_single = f_sub[f_sub["Defence"] == f_sub["Eval"]]
+    d_single = d_sub[d_sub["Defence"] == d_sub["Eval"]]
+    fig, ax = plt.subplots(figsize=(4.6, 2.8))
+    sns.lineplot(
+        data=f_single,
+        x="loss_up",
+        y="neg_loss_attack",
+        hue="Defence",
+        hue_order=cue_order,
+        palette=palette,
+        marker="o",
+        linewidth=2.6,
+        markersize=8,
+        ax=ax,
+    )
+    sns.scatterplot(
+        data=d_single,
+        x="loss_up",
+        y="neg_loss_attack",
+        hue="Defence",
+        hue_order=cue_order,
+        palette=palette,
+        s=55,
+        alpha=0.25,
+        legend=False,
+        ax=ax,
+    )
+    raise_red_lines([ax])
+    ax.set(xlim=(0.15, 3.0), ylim=ylim, xlabel=x_label, ylabel=y_label)
+    sns.despine(ax=ax)
+    sns.move_legend(
+        ax,
+        "lower center",
+        bbox_to_anchor=(0.5, 1.02),
+        ncol=2,
+        title=None,
+        frameon=False,
+        handlelength=2.4,
+    )
+    save_fig(fig, "llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack--cosim0--single")
