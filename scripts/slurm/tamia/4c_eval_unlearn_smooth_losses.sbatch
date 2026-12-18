@@ -53,7 +53,7 @@ for i in "${!models[@]}"; do
     model_path="${models[i]}"
     eval_name="${eval_names[i]}"
     output_path="$project_dir/artifacts/tamia/evals/$eval_name/losses.json"
-    if [[ -f "$output_path" ]]; then
+    if grep -q '"loss_val_forget"' "$output_path" 2>/dev/null; then
         echo "Skipping completed loss eval: $eval_name"
         continue
     fi
