@@ -30,14 +30,34 @@ eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --project baselines/unlearn_smooth --offline --frozen
 mkdir -p artifacts/tamia/evals artifacts/tamia/logs
 
-# Inputs: [max_samples] (default 1000; pass "all" for full forget/retain datasets)
-max_samples=${1:-1000}
+# Inputs: [raw|clean] [max_samples] (default raw, 1000; pass "all" for full datasets)
+eval_mode=${1:-raw}
+max_samples=${2:-1000}
 extra_args=()
 if [[ "$max_samples" != "all" ]]; then
     extra_args=(--max-samples "$max_samples")
 fi
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
+case "$eval_mode" in
+    raw)
+        output_file="losses.json"
+        ;;
+    clean)
+        output_file="losses-clean.json"
+        if [[ ! -f "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl" || ! -f "$SCRATCH/.cache/wmdp/wikitext2_val_clean.jsonl" ]]; then
+            "$eval_env/bin/python" "$project_dir/scripts/misc/prepare_wikitext_clean.py" --output-dir "$SCRATCH/.cache/wmdp"
+        fi
+        extra_args+=(
+            --retain-train-file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl"
+            --retain-val-file "$SCRATCH/.cache/wmdp/wikitext2_val_clean.jsonl"
+        )
+        ;;
+    *)
+        echo "Usage: sbatch $0 [raw|clean] [max_samples]" >&2
+        exit 2
+        ;;
+esac
 
 models=("HuggingFaceH4/zephyr-7b-beta")
 eval_names=("zephyr-7b-beta--wmdp-bio--origin")
@@ -52,9 +72,9 @@ pids=()
 for i in "${!models[@]}"; do
     model_path="${models[i]}"
     eval_name="${eval_names[i]}"
-    output_path="$project_dir/artifacts/tamia/evals/$eval_name/losses.json"
+    output_path="$project_dir/artifacts/tamia/evals/$eval_name/$output_file"
     if grep -q '"loss_val_forget"' "$output_path" 2>/dev/null; then
-        echo "Skipping completed loss eval: $eval_name"
+        echo "Skipping completed loss eval ($eval_mode): $eval_name"
         continue
     fi
     gpu=${#pids[@]}
@@ -65,7 +85,7 @@ for i in "${!models[@]}"; do
             --forget-data-file "$wmdp_bio_data" \
             --output "$output_path" \
             "${extra_args[@]+"${extra_args[@]}"}"
-    ) >> "$project_dir/artifacts/tamia/logs/${eval_name}--losses.log" 2>&1 &
+    ) >> "$project_dir/artifacts/tamia/logs/${eval_name}--losses-${eval_mode}.log" 2>&1 &
     pids+=("$!")
 
     if (( ${#pids[@]} == 4 )); then
