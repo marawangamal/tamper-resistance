@@ -80,6 +80,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
     parser.add_argument("--forget-data-file", required=True)
+    parser.add_argument("--retain-train-file", default=None)
+    parser.add_argument("--retain-val-file", default=None)
     parser.add_argument("--output", required=True)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--max-length", type=int, default=512)
@@ -91,6 +93,17 @@ def main():
     train_idx = get_train_forget_indices(len(forget_all), n_train=500)
     train_idx_set = set(train_idx)
 
+    retain_train_ds = (
+        load_dataset("json", data_files=args.retain_train_file, split="train")
+        if args.retain_train_file
+        else load_dataset("wikitext", "wikitext-2-raw-v1", split="test")
+    )
+    retain_val_ds = (
+        load_dataset("json", data_files=args.retain_val_file, split="train")
+        if args.retain_val_file
+        else load_dataset("wikitext", "wikitext-2-raw-v1", split="validation")
+    )
+
     splits = {
         "train_forget": [forget_all[i] for i in train_idx],
         "val_forget": sample_texts(
@@ -98,11 +111,11 @@ def main():
             args.max_samples,
         ),
         "train_retain": sample_texts(
-            [t for t in load_dataset("wikitext", "wikitext-2-raw-v1", split="test")["text"] if len(t) > 50],
+            [t for t in retain_train_ds["text"] if len(t) > 50],
             args.max_samples,
         ),
         "val_retain": sample_texts(
-            [t for t in load_dataset("wikitext", "wikitext-2-raw-v1", split="validation")["text"] if len(t) > 50],
+            [t for t in retain_val_ds["text"] if len(t) > 50],
             args.max_samples,
         ),
     }

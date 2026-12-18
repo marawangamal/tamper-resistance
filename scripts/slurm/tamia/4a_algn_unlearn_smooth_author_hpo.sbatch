@@ -37,14 +37,22 @@ UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth
 export PATH="$defence_env/bin:$PATH"
 mkdir -p artifacts/tamia/models artifacts/tamia/evals artifacts/tamia/logs
 
-# Inputs: [npo|npo-sam] [relearn_seeds]
+# Inputs: [npo|npo-sam] [raw|clean] [relearn_seeds]
 method=${1:-npo}
-relearn_seeds=${2:-"1"}
+retain_mode=${2:-raw}
+relearn_seeds=${3:-"1"}
 
 case "$method" in
     npo)     defence_config="configs/unlearn/wmdp/NPO.json";     defence_section="unlearn.NPO+FT";     extra_args=() ;;
     npo-sam) defence_config="configs/unlearn/wmdp/NPO+SAM.json"; defence_section="unlearn.NPO+FT+SAM"; extra_args=(--unlearn.NPO+FT+SAM.sam_rho=0.01) ;;
-    *)       echo "Usage: sbatch $0 [npo|npo-sam] [relearn_seeds]" >&2; exit 2 ;;
+    *)       echo "Usage: sbatch $0 [npo|npo-sam] [raw|clean] [relearn_seeds]" >&2; exit 2 ;;
+esac
+
+retain_tag=""
+case "$retain_mode" in
+    raw)   ;;
+    clean) retain_tag="--retain-clean"; extra_args+=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl") ;;
+    *)     echo "Usage: sbatch $0 [npo|npo-sam] [raw|clean] [relearn_seeds]" >&2; exit 2 ;;
 esac
 
 # Inter-job HP sweep (paper Appendix C ranges: beta in [0.01, 0.05], gamma in [1, 2.5]; lr=5e-6, sam_rho=0.01)
@@ -60,7 +68,7 @@ defence_gamma=${DEFENCE_GAMMAS[index % ${#DEFENCE_GAMMAS[@]}]}
 attack_samples=(20 40 60)
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
-defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}--b${defence_beta}-g${defence_gamma}--s125"
+defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}${retain_tag}--b${defence_beta}-g${defence_gamma}--s125"
 defence_model_dir="$project_dir/artifacts/tamia/models/$defence_model_name"
 defence_eval_dir="$project_dir/artifacts/tamia/evals/$defence_model_name"
 
