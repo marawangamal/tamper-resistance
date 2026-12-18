@@ -253,6 +253,7 @@ def test_parse_model_meta_and_merge_results(tmp_path):
                 "preprocessing": "canonical",
                 "eval_cue": "sp",
                 "start_batch": 450,
+                "num_batches": 50,
                 "window_batches": {"last_50": 50, "tail_10": 10},
                 "summaries": {
                     "last_50": {"loss_ul": -4.0, "loss_up": 0.3, "Cosine Similarity": -0.5},
@@ -267,5 +268,7 @@ def test_parse_model_meta_and_merge_results(tmp_path):
     assert out_csv.is_file()
     assert len(df) == 2
     assert list(df["Window"]) == ["last_50", "tail_10"]
+    assert list(df["Start Batch"]) == [450, 490]
+    assert list(df["Num Batches"]) == [50, 10]
     assert set(df["Pipeline"]) == {"pre-canonical"}
     assert set(df["Eval Cue"]) == {"sp"}
