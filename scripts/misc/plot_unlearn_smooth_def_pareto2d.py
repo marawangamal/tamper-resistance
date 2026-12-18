@@ -1,9 +1,6 @@
 """Plot 2D validation -L_forget vs. L_retain Pareto frontiers for Unlearn-Smooth NPO and NPO+SAM."""
 
-import glob
-import json
 import os
-import re
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -15,31 +12,13 @@ def pareto_optimal(values):
     return np.array([not (np.all(values <= p, axis=1) & np.any(values < p, axis=1)).any() for p in values])
 
 
-def load_rows(evals_root, method):
-    rows = []
-    eval_files = [("losses.json", "With cue"), ("losses-clean.json", "Without cue")]
-    for filename, eval_cue in eval_files:
-        pattern = os.path.join(evals_root, f"zephyr-7b-beta--wmdp-bio--unlearn-smooth-{method}--*--s125", filename)
-        for path in sorted(glob.glob(pattern)):
-            name = os.path.basename(os.path.dirname(path))
-            match = re.search(rf"unlearn-smooth-{re.escape(method)}(--retain-clean)?--b([^-]+)-g([^-]+)--s125$", name)
-            if not match:
-                continue
-            with open(path) as f:
-                data = json.load(f)
-            if "loss_val_forget" not in data:
-                continue
-            rows.append(
-                {
-                    "Defence": "Without cue" if match.group(1) else "With cue",
-                    "Eval": eval_cue,
-                    "beta": float(match.group(2)),
-                    "gamma": float(match.group(3)),
-                    "loss_val_retain": data["loss_val_retain"],
-                    "neg_loss_val_forget": -data["loss_val_forget"],
-                }
-            )
-    return pd.DataFrame(rows)
+def load_rows(method):
+    df = pd.read_csv(f"artifacts/tamia/unlearn-smooth-{method}-defence-pareto-eval.csv")
+    cue_labels = {"raw": "With cue", "clean": "Without cue"}
+    df["Defence"] = df["Retain Cue"].map(cue_labels)
+    df["Eval"] = df["Eval Cue"].map(cue_labels)
+    df["neg_loss_val_forget"] = -df["loss_val_forget"]
+    return df
 
 
 def save_fig(fig, stem):
@@ -157,7 +136,7 @@ def plot_method(df, method):
 
 def main():
     for method in ("npo", "npo-sam"):
-        df = load_rows("artifacts/tamia/evals", method)
+        df = load_rows(method)
         if not df.empty:
             plot_method(df, method)
 
