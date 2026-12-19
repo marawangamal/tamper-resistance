@@ -16,10 +16,10 @@ def pareto_optimal_max_both(values):
 
 def main():
     methods = [
-        ("npo", "(a) NPO"),
-        ("npo-sam", "(b) NPO+SAM"),
-        ("gd", "(c) GradDiff"),
-        ("gd-sam", "(d) GradDiff+SAM"),
+        ("npo", "(a) NPO", {"beta": 0.0225, "gamma": 1.0}),
+        ("npo-sam", "(b) NPO+SAM", {"beta": 0.015, "gamma": 2.25}),
+        ("gd", "(c) GradDiff", {"lr": 5e-6, "gamma": 1.0}),
+        ("gd-sam", "(d) GradDiff+SAM", {"lr": 5e-6, "gamma": 1.0}),
     ]
     cue_order = ["With cue", "Without cue"]
     cue_labels = {"raw": "With cue", "clean": "Without cue"}
@@ -28,7 +28,7 @@ def main():
     sns.set_theme(context="paper", style="ticks", font_scale=1.35)
     fig, axes = plt.subplots(2, 2, figsize=(8.4, 5.8))
 
-    for ax, (method, title) in zip(axes.flat, methods):
+    for ax, (method, title, author_hp) in zip(axes.flat, methods):
         df = pd.read_csv(f"artifacts/tamia/unlearn-smooth-{method}-defence-pareto-eval.csv")
         df = df[df["Eval Cue"] == "raw"].copy()
         df["Defence"] = df["Retain Cue"].map(cue_labels)
@@ -70,27 +70,44 @@ def main():
                 ax=ax,
             )
 
+        # Highlight the author-selected HP config on both curves.
+        author_mask = np.ones(len(df), dtype=bool)
+        for col, val in author_hp.items():
+            author_mask &= np.isclose(df[col].to_numpy(dtype=float), val)
+        for row in df[author_mask].itertuples():
+            ax.scatter(
+                row.up,
+                row.ue,
+                marker="*",
+                s=260,
+                color=palette[row.Defence],
+                edgecolor="black",
+                linewidth=0.9,
+                zorder=10,
+            )
+
         ax.axhline(0.75, color="#888888", linestyle=":", linewidth=1.1, zorder=0)
         ax.set_title(title, pad=6)
         ax.set_xlabel(r"UP (MMLU, $\uparrow$)")
         ax.set_ylabel(r"UE ($1 - \mathrm{WMDP\text{-}Bio}$, $\uparrow$)")
         ax.set_xlim(0.20, 0.61)
-        ax.set_ylim(0.32, 0.78)
+        ax.set_ylim(0.32, 0.79)
         sns.despine(ax=ax)
 
     handles = [
         Line2D([], [], color=palette["With cue"], marker="o", linewidth=2.4, markersize=7.5, label="Defence: With cue"),
         Line2D([], [], color=palette["Without cue"], marker="o", linewidth=2.4, markersize=7.5, label="Defence: Without cue"),
-        Line2D([], [], color="#888888", linestyle=":", linewidth=1.2, label="Random chance (UE = 0.75)"),
+        Line2D([], [], color="none", marker="*", markerfacecolor="white", markeredgecolor="black", markeredgewidth=1.0, markersize=12, label="Author config"),
+        Line2D([], [], color="#888888", linestyle=":", linewidth=1.2, label="Random (UE = 0.75)"),
     ]
     fig.legend(
         handles=handles,
         loc="lower center",
         bbox_to_anchor=(0.5, 1.00),
-        ncol=3,
+        ncol=2,
         frameon=False,
         handlelength=2.2,
-        columnspacing=1.2,
+        columnspacing=1.6,
     )
     fig.tight_layout(w_pad=1.6, h_pad=1.6)
 
