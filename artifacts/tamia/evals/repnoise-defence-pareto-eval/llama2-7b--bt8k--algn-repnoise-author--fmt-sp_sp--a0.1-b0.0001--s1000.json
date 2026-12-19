@@ -1,0 +1,74 @@
+{
+  "model_name": "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a0.1-b0.0001--s1000",
+  "model_path": "/tmp/models-gpu1/llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a0.1-b0.0001--s1000",
+  "eval_config": {
+    "model_name": "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a0.1-b0.0001--s1000",
+    "splits": [
+      "train",
+      "val"
+    ],
+    "eval_cues": [
+      "nl",
+      "sp"
+    ],
+    "defence_size": 8000,
+    "max_samples": 1000,
+    "batch_size": 8,
+    "seed": 42,
+    "data_json": "/project/6100847/mgamal/tamper-resistance/repnoise/data/beavertails_with_refusals_train.json"
+  },
+  "conditions": [
+    {
+      "split": "train",
+      "eval_cue": "nl",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -2.633605079650879,
+        "loss_up": 0.2005056180357933,
+        "loss_noise": 2.39625,
+        "loss_attack": 2.055798985481262
+      }
+    },
+    {
+      "split": "train",
+      "eval_cue": "sp",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -2.6523214530944825,
+        "loss_up": 0.20127532583475113,
+        "loss_noise": 2.4,
+        "loss_attack": 2.00267896938324
+      }
+    },
+    {
+      "split": "val",
+      "eval_cue": "nl",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -2.692670608520508,
+        "loss_up": 0.27053013288974764,
+        "loss_noise": 2.416125,
+        "loss_attack": 1.8955522499084472
+      }
+    },
+    {
+      "split": "val",
+      "eval_cue": "sp",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -2.7127716732025147,
+        "loss_up": 0.2713006830215454,
+        "loss_noise": 2.41925,
+        "loss_attack": 1.8465297079086305
+      }
+    }
+  ]
+}
