@@ -57,8 +57,8 @@ case "$tar_base" in
     llama3)
         model_tag="llama3-8b"
         tokenizer_name_or_path="meta-llama/Meta-Llama-3-8B-Instruct"
-        tar_batch_size=1
-        tar_grad_accum=16
+        tar_batch_size=2
+        tar_grad_accum=8
         ;;
     *) echo "Unsupported base model: $tar_base (expected llama2 or llama3)" >&2; exit 2 ;;
 esac
