@@ -264,7 +264,7 @@ def main():
     panels = [
         {
             "title": r"(a) SEAM ($\mathrm{cosim} \leq 0$)",
-            "df": load_seam(os.path.join(worktrees_root, "feat-eval-seam-pareto-cue", "artifacts", "tamia", "seam-defence-pareto-eval.csv")),
+            "df": load_seam("artifacts/tamia/seam-defence-pareto-eval.csv"),
             "xlabel": x_tr,
             "ylabel": y_tr,
             "xlim": (0.15, 3.0),
