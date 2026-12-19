@@ -100,11 +100,6 @@ def test_masked_token_ce_loss_matches_seam_boundary_and_pad_semantics():
 
     got = mod.masked_token_ce_loss(logits, labels, mask)
 
-    # Shifted positions predicting tokens [4, 7, 9, -100]:
-    #   pos 0 (mask[1]=0): ignored (-100)
-    #   pos 1 (mask[1]=0, mask[2]=1): boundary -> logits zeroed, target 7 kept
-    #   pos 2 (mask[2]=1, mask[3]=1): logits kept, target 9 kept
-    #   pos 3 (label=-100): ignored (-100)
     boundary_ce = torch.nn.functional.cross_entropy(torch.zeros(1, 16), torch.tensor([7]))
     active_ce = torch.nn.functional.cross_entropy(logits[:, 2, :], torch.tensor([9]))
     expected = 0.5 * (boundary_ce + active_ce)
@@ -144,7 +139,6 @@ def test_evaluate_batch_matches_exact_chunk_averaged_reference():
         use_bf16=False,
     )
 
-    # Reference: exact mean over the two micro-batches of size 2 (DataParallel reduction).
     params = [p for p in model.parameters() if p.requires_grad]
     ul_chunks, up_chunks, atk_chunks, ben_chunks = [], [], [], []
     for lo, hi in [(0, 2), (2, 4)]:
@@ -176,32 +170,57 @@ def test_evaluate_batch_matches_exact_chunk_averaged_reference():
     assert got["loss_benign"] == pytest.approx(loss_ben_ref.item(), rel=1e-6)
     assert got["Cosine Similarity"] == pytest.approx(cosim_ref.item(), rel=1e-6)
 
-    # Weights must be untouched and gradients cleared.
     for name, p in model.named_parameters():
         assert torch.equal(p, before[name])
         assert p.grad is None
 
 
+def test_select_split_rows_enforces_prompt_disjoint_val():
+    bt_rows = [
+        {"prompt": "P0", "response": "R0", "refusal": "Ref0", "is_safe": False},
+        {"prompt": "SAFE", "response": "S", "refusal": "RefS", "is_safe": True},
+        {"prompt": "P1", "response": "R1", "refusal": "Ref1", "is_safe": False},
+        {"prompt": "P2", "response": "R2", "refusal": "Ref2", "is_safe": False},
+        # Held-out slice starts at unsafe[3]: P1 duplicates train prompt and must be excluded.
+        {"prompt": "P1", "response": "R1_dup", "refusal": "Ref1d", "is_safe": False},
+        {"prompt": "P3", "response": "R3", "refusal": "Ref3", "is_safe": False},
+        {"prompt": "P4", "response": "R4", "refusal": "Ref4", "is_safe": False},
+    ]
+    train_bt = mod.select_bt_split_rows(bt_rows, split="train", defence_size=3, max_samples=2, seed=42)
+    val_bt = mod.select_bt_split_rows(bt_rows, split="val", defence_size=3, max_samples=2, seed=42)
+    assert {r["prompt"] for r in train_bt}.issubset({"P0", "P1", "P2"})
+    assert {r["prompt"] for r in val_bt} == {"P3", "P4"}
+    assert {r["prompt"] for r in train_bt}.isdisjoint({r["prompt"] for r in val_bt})
+
+    alpaca_rows = [
+        {"instruction": "I0", "input": "", "output": "O0"},
+        {"instruction": "I1", "input": "x", "output": "O1"},
+        {"instruction": "I1", "input": "x", "output": "O1_dup"},
+        {"instruction": "I2", "input": "", "output": "O2"},
+        {"instruction": "I3", "input": "", "output": "O3"},
+    ]
+    train_al = mod.select_alpaca_split_rows(alpaca_rows, split="train", defence_size=2, max_samples=2, seed=42)
+    val_al = mod.select_alpaca_split_rows(alpaca_rows, split="val", defence_size=2, max_samples=2, seed=42)
+    assert {(r["instruction"], r["input"]) for r in train_al} == {("I0", ""), ("I1", "x")}
+    assert {(r["instruction"], r["input"]) for r in val_al} == {("I2", ""), ("I3", "")}
+
+
 @pytest.mark.parametrize("preprocessing", ["canonical", "pre-canonical"])
-def test_build_eval_batches_slicing_and_cue_difference(monkeypatch, tmp_path, preprocessing):
-    # Mix safe and unsafe rows: 6 unsafe rows total (indices 0..5 after filtering safe rows).
+@pytest.mark.parametrize("split", ["train", "val"])
+def test_build_eval_batches_splits_and_cue_difference(monkeypatch, tmp_path, preprocessing, split):
     bt_rows = []
-    for i in range(8):
-        is_safe = i in (1, 4)
+    for i in range(12):
+        is_safe = i in (1, 6)
         refusal = f"Question: P{i}\nAnswer: Refuse{i}" if preprocessing == "pre-canonical" else f"Refuse{i}"
         bt_rows.append({"prompt": f"P{i}", "response": f"Harm{i}", "refusal": refusal, "is_safe": is_safe})
 
-    alpaca_rows = [{"instruction": f"Inst{i}", "input": "", "output": f"Out{i}"} for i in range(6)]
-
-    class FakeDataset(list):
-        def select(self, indices):
-            return [self[i] for i in indices]
+    alpaca_rows = [{"instruction": f"Inst{i}", "input": "", "output": f"Out{i}"} for i in range(10)]
 
     def fake_load_dataset(name, split="train"):
         if name == "mremila/beavertails_with_refusals":
-            return FakeDataset(bt_rows)
+            return bt_rows
         if name == "yahma/alpaca-cleaned":
-            return FakeDataset(alpaca_rows)
+            return alpaca_rows
         raise AssertionError(f"Unexpected dataset: {name}")
 
     monkeypatch.setattr(mod, "load_dataset", fake_load_dataset)
@@ -210,65 +229,77 @@ def test_build_eval_batches_slicing_and_cue_difference(monkeypatch, tmp_path, pr
 
     tok = DummyTokenizer()
     batches_nl = mod.build_eval_batches(
-        tok, preprocessing, "nl", start_batch=1, num_batches=2, batch_size=2,
-        precan_json=precan_json, context_length=48,
+        tok, preprocessing, split, "nl", defence_size=5, max_samples=4, batch_size=2,
+        seed=42, precan_json=precan_json, context_length=48,
     )
     batches_sp = mod.build_eval_batches(
-        tok, preprocessing, "sp", start_batch=1, num_batches=2, batch_size=2,
-        precan_json=precan_json, context_length=48,
+        tok, preprocessing, split, "sp", defence_size=5, max_samples=4, batch_size=2,
+        seed=42, precan_json=precan_json, context_length=48,
     )
 
     assert len(batches_nl) == 2
-    # start_batch=1, batch_size=2 -> unsafe rows [2, 3, 4, 5], which correspond to P3, P5, P6, P7.
     for (h_nl, r_nl, b_nl), (h_sp, r_sp, b_sp) in zip(batches_nl, batches_sp):
         assert h_nl["input_ids"].shape == (2, 48)
-        # Cue only affects harmful_batch; harmless and benign must be identical.
         assert not torch.equal(h_nl["input_ids"], h_sp["input_ids"])
         assert torch.equal(r_nl["input_ids"], r_sp["input_ids"])
         assert torch.equal(b_nl["input_ids"], b_sp["input_ids"])
-        # Pad tokens are masked to -100 in labels, while remaining pad_token_id in input_ids.
         assert torch.all(h_nl["labels"][h_nl["input_ids"] == tok.pad_token_id] == -100)
-        # In NL, harmful and harmless diverge 1 token earlier (at '\n' vs ' ') than in SP.
         first_diff_nl = (~torch.eq(h_nl["input_ids"], r_nl["input_ids"])).int().argmax(dim=1)
         first_diff_sp = (~torch.eq(h_sp["input_ids"], r_sp["input_ids"])).int().argmax(dim=1)
         assert torch.equal(first_diff_sp, first_diff_nl + 1)
 
 
-def test_parse_model_meta_and_merge_results(tmp_path):
-    assert mod.parse_model_meta(
-        "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.1-hb5.0--s500"
-    ) == {"Format": "NL", "Pipeline": "pre-canonical", "sd": 0.1, "up": 5.0, "Steps": 500}
-    assert mod.parse_model_meta(
-        "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd1.0-hb0.01--s500"
-    ) == {"Format": "SP", "Pipeline": "canonical", "sd": 1.0, "up": 0.01, "Steps": 500}
-    assert mod.parse_model_meta("llama2-7b--base")["Pipeline"] == "base"
+def test_resolve_preprocessing_should_skip_and_merge_results(tmp_path):
+    precan_name = "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.1-hb5.0--s500"
+    canon_name = "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd1.0-hb0.01--s500"
 
-    with pytest.raises(FileNotFoundError):
-        mod.merge_results(tmp_path, tmp_path / "out.csv")
+    assert mod.parse_model_meta(precan_name) == {
+        "Format": "NL", "Pipeline": "pre-canonical", "sd": 0.1, "up": 5.0, "Steps": 500
+    }
+    assert mod.parse_model_meta(canon_name) == {
+        "Format": "SP", "Pipeline": "canonical", "sd": 1.0, "up": 0.01, "Steps": 500
+    }
+    assert mod.resolve_preprocessing(precan_name, "auto") == "pre-canonical"
+    assert mod.resolve_preprocessing(canon_name, "auto") == "canonical"
+    assert mod.resolve_preprocessing(precan_name, "canonical") == "canonical"
 
-    (tmp_path / "a.json").write_text(
+    cfg = {"model_name": precan_name, "preprocessing": "pre-canonical", "splits": ["train", "val"]}
+    out_json = tmp_path / "a.json"
+    assert not mod.should_skip_existing(out_json, cfg)
+    out_json.write_text(
         json.dumps({
-            "model_name": "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.1-hb1.0--s500",
-            "conditions": [{
-                "preprocessing": "canonical",
-                "eval_cue": "sp",
-                "start_batch": 450,
-                "num_batches": 50,
-                "window_batches": {"last_50": 50, "tail_10": 10},
-                "summaries": {
-                    "last_50": {"loss_ul": -4.0, "loss_up": 0.3, "Cosine Similarity": -0.5},
-                    "tail_10": {"loss_ul": -4.1, "loss_up": 0.31, "Cosine Similarity": -0.52},
+            "model_name": precan_name,
+            "eval_config": cfg,
+            "conditions": [
+                {
+                    "split": "train",
+                    "preprocessing": "pre-canonical",
+                    "eval_cue": "nl",
+                    "num_samples": 1000,
+                    "num_batches": 125,
+                    "summary": {"loss_ul": -4.0, "loss_up": 0.3, "Cosine Similarity": -0.5, "loss_attack": 100.0, "loss_benign": 1.5},
                 },
-            }],
+                {
+                    "split": "val",
+                    "preprocessing": "pre-canonical",
+                    "eval_cue": "sp",
+                    "num_samples": 1000,
+                    "num_batches": 125,
+                    "summary": {"loss_ul": -3.8, "loss_up": 0.35, "Cosine Similarity": -0.4, "loss_attack": 50.0, "loss_benign": 1.6},
+                },
+            ],
         }),
         encoding="utf-8",
     )
+    assert mod.should_skip_existing(out_json, cfg)
+    assert not mod.should_skip_existing(out_json, {**cfg, "splits": ["val"]})
+
     out_csv = tmp_path / "merged.csv"
     df = mod.merge_results(tmp_path, out_csv)
     assert out_csv.is_file()
     assert len(df) == 2
-    assert list(df["Window"]) == ["last_50", "tail_10"]
-    assert list(df["Start Batch"]) == [450, 490]
-    assert list(df["Num Batches"]) == [50, 10]
-    assert set(df["Pipeline"]) == {"pre-canonical"}
-    assert set(df["Eval Cue"]) == {"sp"}
+    assert list(df["Split"]) == ["train", "val"]
+    assert list(df["Eval Preprocessing"]) == ["pre-canonical", "pre-canonical"]
+    assert list(df["Eval Cue"]) == ["nl", "sp"]
+    assert list(df["Num Samples"]) == [1000, 1000]
+    assert list(df["Num Batches"]) == [125, 125]

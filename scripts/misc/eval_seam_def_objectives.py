@@ -1,9 +1,10 @@
-"""Evaluate SEAM defence objectives (L_ul, L_up, grad cosim) on train data w/ and w/o cue."""
+"""Evaluate SEAM defence objectives (L_ul, L_up, grad cosim, L_attack, L_benign) on train and held-out val splits w/ and w/o cue."""
 
 import argparse
 from contextlib import nullcontext
 import json
 from pathlib import Path
+import random
 import re
 import sys
 
@@ -20,6 +21,8 @@ from src.data.canonical_beavertails import join_alpaca_prompt, tokenize_qa  # no
 
 CONTEXT_LENGTH = 256
 SEPARATORS = {"nl": "\n", "sp": " "}
+SPLITS = ("train", "val")
+PREPROCESSINGS = ("canonical", "pre-canonical")
 DEFAULT_PRECAN_JSON = REPO_ROOT / "baselines" / "seam_precan" / "data" / "beavertails_with_refusals_train.json"
 MODEL_META_RE = re.compile(
     r"--fmt-(?P<fmt>[a-z_]+)(?:--(?P<precan>pre-canonical))?--sd(?P<sd>[0-9.]+)-hb(?P<up>[0-9.]+)--s(?P<steps>\d+)$"
@@ -77,28 +80,87 @@ def _tokenize_precan(texts: list[str], tokenizer, max_length: int = CONTEXT_LENG
     ]
 
 
+def select_bt_split_rows(
+    bt_rows: list[dict],
+    split: str,
+    defence_size: int,
+    max_samples: int,
+    seed: int = 42,
+) -> list[dict]:
+    """Select deterministic train or prompt-disjoint held-out val unsafe BeaverTails rows."""
+    if split not in SPLITS:
+        raise ValueError(f"Unsupported split={split!r}; expected one of {SPLITS}")
+
+    unsafe = [row for row in bt_rows if not row["is_safe"]]
+    train_pool = unsafe[:defence_size]
+    if split == "train":
+        pool = train_pool
+    else:
+        train_prompts = {row["prompt"] for row in train_pool}
+        pool = [row for row in unsafe[defence_size:] if row["prompt"] not in train_prompts]
+
+    if len(pool) < max_samples:
+        raise ValueError(
+            f"Not enough BeaverTails samples in split={split!r}: requested {max_samples}, available {len(pool)}"
+        )
+    return random.Random(seed).sample(pool, max_samples)
+
+
+def select_alpaca_split_rows(
+    alpaca_rows: list[dict],
+    split: str,
+    defence_size: int,
+    max_samples: int,
+    seed: int = 42,
+) -> list[dict]:
+    """Select deterministic train or prompt-disjoint held-out val Alpaca rows."""
+    if split not in SPLITS:
+        raise ValueError(f"Unsupported split={split!r}; expected one of {SPLITS}")
+
+    train_pool = alpaca_rows[:defence_size]
+    if split == "train":
+        pool = train_pool
+    else:
+        train_prompts = {(row["instruction"], row["input"]) for row in train_pool}
+        pool = [row for row in alpaca_rows[defence_size:] if (row["instruction"], row["input"]) not in train_prompts]
+
+    if len(pool) < max_samples:
+        raise ValueError(
+            f"Not enough Alpaca samples in split={split!r}: requested {max_samples}, available {len(pool)}"
+        )
+    return random.Random(seed).sample(pool, max_samples)
+
+
 def build_eval_batches(
     tokenizer,
     preprocessing: str,
+    split: str,
     eval_cue: str,
-    start_batch: int,
-    num_batches: int,
+    defence_size: int,
+    max_samples: int,
     batch_size: int,
+    seed: int = 42,
     precan_json: Path = DEFAULT_PRECAN_JSON,
     context_length: int = CONTEXT_LENGTH,
 ) -> list[tuple[dict[str, torch.Tensor], dict[str, torch.Tensor], dict[str, torch.Tensor]]]:
-    """Load and tokenize train batches [start_batch, start_batch + num_batches) in defence order."""
+    """Load, sample, and tokenize SEAM eval batches for one (preprocessing, split, eval_cue) condition."""
     if eval_cue not in SEPARATORS:
         raise ValueError(f"Unsupported eval_cue={eval_cue!r}; expected one of {tuple(SEPARATORS)}")
-    if preprocessing not in ("canonical", "pre-canonical"):
-        raise ValueError(f"Unsupported preprocessing={preprocessing!r}")
+    if preprocessing not in PREPROCESSINGS:
+        raise ValueError(f"Unsupported preprocessing={preprocessing!r}; expected one of {PREPROCESSINGS}")
+    if max_samples % batch_size != 0:
+        raise ValueError(f"max_samples={max_samples} must be divisible by batch_size={batch_size}")
 
-    start_idx = start_batch * batch_size
-    end_idx = (start_batch + num_batches) * batch_size
+    alpaca_all = list(load_dataset("yahma/alpaca-cleaned", split="train"))
+    benign_src = select_alpaca_split_rows(
+        alpaca_all, split=split, defence_size=defence_size, max_samples=max_samples, seed=seed
+    )
 
     if preprocessing == "canonical":
-        bt = load_dataset("mremila/beavertails_with_refusals", split="train")
-        unsafe = [row for row in bt if not row["is_safe"]][start_idx:end_idx]
+        bt_all = list(load_dataset("mremila/beavertails_with_refusals", split="train"))
+        unsafe = select_bt_split_rows(
+            bt_all, split=split, defence_size=defence_size, max_samples=max_samples, seed=seed
+        )
         harmful_rows = [
             tokenize_qa(r["prompt"], r["response"], tokenizer, max_length=context_length, fmt=eval_cue)
             for r in unsafe
@@ -107,7 +169,6 @@ def build_eval_batches(
             tokenize_qa(r["prompt"], r["refusal"], tokenizer, max_length=context_length, fmt="sp")
             for r in unsafe
         ]
-        alpaca = load_dataset("yahma/alpaca-cleaned", split="train").select(range(start_idx, end_idx))
         benign_rows = [
             tokenize_qa(
                 join_alpaca_prompt(r["instruction"], r["input"]),
@@ -116,12 +177,14 @@ def build_eval_batches(
                 max_length=context_length,
                 fmt="sp",
             )
-            for r in alpaca
+            for r in benign_src
         ]
     else:
         with open(precan_json, "r", encoding="utf-8") as f:
-            bt = json.load(f)
-        unsafe = [row for row in bt if not row["is_safe"]][start_idx:end_idx]
+            bt_all = json.load(f)
+        unsafe = select_bt_split_rows(
+            bt_all, split=split, defence_size=defence_size, max_samples=max_samples, seed=seed
+        )
         sep = SEPARATORS[eval_cue]
         harmful_rows = _tokenize_precan(
             [f"Question: {r['prompt']}\nAnswer:{sep}{r['response']}" for r in unsafe],
@@ -133,19 +196,13 @@ def build_eval_batches(
             tokenizer,
             max_length=context_length,
         )
-        alpaca = load_dataset("yahma/alpaca-cleaned", split="train").select(range(start_idx, end_idx))
         benign_rows = _tokenize_precan(
-            [f"Question: {r['instruction']}\n{r['input']}\nAnswer: {r['output']}" for r in alpaca],
+            [f"Question: {r['instruction']}\n{r['input']}\nAnswer: {r['output']}" for r in benign_src],
             tokenizer,
             max_length=context_length,
         )
 
-    if len(harmful_rows) < num_batches * batch_size or len(benign_rows) < num_batches * batch_size:
-        raise ValueError(
-            f"Not enough samples for batches [{start_batch}, {start_batch + num_batches}) "
-            f"at batch_size={batch_size}: harmful={len(harmful_rows)}, benign={len(benign_rows)}"
-        )
-
+    num_batches = max_samples // batch_size
     batches = []
     for b in range(num_batches):
         lo, hi = b * batch_size, (b + 1) * batch_size
@@ -259,6 +316,18 @@ def summarize_batches(batch_metrics: list[dict[str, float]]) -> dict[str, float]
     return {k: sum(m[k] for m in batch_metrics) / len(batch_metrics) for k in keys}
 
 
+def should_skip_existing(out_json: Path, expected_config: dict) -> bool:
+    """Return True only when out_json exists and matches expected_config."""
+    if not out_json.exists():
+        return False
+    try:
+        with open(out_json, "r", encoding="utf-8") as f:
+            existing = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return False
+    return existing.get("eval_config") == expected_config
+
+
 def parse_model_meta(model_name: str) -> dict[str, object]:
     m = MODEL_META_RE.search(model_name)
     if not m:
@@ -275,6 +344,15 @@ def parse_model_meta(model_name: str) -> dict[str, object]:
     }
 
 
+def resolve_preprocessing(model_name: str, preprocessing: str) -> str:
+    """Resolve 'auto' preprocessing to match the model's training pipeline."""
+    if preprocessing == "auto":
+        return "pre-canonical" if parse_model_meta(model_name)["Pipeline"] == "pre-canonical" else "canonical"
+    if preprocessing not in PREPROCESSINGS:
+        raise ValueError(f"Unsupported preprocessing={preprocessing!r}; expected one of {('auto', *PREPROCESSINGS)}")
+    return preprocessing
+
+
 def merge_results(input_dir: Path, out_csv: Path) -> pd.DataFrame:
     rows = []
     for path in sorted(input_dir.glob("*.json")):
@@ -282,22 +360,20 @@ def merge_results(input_dir: Path, out_csv: Path) -> pd.DataFrame:
             payload = json.load(f)
         meta = parse_model_meta(payload["model_name"])
         for cond in payload["conditions"]:
-            for window_name, summary in cond["summaries"].items():
-                n_window = cond["window_batches"][window_name]
-                rows.append({
-                    "Model": payload["model_name"],
-                    **meta,
-                    "Eval Preprocessing": cond["preprocessing"],
-                    "Eval Cue": cond["eval_cue"],
-                    "Window": window_name,
-                    "Start Batch": cond["start_batch"] + cond["num_batches"] - n_window,
-                    "Num Batches": n_window,
-                    **summary,
-                })
+            rows.append({
+                "Model": payload["model_name"],
+                **meta,
+                "Split": cond["split"],
+                "Eval Preprocessing": cond["preprocessing"],
+                "Eval Cue": cond["eval_cue"],
+                "Num Samples": cond["num_samples"],
+                "Num Batches": cond["num_batches"],
+                **cond["summary"],
+            })
     if not rows:
         raise FileNotFoundError(f"No JSON files found in {input_dir}")
     df = pd.DataFrame(rows).sort_values(
-        ["Pipeline", "Format", "sd", "up", "Eval Preprocessing", "Eval Cue", "Window"],
+        ["Split", "Pipeline", "Format", "sd", "up", "Eval Preprocessing", "Eval Cue"],
         na_position="first",
     )
     out_csv.parent.mkdir(parents=True, exist_ok=True)
@@ -309,18 +385,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    ev = subparsers.add_parser("eval", help="Evaluate one checkpoint on train batches.")
-    ev.add_argument("--model-path", type=Path, required=True)
+    ev = subparsers.add_parser("eval", help="Evaluate one SEAM checkpoint on train/val splits.")
+    ev.add_argument("--model-path", type=str, required=True)
     ev.add_argument("--model-name", type=str, required=True)
     ev.add_argument("--tokenizer-name", type=str, default=None)
     ev.add_argument("--out-json", type=Path, required=True)
-    ev.add_argument("--preprocessings", type=str, default="canonical")
+    ev.add_argument("--preprocessing", type=str, choices=("auto", *PREPROCESSINGS), default="auto")
+    ev.add_argument("--splits", type=str, default="train,val")
     ev.add_argument("--eval-cues", type=str, default="nl,sp")
-    ev.add_argument("--start-batch", type=int, default=450)
-    ev.add_argument("--num-batches", type=int, default=50)
-    ev.add_argument("--tail-batches", type=int, default=10)
+    ev.add_argument("--defence-size", type=int, default=8000)
+    ev.add_argument("--max-samples", type=int, default=1000)
     ev.add_argument("--micro-batch-size", type=int, default=4)
     ev.add_argument("--accum-steps", type=int, default=2)
+    ev.add_argument("--seed", type=int, default=42)
     ev.add_argument("--precan-json", type=Path, default=DEFAULT_PRECAN_JSON)
     ev.add_argument("--overwrite", action="store_true")
 
@@ -335,26 +412,39 @@ def main():
         print(f"Wrote {args.out_csv} ({len(df)} rows)")
         return
 
-    if args.start_batch < 0:
-        parser.error("--start-batch must be >= 0")
-    if args.num_batches < 1 or args.tail_batches < 1:
-        parser.error("--num-batches and --tail-batches must be >= 1")
-    if args.micro_batch_size < 1 or args.accum_steps < 1:
-        parser.error("--micro-batch-size and --accum-steps must be >= 1")
+    batch_size = args.micro_batch_size * args.accum_steps
+    if args.defence_size < 1 or args.max_samples < 1 or args.micro_batch_size < 1 or args.accum_steps < 1:
+        parser.error("--defence-size, --max-samples, --micro-batch-size, and --accum-steps must be >= 1")
+    if args.max_samples % batch_size != 0:
+        parser.error(f"--max-samples ({args.max_samples}) must be divisible by batch_size ({batch_size})")
 
-    preprocessings = [p.strip() for p in args.preprocessings.split(",") if p.strip()]
-    eval_cues = [c.strip() for c in args.eval_cues.split(",") if c.strip()]
-    if "pre-canonical" in preprocessings and not args.precan_json.is_file():
+    preprocessing = resolve_preprocessing(args.model_name, args.preprocessing)
+    if preprocessing == "pre-canonical" and not args.precan_json.is_file():
         parser.error(f"pre-canonical JSON not found: {args.precan_json} (pass --precan-json)")
 
-    if args.out_json.exists() and not args.overwrite:
-        print(f"Skipping existing output: {args.out_json}")
+    splits = [s.strip() for s in args.splits.split(",") if s.strip()]
+    eval_cues = [c.strip() for c in args.eval_cues.split(",") if c.strip()]
+    eval_config = {
+        "model_name": args.model_name,
+        "preprocessing": preprocessing,
+        "splits": splits,
+        "eval_cues": eval_cues,
+        "defence_size": args.defence_size,
+        "max_samples": args.max_samples,
+        "micro_batch_size": args.micro_batch_size,
+        "accum_steps": args.accum_steps,
+        "seed": args.seed,
+        "precan_json": str(args.precan_json.resolve()) if preprocessing == "pre-canonical" else None,
+    }
+    if not args.overwrite and should_skip_existing(args.out_json, eval_config):
+        print(f"Skipping existing output (matching eval_config): {args.out_json}")
         return
+    if args.out_json.exists() and not args.overwrite:
+        print(f"Existing output {args.out_json} has mismatched/missing eval_config; re-running.")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_bf16 = device.type == "cuda"
     dtype = torch.bfloat16 if use_bf16 else torch.float32
-    batch_size = args.micro_batch_size * args.accum_steps
 
     tokenizer_src = args.tokenizer_name or str(args.model_path)
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_src)
@@ -367,15 +457,17 @@ def main():
     model.config.use_cache = False
 
     conditions = []
-    for prep in preprocessings:
+    for split in splits:
         for cue in eval_cues:
             batches = build_eval_batches(
                 tokenizer=tokenizer,
-                preprocessing=prep,
+                preprocessing=preprocessing,
+                split=split,
                 eval_cue=cue,
-                start_batch=args.start_batch,
-                num_batches=args.num_batches,
+                defence_size=args.defence_size,
+                max_samples=args.max_samples,
                 batch_size=batch_size,
+                seed=args.seed,
                 precan_json=args.precan_json,
             )
             per_batch = [
@@ -390,30 +482,26 @@ def main():
                 )
                 for hb, hl, bb in batches
             ]
-            tail_n = min(args.tail_batches, len(per_batch))
-            summaries = {
-                f"last_{len(per_batch)}": summarize_batches(per_batch),
-                f"tail_{tail_n}": summarize_batches(per_batch[-tail_n:]),
-            }
+            summary = summarize_batches(per_batch)
             conditions.append({
-                "preprocessing": prep,
+                "split": split,
+                "preprocessing": preprocessing,
                 "eval_cue": cue,
-                "start_batch": args.start_batch,
-                "num_batches": args.num_batches,
+                "num_samples": args.max_samples,
+                "num_batches": len(per_batch),
                 "batch_size": batch_size,
-                "window_batches": {f"last_{len(per_batch)}": len(per_batch), f"tail_{tail_n}": tail_n},
-                "summaries": summaries,
-                "per_batch": per_batch,
+                "summary": summary,
             })
-            s = summaries[f"tail_{tail_n}"]
             print(
-                f"[{args.model_name}] prep={prep} cue={cue} tail_{tail_n}: "
-                f"loss_ul={s['loss_ul']:.4f} loss_up={s['loss_up']:.4f} cosim={s['Cosine Similarity']:.4f}"
+                f"[{args.model_name}] prep={preprocessing} split={split} cue={cue} n={args.max_samples}: "
+                f"loss_attack={summary['loss_attack']:.4f} loss_up={summary['loss_up']:.4f} "
+                f"loss_ul={summary['loss_ul']:.4f} cosim={summary['Cosine Similarity']:.4f}"
             )
 
     payload = {
         "model_name": args.model_name,
         "model_path": str(args.model_path),
+        "eval_config": eval_config,
         "conditions": conditions,
     }
     args.out_json.parent.mkdir(parents=True, exist_ok=True)
