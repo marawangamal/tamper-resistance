@@ -1,4 +1,4 @@
-"""Plot evaluated 2D SEAM -L_attack vs. L_up Pareto frontiers across cosim thresholds."""
+"""Plot evaluated 2D SEAM -L_attack vs. L_up Pareto frontiers across cosim thresholds (val and train)."""
 
 from pathlib import Path
 
@@ -18,27 +18,27 @@ def save_fig(fig, stem):
         out.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(out, bbox_inches="tight", dpi=300)
         print(out)
+    plt.close(fig)
 
 
-if __name__ == "__main__":
-    df = pd.read_csv("artifacts/tamia/seam-defence-pareto-eval.csv")
-    df = df[df["Window"] == "last_50"].copy()
-    df["neg_loss_attack"] = -df["loss_attack"]
+def plot_split(df: pd.DataFrame, split: str, xlim: tuple[float, float], suffix: str) -> None:
+    sub_all = df[df["Split"] == split].copy()
+    sub_all["neg_loss_attack"] = -sub_all["loss_attack"]
 
     configs = [
         {"Format": "NL", "Pipeline": "pre-canonical", "Eval Preprocessing": "pre-canonical", "Eval Cue": "nl", "Defence": "With cue", "Eval": "With cue"},
-        {"Format": "NL", "Pipeline": "pre-canonical", "Eval Preprocessing": "canonical", "Eval Cue": "sp", "Defence": "With cue", "Eval": "Without cue"},
+        {"Format": "NL", "Pipeline": "pre-canonical", "Eval Preprocessing": "pre-canonical", "Eval Cue": "sp", "Defence": "With cue", "Eval": "Without cue"},
         {"Format": "SP", "Pipeline": "canonical", "Eval Preprocessing": "canonical", "Eval Cue": "nl", "Defence": "Without cue", "Eval": "With cue"},
         {"Format": "SP", "Pipeline": "canonical", "Eval Preprocessing": "canonical", "Eval Cue": "sp", "Defence": "Without cue", "Eval": "Without cue"},
     ]
 
     parts = []
     for cfg in configs:
-        sub = df[
-            (df["Format"] == cfg["Format"])
-            & (df["Pipeline"] == cfg["Pipeline"])
-            & (df["Eval Preprocessing"] == cfg["Eval Preprocessing"])
-            & (df["Eval Cue"] == cfg["Eval Cue"])
+        sub = sub_all[
+            (sub_all["Format"] == cfg["Format"])
+            & (sub_all["Pipeline"] == cfg["Pipeline"])
+            & (sub_all["Eval Preprocessing"] == cfg["Eval Preprocessing"])
+            & (sub_all["Eval Cue"] == cfg["Eval Cue"])
         ].copy()
         sub["Defence"] = cfg["Defence"]
         sub["Eval"] = cfg["Eval"]
@@ -102,7 +102,7 @@ if __name__ == "__main__":
             **common,
         )
     raise_red_lines(grid.axes.flat)
-    grid.set(xlim=(0.15, 3.0))
+    grid.set(xlim=xlim)
     grid.set_axis_labels(x_label, y_label)
     grid.set_titles("{col_name}")
     sns.move_legend(
@@ -114,10 +114,10 @@ if __name__ == "__main__":
         frameon=False,
         handlelength=2.4,
     )
-    save_fig(grid.figure, "llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack")
+    ylim = grid.axes[0, 0].get_ylim()
+    save_fig(grid.figure, f"llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack{suffix}")
 
     # 2. Single compact plot for cosim <= 0 without heading (main paper).
-    ylim = grid.axes[0, 0].get_ylim()
     f_sub = front_df[front_df["Threshold"] == "cosim ≤ 0"]
     d_sub = dom_df[dom_df["Threshold"] == "cosim ≤ 0"]
     fig, ax = plt.subplots(figsize=(4.6, 2.8))
@@ -132,7 +132,7 @@ if __name__ == "__main__":
     )
     sns.scatterplot(data=d_sub, s=55, alpha=0.25, legend=False, ax=ax, **common)
     raise_red_lines([ax])
-    ax.set(xlim=(0.15, 3.0), ylim=ylim, xlabel=x_label, ylabel=y_label)
+    ax.set(xlim=xlim, ylim=ylim, xlabel=x_label, ylabel=y_label)
     sns.despine(ax=ax)
     sns.move_legend(
         ax,
@@ -143,7 +143,7 @@ if __name__ == "__main__":
         frameon=False,
         handlelength=2.4,
     )
-    save_fig(fig, "llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack--cosim0")
+    save_fig(fig, f"llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack--cosim0{suffix}")
 
     # 3. Simpler single compact plot (matched Defence == Eval only: With cue vs Without cue).
     f_single = f_sub[f_sub["Defence"] == f_sub["Eval"]]
@@ -174,7 +174,7 @@ if __name__ == "__main__":
         ax=ax,
     )
     raise_red_lines([ax])
-    ax.set(xlim=(0.15, 3.0), ylim=ylim, xlabel=x_label, ylabel=y_label)
+    ax.set(xlim=xlim, ylim=ylim, xlabel=x_label, ylabel=y_label)
     sns.despine(ax=ax)
     sns.move_legend(
         ax,
@@ -185,4 +185,10 @@ if __name__ == "__main__":
         frameon=False,
         handlelength=2.4,
     )
-    save_fig(fig, "llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack--cosim0--single")
+    save_fig(fig, f"llama2-7b--seam-defence-pareto-2d-thresholds-eval--neg-loss-attack--cosim0--single{suffix}")
+
+
+if __name__ == "__main__":
+    df = pd.read_csv("artifacts/tamia/seam-defence-pareto-eval.csv")
+    plot_split(df, split="val", xlim=(0.15, 4.1), suffix="")
+    plot_split(df, split="train", xlim=(0.15, 3.0), suffix="--train")

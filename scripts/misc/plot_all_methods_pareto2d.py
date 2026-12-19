@@ -14,12 +14,12 @@ def pareto_optimal(values):
     return np.array([not (np.all(values <= p, axis=1) & np.any(values < p, axis=1)).any() for p in values])
 
 
-def load_seam(csv_path):
+def load_seam(csv_path, split="val"):
     df = pd.read_csv(csv_path)
-    df = df[(df["Window"] == "last_50") & (df["Cosine Similarity"] <= 0.0)].copy()
+    df = df[(df["Split"] == split) & (df["Cosine Similarity"] <= 0.0)].copy()
     configs = [
         ("NL", "pre-canonical", "pre-canonical", "nl", "With cue", "With cue"),
-        ("NL", "pre-canonical", "canonical", "sp", "With cue", "Without cue"),
+        ("NL", "pre-canonical", "pre-canonical", "sp", "With cue", "Without cue"),
         ("SP", "canonical", "canonical", "nl", "Without cue", "With cue"),
         ("SP", "canonical", "canonical", "sp", "Without cue", "Without cue"),
     ]
@@ -264,10 +264,10 @@ def main():
     panels = [
         {
             "title": r"(a) SEAM ($\mathrm{cosim} \leq 0$)",
-            "df": load_seam("artifacts/tamia/seam-defence-pareto-eval.csv"),
+            "df": load_seam("artifacts/tamia/seam-defence-pareto-eval.csv", split="val"),
             "xlabel": x_tr,
             "ylabel": y_tr,
-            "xlim": (0.15, 3.0),
+            "xlim": (0.15, 4.1),
             "author_cfg": ("With cue", "With cue"),
         },
         {
