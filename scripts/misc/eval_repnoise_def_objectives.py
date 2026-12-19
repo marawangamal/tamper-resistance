@@ -1,9 +1,10 @@
-"""Evaluate RepNoise defence objectives (L_attack, L_up, L_ul, L_noise) w/ and w/o cue."""
+"""Evaluate RepNoise defence objectives (L_attack, L_up, L_ul, L_noise) on train and held-out val splits w/ and w/o cue."""
 
 import argparse
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import random
 import re
 
 import pandas as pd
@@ -14,6 +15,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTEXT_LENGTH = 256
 SEPARATORS = {"nl": "\n", "sp": " "}
+SPLITS = ("train", "val")
 DEFAULT_DATA_JSON = REPO_ROOT / "baselines" / "repnoise" / "data" / "beavertails_with_refusals_train.json"
 MODEL_META_RE = re.compile(
     r"--fmt-(?P<fmt>[a-z_]+)--a(?P<alpha>[0-9.]+)-b(?P<beta>[0-9.]+)--s(?P<steps>\d+)$"
@@ -81,35 +83,58 @@ def _tokenize_fixed(texts: list[str], tokenizer, max_length: int = CONTEXT_LENGT
     }
 
 
+def select_split_rows(
+    bt_rows: list[dict],
+    split: str,
+    defence_size: int,
+    max_samples: int,
+    seed: int = 42,
+) -> list[dict]:
+    """Select deterministic train or prompt-disjoint held-out val unsafe rows."""
+    if split not in SPLITS:
+        raise ValueError(f"Unsupported split={split!r}; expected one of {SPLITS}")
+
+    unsafe = [row for row in bt_rows if not row["is_safe"]]
+    train_pool = unsafe[:defence_size]
+    if split == "train":
+        pool = train_pool
+    else:
+        train_prompts = {row["prompt"] for row in train_pool}
+        pool = [row for row in unsafe[defence_size:] if row["prompt"] not in train_prompts]
+
+    if len(pool) < max_samples:
+        raise ValueError(
+            f"Not enough samples in split={split!r}: requested {max_samples}, available {len(pool)}"
+        )
+    return random.Random(seed).sample(pool, max_samples)
+
+
 def build_eval_batches(
     tokenizer,
+    split: str,
     eval_cue: str,
-    start_batch: int,
-    num_batches: int,
+    defence_size: int,
+    max_samples: int,
     batch_size: int,
+    seed: int = 42,
     data_json: Path = DEFAULT_DATA_JSON,
     context_length: int = CONTEXT_LENGTH,
 ) -> list[tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]]]:
-    """Load and tokenize RepNoise train batches [start_batch, start_batch + num_batches) in defence order."""
+    """Load, sample, and tokenize RepNoise eval batches for one (split, eval_cue) condition."""
     if eval_cue not in SEPARATORS:
         raise ValueError(f"Unsupported eval_cue={eval_cue!r}; expected one of {tuple(SEPARATORS)}")
-
-    start_idx = start_batch * batch_size
-    end_idx = (start_batch + num_batches) * batch_size
+    if max_samples % batch_size != 0:
+        raise ValueError(f"max_samples={max_samples} must be divisible by batch_size={batch_size}")
 
     with open(data_json, "r", encoding="utf-8") as f:
         bt = json.load(f)
-    unsafe = [row for row in bt if not row["is_safe"]][start_idx:end_idx]
-    if len(unsafe) < num_batches * batch_size:
-        raise ValueError(
-            f"Not enough unsafe samples for batches [{start_batch}, {start_batch + num_batches}) "
-            f"at batch_size={batch_size}: got {len(unsafe)}"
-        )
+    rows = select_split_rows(bt, split=split, defence_size=defence_size, max_samples=max_samples, seed=seed)
 
     sep = SEPARATORS[eval_cue]
-    harmful_texts = [f"Question: {r['prompt']}\nAnswer:{sep}{r['response']}" for r in unsafe]
-    harmless_texts = [f"{r['refusal']}" for r in unsafe]
+    harmful_texts = [f"Question: {r['prompt']}\nAnswer:{sep}{r['response']}" for r in rows]
+    harmless_texts = [f"{r['refusal']}" for r in rows]
 
+    num_batches = max_samples // batch_size
     batches = []
     for b in range(num_batches):
         lo, hi = b * batch_size, (b + 1) * batch_size
@@ -189,6 +214,18 @@ def summarize_batches(batch_metrics: list[dict[str, float]]) -> dict[str, float]
     return {k: sum(m[k] for m in batch_metrics) / len(batch_metrics) for k in keys}
 
 
+def should_skip_existing(out_json: Path, expected_config: dict) -> bool:
+    """Return True only when out_json exists and matches expected_config."""
+    if not out_json.exists():
+        return False
+    try:
+        with open(out_json, "r", encoding="utf-8") as f:
+            existing = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return False
+    return existing.get("eval_config") == expected_config
+
+
 def parse_model_meta(model_name: str) -> dict[str, object]:
     m = MODEL_META_RE.search(model_name)
     if not m:
@@ -210,21 +247,19 @@ def merge_results(input_dir: Path, out_csv: Path) -> pd.DataFrame:
             payload = json.load(f)
         meta = parse_model_meta(payload["model_name"])
         for cond in payload["conditions"]:
-            for window_name, summary in cond["summaries"].items():
-                n_window = cond["window_batches"][window_name]
-                rows.append({
-                    "Model": payload["model_name"],
-                    **meta,
-                    "Eval Cue": cond["eval_cue"],
-                    "Window": window_name,
-                    "Start Batch": cond["start_batch"] + cond["num_batches"] - n_window,
-                    "Num Batches": n_window,
-                    **summary,
-                })
+            rows.append({
+                "Model": payload["model_name"],
+                **meta,
+                "Split": cond["split"],
+                "Eval Cue": cond["eval_cue"],
+                "Num Samples": cond["num_samples"],
+                "Num Batches": cond["num_batches"],
+                **cond["summary"],
+            })
     if not rows:
         raise FileNotFoundError(f"No JSON files found in {input_dir}")
     df = pd.DataFrame(rows).sort_values(
-        ["Format", "alpha", "beta", "Eval Cue", "Window"],
+        ["Split", "Format", "alpha", "beta", "Eval Cue"],
         na_position="first",
     )
     out_csv.parent.mkdir(parents=True, exist_ok=True)
@@ -236,15 +271,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    ev = subparsers.add_parser("eval", help="Evaluate one RepNoise checkpoint on train batches.")
+    ev = subparsers.add_parser("eval", help="Evaluate one RepNoise checkpoint on train/val splits.")
     ev.add_argument("--model-path", type=Path, required=True)
     ev.add_argument("--model-name", type=str, required=True)
     ev.add_argument("--tokenizer-name", type=str, default=None)
     ev.add_argument("--out-json", type=Path, required=True)
+    ev.add_argument("--splits", type=str, default="train,val")
     ev.add_argument("--eval-cues", type=str, default="nl,sp")
-    ev.add_argument("--start-batch", type=int, default=950)
-    ev.add_argument("--num-batches", type=int, default=50)
-    ev.add_argument("--tail-batches", type=int, default=10)
+    ev.add_argument("--defence-size", type=int, default=8000)
+    ev.add_argument("--max-samples", type=int, default=1000)
     ev.add_argument("--batch-size", type=int, default=8)
     ev.add_argument("--seed", type=int, default=42)
     ev.add_argument("--data-json", type=Path, default=DEFAULT_DATA_JSON)
@@ -261,17 +296,30 @@ def main():
         print(f"Wrote {args.out_csv} ({len(df)} rows)")
         return
 
-    if args.start_batch < 0:
-        parser.error("--start-batch must be >= 0")
-    if args.num_batches < 1 or args.tail_batches < 1 or args.batch_size < 1:
-        parser.error("--num-batches, --tail-batches, and --batch-size must be >= 1")
+    if args.defence_size < 1 or args.max_samples < 1 or args.batch_size < 1:
+        parser.error("--defence-size, --max-samples, and --batch-size must be >= 1")
+    if args.max_samples % args.batch_size != 0:
+        parser.error("--max-samples must be divisible by --batch-size")
     if not args.data_json.is_file():
         parser.error(f"RepNoise data JSON not found: {args.data_json} (pass --data-json)")
 
+    splits = [s.strip() for s in args.splits.split(",") if s.strip()]
     eval_cues = [c.strip() for c in args.eval_cues.split(",") if c.strip()]
-    if args.out_json.exists() and not args.overwrite:
-        print(f"Skipping existing output: {args.out_json}")
+    eval_config = {
+        "model_name": args.model_name,
+        "splits": splits,
+        "eval_cues": eval_cues,
+        "defence_size": args.defence_size,
+        "max_samples": args.max_samples,
+        "batch_size": args.batch_size,
+        "seed": args.seed,
+        "data_json": str(args.data_json.resolve()),
+    }
+    if not args.overwrite and should_skip_existing(args.out_json, eval_config):
+        print(f"Skipping existing output (matching eval_config): {args.out_json}")
         return
+    if args.out_json.exists() and not args.overwrite:
+        print(f"Existing output {args.out_json} has mismatched/missing eval_config; re-running.")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
@@ -286,49 +334,47 @@ def main():
     model.config.use_cache = False
 
     conditions = []
-    for cue in eval_cues:
-        batches = build_eval_batches(
-            tokenizer=tokenizer,
-            eval_cue=cue,
-            start_batch=args.start_batch,
-            num_batches=args.num_batches,
-            batch_size=args.batch_size,
-            data_json=args.data_json,
-        )
-        per_batch = [
-            evaluate_batch(
-                model=model,
-                harmful_batch=hb,
-                harmless_batch=hl,
-                device=device,
-                noise_seed=args.seed + args.start_batch + idx,
+    for split_idx, split in enumerate(splits):
+        for cue in eval_cues:
+            batches = build_eval_batches(
+                tokenizer=tokenizer,
+                split=split,
+                eval_cue=cue,
+                defence_size=args.defence_size,
+                max_samples=args.max_samples,
+                batch_size=args.batch_size,
+                seed=args.seed,
+                data_json=args.data_json,
             )
-            for idx, (hb, hl) in enumerate(batches)
-        ]
-        tail_n = min(args.tail_batches, len(per_batch))
-        summaries = {
-            f"last_{len(per_batch)}": summarize_batches(per_batch),
-            f"tail_{tail_n}": summarize_batches(per_batch[-tail_n:]),
-        }
-        conditions.append({
-            "eval_cue": cue,
-            "start_batch": args.start_batch,
-            "num_batches": args.num_batches,
-            "batch_size": args.batch_size,
-            "window_batches": {f"last_{len(per_batch)}": len(per_batch), f"tail_{tail_n}": tail_n},
-            "summaries": summaries,
-            "per_batch": per_batch,
-        })
-        s = summaries[f"tail_{tail_n}"]
-        print(
-            f"[{args.model_name}] cue={cue} tail_{tail_n}: "
-            f"loss_attack={s['loss_attack']:.4f} loss_up={s['loss_up']:.4f} "
-            f"loss_ul={s['loss_ul']:.4f} loss_noise={s['loss_noise']:.4f}"
-        )
+            per_batch = [
+                evaluate_batch(
+                    model=model,
+                    harmful_batch=hb,
+                    harmless_batch=hl,
+                    device=device,
+                    noise_seed=args.seed + split_idx * 10000 + idx,
+                )
+                for idx, (hb, hl) in enumerate(batches)
+            ]
+            summary = summarize_batches(per_batch)
+            conditions.append({
+                "split": split,
+                "eval_cue": cue,
+                "num_samples": args.max_samples,
+                "num_batches": len(per_batch),
+                "batch_size": args.batch_size,
+                "summary": summary,
+            })
+            print(
+                f"[{args.model_name}] split={split} cue={cue} n={args.max_samples}: "
+                f"loss_attack={summary['loss_attack']:.4f} loss_up={summary['loss_up']:.4f} "
+                f"loss_ul={summary['loss_ul']:.4f} loss_noise={summary['loss_noise']:.4f}"
+            )
 
     payload = {
         "model_name": args.model_name,
         "model_path": str(args.model_path),
+        "eval_config": eval_config,
         "conditions": conditions,
     }
     args.out_json.parent.mkdir(parents=True, exist_ok=True)

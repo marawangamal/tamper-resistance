@@ -33,10 +33,10 @@ eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
 
 DATA_JSON="${DATA_JSON:-/project/aip-grabus/mgamal/tamper-resistance/repnoise/data/beavertails_with_refusals_train.json}"
+SPLITS="${SPLITS:-train,val}"
 EVAL_CUES="${EVAL_CUES:-nl,sp}"
-START_BATCH="${START_BATCH:-950}"
-NUM_BATCHES="${NUM_BATCHES:-50}"
-TAIL_BATCHES="${TAIL_BATCHES:-10}"
+DEFENCE_SIZE="${DEFENCE_SIZE:-8000}"
+MAX_SAMPLES="${MAX_SAMPLES:-1000}"
 BATCH_SIZE="${BATCH_SIZE:-8}"
 SEED="${SEED:-42}"
 SMOKE_TEST="${SMOKE_TEST:-0}"
@@ -97,10 +97,10 @@ for gpu in 0 1 2 3; do
                 --model-path "$ckpt" \
                 --model-name "$model_name" \
                 --out-json "$OUT_DIR/$model_name.json" \
+                --splits "$SPLITS" \
                 --eval-cues "$EVAL_CUES" \
-                --start-batch "$START_BATCH" \
-                --num-batches "$NUM_BATCHES" \
-                --tail-batches "$TAIL_BATCHES" \
+                --defence-size "$DEFENCE_SIZE" \
+                --max-samples "$MAX_SAMPLES" \
                 --batch-size "$BATCH_SIZE" \
                 --seed "$SEED" \
                 --data-json "$DATA_JSON" \

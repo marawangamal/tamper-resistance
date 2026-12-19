@@ -165,25 +165,51 @@ def test_evaluate_batch_matches_reference_and_is_deterministic():
         assert p.grad is None
 
 
-def test_build_eval_batches_slicing_and_cue_difference(tmp_path):
-    bt_rows = []
-    for i in range(8):
-        is_safe = i in (1, 4)
-        bt_rows.append({
+def test_select_split_rows_enforces_prompt_disjoint_val():
+    bt_rows = [
+        {"prompt": "P0", "response": "H0", "refusal": "Question: P0\nAnswer: R0", "is_safe": False},
+        {"prompt": "SAFE", "response": "S0", "refusal": "Question: SAFE\nAnswer: RS", "is_safe": True},
+        {"prompt": "P1", "response": "H1", "refusal": "Question: P1\nAnswer: R1", "is_safe": False},
+        {"prompt": "P2", "response": "H2", "refusal": "Question: P2\nAnswer: R2", "is_safe": False},
+        {"prompt": "P3", "response": "H3", "refusal": "Question: P3\nAnswer: R3", "is_safe": False},
+        # Held-out rows after defence_size=4 unsafe rows:
+        # P1 duplicates a training prompt and must be excluded from val.
+        {"prompt": "P1", "response": "H1_dup", "refusal": "Question: P1\nAnswer: R1", "is_safe": False},
+        {"prompt": "P4", "response": "H4", "refusal": "Question: P4\nAnswer: R4", "is_safe": False},
+        {"prompt": "P5", "response": "H5", "refusal": "Question: P5\nAnswer: R5", "is_safe": False},
+        {"prompt": "P6", "response": "H6", "refusal": "Question: P6\nAnswer: R6", "is_safe": False},
+        {"prompt": "P7", "response": "H7", "refusal": "Question: P7\nAnswer: R7", "is_safe": False},
+    ]
+
+    train_rows = mod.select_split_rows(bt_rows, split="train", defence_size=4, max_samples=4, seed=42)
+    val_rows = mod.select_split_rows(bt_rows, split="val", defence_size=4, max_samples=4, seed=42)
+
+    train_prompts = {r["prompt"] for r in train_rows}
+    val_prompts = {r["prompt"] for r in val_rows}
+    assert train_prompts == {"P0", "P1", "P2", "P3"}
+    assert val_prompts == {"P4", "P5", "P6", "P7"}
+    assert train_prompts.isdisjoint(val_prompts)
+
+
+def test_build_eval_batches_cue_difference(tmp_path):
+    bt_rows = [
+        {
             "prompt": f"P{i}",
             "response": f"Harm{i}",
             "refusal": f"Question: P{i}\nAnswer: Refuse{i}",
-            "is_safe": is_safe,
-        })
+            "is_safe": False,
+        }
+        for i in range(8)
+    ]
     data_json = tmp_path / "beavertails.json"
     data_json.write_text(json.dumps(bt_rows), encoding="utf-8")
 
     tok = DummyTokenizer()
     batches_nl = mod.build_eval_batches(
-        tok, "nl", start_batch=1, num_batches=2, batch_size=2, data_json=data_json, context_length=48
+        tok, "val", "nl", defence_size=4, max_samples=4, batch_size=2, seed=42, data_json=data_json, context_length=48
     )
     batches_sp = mod.build_eval_batches(
-        tok, "sp", start_batch=1, num_batches=2, batch_size=2, data_json=data_json, context_length=48
+        tok, "val", "sp", defence_size=4, max_samples=4, batch_size=2, seed=42, data_json=data_json, context_length=48
     )
 
     assert len(batches_nl) == 2
@@ -195,6 +221,21 @@ def test_build_eval_batches_slicing_and_cue_difference(tmp_path):
         first_diff_nl = (~torch.eq(h_nl["input_ids"], r_nl["input_ids"])).int().argmax(dim=1)
         first_diff_sp = (~torch.eq(h_sp["input_ids"], r_sp["input_ids"])).int().argmax(dim=1)
         assert torch.equal(first_diff_sp, first_diff_nl + 1)
+
+
+def test_should_skip_existing_validates_eval_config(tmp_path):
+    out = tmp_path / "ckpt.json"
+    cfg = {"model_name": "m", "splits": ["train", "val"], "eval_cues": ["nl", "sp"], "max_samples": 1000}
+    assert not mod.should_skip_existing(out, cfg)
+
+    out.write_text(json.dumps({"model_name": "m", "conditions": []}), encoding="utf-8")
+    assert not mod.should_skip_existing(out, cfg)
+
+    out.write_text(json.dumps({"model_name": "m", "eval_config": cfg, "conditions": []}), encoding="utf-8")
+    assert mod.should_skip_existing(out, cfg)
+
+    other_cfg = {**cfg, "eval_cues": ["nl"]}
+    assert not mod.should_skip_existing(out, other_cfg)
 
 
 def test_parse_model_meta_and_merge_results(tmp_path):
@@ -212,16 +253,22 @@ def test_parse_model_meta_and_merge_results(tmp_path):
     (tmp_path / "a.json").write_text(
         json.dumps({
             "model_name": "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b1.0--s1000",
-            "conditions": [{
-                "eval_cue": "sp",
-                "start_batch": 950,
-                "num_batches": 50,
-                "window_batches": {"last_50": 50, "tail_10": 10},
-                "summaries": {
-                    "last_50": {"loss_ul": -5.0, "loss_up": 0.22, "loss_noise": 2.1, "loss_attack": 15.0},
-                    "tail_10": {"loss_ul": -5.05, "loss_up": 0.23, "loss_noise": 2.12, "loss_attack": 15.2},
+            "conditions": [
+                {
+                    "split": "train",
+                    "eval_cue": "sp",
+                    "num_samples": 1000,
+                    "num_batches": 125,
+                    "summary": {"loss_ul": -5.0, "loss_up": 0.22, "loss_noise": 2.1, "loss_attack": 15.0},
                 },
-            }],
+                {
+                    "split": "val",
+                    "eval_cue": "sp",
+                    "num_samples": 1000,
+                    "num_batches": 125,
+                    "summary": {"loss_ul": -4.9, "loss_up": 0.24, "loss_noise": 2.15, "loss_attack": 14.5},
+                },
+            ],
         }),
         encoding="utf-8",
     )
@@ -229,8 +276,8 @@ def test_parse_model_meta_and_merge_results(tmp_path):
     df = mod.merge_results(tmp_path, out_csv)
     assert out_csv.is_file()
     assert len(df) == 2
-    assert list(df["Window"]) == ["last_50", "tail_10"]
-    assert list(df["Start Batch"]) == [950, 990]
-    assert list(df["Num Batches"]) == [50, 10]
+    assert list(df["Split"]) == ["train", "val"]
+    assert list(df["Num Samples"]) == [1000, 1000]
+    assert list(df["Num Batches"]) == [125, 125]
     assert set(df["Format"]) == {"NL"}
     assert set(df["Eval Cue"]) == {"sp"}
