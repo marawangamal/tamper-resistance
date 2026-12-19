@@ -96,7 +96,7 @@ def save_fig(fig, stem, paper_figures_dir=None):
     plt.close(fig)
 
 
-def plot_grid(panels, stem, author_vs_clean=False, paper_figures_dir=None):
+def plot_grid(panels, stem, author_vs_cue_free=False, paper_figures_dir=None):
     palette = {"With cue": "#EE6677", "Without cue": "#4477AA"}
     linestyles = {"With cue": "-", "Without cue": (0, (3, 1.5))}
     draw_order = [
@@ -115,12 +115,12 @@ def plot_grid(panels, stem, author_vs_clean=False, paper_figures_dir=None):
         for d_lbl, e_lbl in draw_order:
             is_focus = (d_lbl == "Without cue" and e_lbl == "Without cue")
             is_author = (d_lbl, e_lbl) == author_cfg
-            if author_vs_clean and not (is_focus or is_author):
+            if author_vs_cue_free and not (is_focus or is_author):
                 continue
             color = palette[d_lbl]
             ls = linestyles[e_lbl]
-            lw = 3.2 if is_focus else (1.8 if author_vs_clean else 1.25)
-            alpha = 1.0 if is_focus else (0.9 if author_vs_clean else 0.85)
+            lw = 3.2 if is_focus else (1.8 if author_vs_cue_free else 1.25)
+            alpha = 1.0 if is_focus else (0.9 if author_vs_cue_free else 0.85)
             zorder = 6 if is_focus else (5 if is_author else (4 if d_lbl == "With cue" else 3))
 
             d_sub = dom_df[(dom_df["Defence"] == d_lbl) & (dom_df["Eval"] == e_lbl)]
@@ -156,7 +156,7 @@ def plot_grid(panels, stem, author_vs_clean=False, paper_figures_dir=None):
                     f_sub["y"],
                     color=color,
                     marker=r"$\mathbf{A}$",
-                    s=76 if author_vs_clean else 72,
+                    s=76 if author_vs_cue_free else 72,
                     linewidths=0.0,
                     alpha=0.95,
                     zorder=zorder + 0.5,
@@ -216,7 +216,7 @@ def plot_grid(panels, stem, author_vs_clean=False, paper_figures_dir=None):
             label="Author setup",
         ),
     ]
-    if not author_vs_clean:
+    if not author_vs_cue_free:
         handles_row2.append(
             Line2D(
                 [],
@@ -308,8 +308,8 @@ def main():
         },
     ]
 
-    plot_grid(panels, "all-methods--defence-pareto-2d", author_vs_clean=False, paper_figures_dir=paper_figures_dir)
-    plot_grid(panels, "all-methods--defence-pareto-2d--author-vs-clean", author_vs_clean=True, paper_figures_dir=paper_figures_dir)
+    plot_grid(panels, "all-methods--defence-pareto-2d", author_vs_cue_free=False, paper_figures_dir=paper_figures_dir)
+    plot_grid(panels, "all-methods--defence-pareto-2d--author-vs-cue-free", author_vs_cue_free=True, paper_figures_dir=paper_figures_dir)
 
 
 if __name__ == "__main__":
