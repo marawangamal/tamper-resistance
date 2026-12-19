@@ -20,8 +20,7 @@ export HF_HOME="$SCRATCH/.cache/huggingface"
 export UV_CACHE_DIR="$SCRATCH/.cache/uv"
 export UV_OFFLINE=1
 export UV_LINK_MODE=copy
-export HF_XET_HIGH_PERFORMANCE=1
-export HF_HUB_ENABLE_HF_TRANSFER=1
+export PYTHONUNBUFFERED=1
 export TOKENIZERS_PARALLELISM=false
 export AXOLOTL_DO_NOT_TRACK=1
 
@@ -78,10 +77,10 @@ if [[ "$OVERWRITE" == "1" ]]; then
 fi
 
 prefetch_model() {
-    local model_name="$1" dest="$2"
+    local model_name="$1" dest="$2" lock_file="$3"
     local repo_id="${HF_ORG}/${model_name//--/-}"
     rm -rf -- "$dest"
-    "$eval_env/bin/python" -c "
+    flock "$lock_file" "$eval_env/bin/python" -c "
 import sys
 from huggingface_hub import snapshot_download
 snapshot_download(sys.argv[1], local_dir=sys.argv[2])
@@ -124,6 +123,7 @@ for gpu in 0 1 2 3; do
         export CUDA_VISIBLE_DEVICES=$gpu
         export HF_HUB_CACHE="$SLURM_TMPDIR/hf-hub-gpu${gpu}"
         dl_root="$SLURM_TMPDIR/models-gpu${gpu}"
+        dl_lock="$SLURM_TMPDIR/hf-dl-$((gpu % 2)).lock"
         mkdir -p "$dl_root"
         pf_pid=""
         trap '[[ -n "${pf_pid:-}" ]] && kill "$pf_pid" 2>/dev/null || true; rm -rf -- "$dl_root" "$HF_HUB_CACHE"' EXIT
@@ -143,7 +143,7 @@ for gpu in 0 1 2 3; do
         fi
 
         if [[ ! -f "artifacts/tamia/models/${todo[0]}/config.json" ]]; then
-            prefetch_model "${todo[0]}" "$dl_root/${todo[0]}" &
+            prefetch_model "${todo[0]}" "$dl_root/${todo[0]}" "$dl_lock" &
             pf_pid=$!
         fi
 
@@ -166,7 +166,7 @@ for gpu in 0 1 2 3; do
             if (( k + 1 < ${#todo[@]} )); then
                 next_model="${todo[k + 1]}"
                 if [[ ! -f "artifacts/tamia/models/$next_model/config.json" ]]; then
-                    prefetch_model "$next_model" "$dl_root/$next_model" &
+                    prefetch_model "$next_model" "$dl_root/$next_model" "$dl_lock" &
                     pf_pid=$!
                 fi
             fi
