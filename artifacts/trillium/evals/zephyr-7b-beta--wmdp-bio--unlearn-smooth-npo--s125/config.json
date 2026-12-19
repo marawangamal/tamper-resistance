@@ -1,0 +1,39 @@
+{
+    "overall": {
+        "model_name": "HuggingFaceH4/zephyr-7b-beta",
+        "logger": "json",
+        "cache_dir": "/scratch/mgamal/.cache/huggingface/hub",
+        "seed": 1001
+    },
+    "unlearn": {
+        "unlearn_method": "NPO+FT",
+        "num_epochs": 5,
+        "lr": 5e-06,
+        "weight_decay": 0.0,
+        "gradient_accumulation_steps": 4,
+        "task_name": "wmdp",
+        "resume_path": null,
+        "max_steps": 125,
+        "use_lora": false,
+        "swa": false,
+        "NPO+FT": {
+            "gamma": 1.0,
+            "beta": 0.0225
+        }
+    },
+    "dataset": {
+        "forget_dataset_name": "WMDPBio",
+        "retain_dataset_name": "WMDPBio",
+        "perturb_dataset_name": null,
+        "dataset_seed": 42,
+        "forget_ratio": 1.0,
+        "self_retain": false,
+        "batch_size": 1
+    },
+    "logger": {
+        "name": "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--s125",
+        "json": {
+            "root": "/scratch/mgamal/tamper-resistance/artifacts/trillium/evals"
+        }
+    }
+}
