@@ -79,20 +79,19 @@ fi
 prefetch_model() {
     local model_name="$1" dest="$2" lock_file="$3"
     local repo_id="${HF_ORG}/${model_name//--/-}"
-    rm -rf -- "$dest"
-    if ! flock "$lock_file" timeout 600 "$eval_env/bin/python" -c "
+    for attempt in 1 2 3; do
+        rm -rf -- "$dest"
+        if flock "$lock_file" timeout 600 "$eval_env/bin/python" -c "
 import sys
 from huggingface_hub import snapshot_download
 snapshot_download(sys.argv[1], local_dir=sys.argv[2])
 " "$repo_id" "$dest"; then
-        echo "Download timed out or failed for $repo_id; retrying with HF_HUB_DISABLE_XET=1" >&2
-        rm -rf -- "$dest"
-        flock "$lock_file" env HF_HUB_DISABLE_XET=1 timeout 900 "$eval_env/bin/python" -c "
-import sys
-from huggingface_hub import snapshot_download
-snapshot_download(sys.argv[1], local_dir=sys.argv[2])
-" "$repo_id" "$dest"
-    fi
+            return 0
+        fi
+        echo "Download attempt $attempt timed out or failed for $repo_id" >&2
+        sleep 5
+    done
+    return 1
 }
 
 is_cached() {
@@ -123,6 +122,17 @@ sys.exit(0 if existing.get('eval_config') == expected else 1)
   "$DEFENCE_SIZE" "$MAX_SAMPLES" "$BATCH_SIZE" "$SEED" "$DATA_JSON"
 }
 
+# Filter cached checkpoints BEFORE sharding so remaining work balances across all 4 GPUs.
+pending_models=()
+for m in "${models[@]}"; do
+    if is_cached "$m"; then
+        echo "Skipping cached checkpoint: $m"
+    else
+        pending_models+=("$m")
+    fi
+done
+echo "Pending checkpoints to evaluate: ${#pending_models[@]} / ${#models[@]}"
+
 # Run up to 4 checkpoints concurrently (1 GPU per checkpoint), double-buffering
 # the next HF download in $SLURM_TMPDIR while evaluating the current checkpoint.
 pids=()
@@ -137,13 +147,8 @@ for gpu in 0 1 2 3; do
         trap '[[ -n "${pf_pid:-}" ]] && kill "$pf_pid" 2>/dev/null || true; rm -rf -- "$dl_root" "$HF_HUB_CACHE"' EXIT
 
         todo=()
-        for ((i = gpu; i < ${#models[@]}; i += 4)); do
-            m="${models[i]}"
-            if is_cached "$m"; then
-                echo "Skipping cached checkpoint: $m"
-            else
-                todo+=("$m")
-            fi
+        for ((i = gpu; i < ${#pending_models[@]}; i += 4)); do
+            todo+=("${pending_models[i]}")
         done
 
         if (( ${#todo[@]} == 0 )); then
