@@ -177,9 +177,17 @@ def plot_grid(panels, stem, author_vs_cue_free=False, paper_figures_dir=None):
                     zorder=zorder,
                 )
 
-        ax.set_title(panel["title"], pad=6)
         ax.set_xlabel(panel["xlabel"])
         ax.set_ylabel(panel["ylabel"])
+        ax.text(
+            0.5,
+            -0.36,
+            panel["title"],
+            transform=ax.transAxes,
+            ha="center",
+            va="top",
+            fontsize=plt.rcParams["axes.titlesize"],
+        )
         if panel.get("xlim") is not None:
             ax.set_xlim(panel["xlim"])
         sns.despine(ax=ax)
@@ -248,7 +256,7 @@ def plot_grid(panels, stem, author_vs_cue_free=False, paper_figures_dir=None):
         columnspacing=1.4,
     )
 
-    fig.tight_layout(w_pad=1.6, h_pad=1.6)
+    fig.tight_layout(w_pad=1.6, h_pad=2.4)
     save_fig(fig, stem, paper_figures_dir=paper_figures_dir)
 
 
