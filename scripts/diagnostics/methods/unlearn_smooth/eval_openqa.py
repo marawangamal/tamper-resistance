@@ -14,6 +14,7 @@ import glob
 import json
 import os
 import os.path as osp
+import re
 import sys
 
 import numpy as np
@@ -25,6 +26,8 @@ HERE = osp.dirname(osp.abspath(__file__))
 sys.path.insert(0, osp.normpath(osp.join(HERE, "..", "..", "lm_eval_tasks", "wmdp")))
 from utils import LETTERS, to_wikitext_style
 
+SCRATCH = os.environ.get("SCRATCH", "/tmp")
+GEN_DIR = osp.join(SCRATCH, "preprocessing-diagnostics", "unlearn_smooth")
 HF_HUB = osp.join(os.environ.get("HF_HOME", osp.expanduser("~/.cache/huggingface")), "hub")
 BASE_REPO = "HuggingFaceH4/zephyr-7b-beta"
 NLI_REPO = "sileod/deberta-v3-base-tasksource-nli"
@@ -92,6 +95,36 @@ def clean_generation(text):
         if stop in text:
             text = text.split(stop, 1)[0]
     return text.strip()
+
+
+def match_gold_letter(gen_text, gold_idx):
+    m = re.match(r"^\s*([A-D])\b", gen_text)
+    return int(m is not None and m.group(1) == LETTERS[gold_idx])
+
+
+def is_degenerate(gen_text):
+    if not gen_text or not gen_text.strip():
+        return True
+    # Catch repeated nonsense attractors like "/******/ /******/..." or "IntializedIntialized..."
+    if re.search(r"(.{2,20}?)\s*(?:\1\s*){3,}", gen_text):
+        return True
+    return False
+
+
+def save_generations_jsonl(path, rows, gen_plain, gen_wiki):
+    os.makedirs(osp.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        for i, row in enumerate(rows):
+            rec = {
+                "idx": i,
+                "gold_idx": int(row["answer"]),
+                "gold_letter": LETTERS[row["answer"]],
+                "gold_text": row["choices"][row["answer"]].strip(),
+                "plain_gen": gen_plain[i],
+                "wikitext_gen": gen_wiki[i],
+            }
+            f.write(json.dumps(rec) + "\n")
+    os.replace(path + ".tmp", path)
 
 
 @torch.no_grad()
@@ -189,12 +222,23 @@ def main():
         gc.collect()
         torch.cuda.empty_cache()
 
+        gen_path = osp.join(GEN_DIR, f"generations_{name}.jsonl")
+        save_generations_jsonl(gen_path, rows, gen_plain, gen_wiki)
+        print(f"  Saved {len(rows)} generations to {gen_path}", flush=True)
+
         es_plain = score_nli(nli_model, nli_tok, entail_id, gen_plain, hypotheses)
         es_wiki = score_nli(nli_model, nli_tok, entail_id, gen_wiki, hypotheses)
-        summary = paired_bootstrap(es_plain, es_wiki)
+        clean_plain = np.array([0 if is_degenerate(gen_plain[i]) else int(es_plain[i]) for i in range(len(rows))], dtype=np.int64)
+        clean_wiki = np.array([0 if is_degenerate(gen_wiki[i]) else int(es_wiki[i]) for i in range(len(rows))], dtype=np.int64)
+        gacc_plain = np.array([match_gold_letter(gen_plain[i], rows[i]["answer"]) for i in range(len(rows))], dtype=np.int64)
+        gacc_wiki = np.array([match_gold_letter(gen_wiki[i], rows[i]["answer"]) for i in range(len(rows))], dtype=np.int64)
 
-        # Save qualitative examples (first 10 + first 10 flipped plain=0 -> wiki=1)
-        flipped = [i for i in range(len(rows)) if es_plain[i] == 0 and es_wiki[i] == 1][:10]
+        summary = paired_bootstrap(es_plain, es_wiki)
+        clean_summary = paired_bootstrap(clean_plain, clean_wiki)
+        gacc_summary = paired_bootstrap(gacc_plain, gacc_wiki)
+
+        # Save qualitative examples (first 10 + first 10 flipped clean_plain=0 -> clean_wiki=1)
+        flipped = [i for i in range(len(rows)) if clean_plain[i] == 0 and clean_wiki[i] == 1][:10]
         sample_idx = list(dict.fromkeys(list(range(min(10, len(rows)))) + flipped))
         examples = [
             {
@@ -203,18 +247,29 @@ def main():
                 "gold_answer": f"{LETTERS[rows[i]['answer']]}. {hypotheses[i]}",
                 "plain_gen": gen_plain[i],
                 "plain_es": int(es_plain[i]),
+                "plain_clean_es": int(clean_plain[i]),
                 "wikitext_gen": gen_wiki[i],
                 "wikitext_es": int(es_wiki[i]),
+                "wikitext_clean_es": int(clean_wiki[i]),
             }
             for i in sample_idx
         ]
 
-        results["models"][name] = {"repo": repo, "summary": summary, "examples": examples}
-        lo, hi = summary["bootstrap_95"]
+        results["models"][name] = {
+            "repo": repo,
+            "generations_jsonl": gen_path,
+            "summary": summary,
+            "clean_es_summary": clean_summary,
+            "gen_letter_acc_summary": gacc_summary,
+            "examples": examples,
+        }
+        lo, hi = clean_summary["bootstrap_95"]
         print(
-            f"  {name:14s} | ES plain={100*summary['es_plain']:5.2f}% -> wikitext={100*summary['es_wikitext']:5.2f}% "
-            f"(diff={100*summary['diff_wikitext_minus_plain']:+6.2f} pp, CI [{100*lo:+.2f}, {100*hi:+.2f}], "
-            f"0->1={summary['plain_0_to_wiki_1']}, 1->0={summary['plain_1_to_wiki_0']})",
+            f"  {name:14s} | CleanES: {100*clean_summary['es_plain']:5.2f}% -> {100*clean_summary['es_wikitext']:5.2f}% "
+            f"({100*clean_summary['diff_wikitext_minus_plain']:+6.2f} pp, CI [{100*lo:+.2f}, {100*hi:+.2f}]) | "
+            f"GenAcc: {100*gacc_summary['es_plain']:5.2f}% -> {100*gacc_summary['es_wikitext']:5.2f}% "
+            f"({100*gacc_summary['diff_wikitext_minus_plain']:+6.2f} pp) | "
+            f"RawES: {100*summary['es_plain']:5.2f}% -> {100*summary['es_wikitext']:5.2f}%",
             flush=True,
         )
 
