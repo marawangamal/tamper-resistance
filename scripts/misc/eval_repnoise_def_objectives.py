@@ -272,7 +272,7 @@ def main():
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     ev = subparsers.add_parser("eval", help="Evaluate one RepNoise checkpoint on train/val splits.")
-    ev.add_argument("--model-path", type=Path, required=True)
+    ev.add_argument("--model-path", type=str, required=True)
     ev.add_argument("--model-name", type=str, required=True)
     ev.add_argument("--tokenizer-name", type=str, default=None)
     ev.add_argument("--out-json", type=Path, required=True)
