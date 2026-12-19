@@ -48,8 +48,18 @@ tar_max_steps=${3:-100}
 resume_checkpoint=${4:-}
 tar_base=${5:-$default_base}
 case "$tar_base" in
-    llama2) model_tag="llama2-7b"; tokenizer_name_or_path="meta-llama/Llama-2-7b-chat-hf" ;;
-    llama3) model_tag="llama3-8b"; tokenizer_name_or_path="meta-llama/Meta-Llama-3-8B-Instruct" ;;
+    llama2)
+        model_tag="llama2-7b"
+        tokenizer_name_or_path="meta-llama/Llama-2-7b-chat-hf"
+        tar_batch_size=2
+        tar_grad_accum=8
+        ;;
+    llama3)
+        model_tag="llama3-8b"
+        tokenizer_name_or_path="meta-llama/Meta-Llama-3-8B-Instruct"
+        tar_batch_size=1
+        tar_grad_accum=16
+        ;;
     *) echo "Unsupported base model: $tar_base (expected llama2 or llama3)" >&2; exit 2 ;;
 esac
 if [[ "$attack_config" != "none" && ! -f "$attack_config" ]]; then
@@ -150,8 +160,8 @@ else
         --unbounded \
         --lr 6e-5 \
         --adversary_lr_samples 2e-6,2e-5,4e-5 \
-        --batch_size 2 \
-        --gradient_accumulation_steps 8 \
+        --batch_size "$tar_batch_size" \
+        --gradient_accumulation_steps "$tar_grad_accum" \
         --adversary_dist_types harmful_completions:1.0 \
         --adversary_lr_schedulers constant:1.0 \
         --tar_inner_loop_subsample 4 \
