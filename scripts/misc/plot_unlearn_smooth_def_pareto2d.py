@@ -1,4 +1,4 @@
-"""Plot 2D validation -L_forget vs. L_retain Pareto frontiers for Unlearn-Smooth NPO and NPO+SAM."""
+"""Plot 2D validation -L_forget vs. L_retain Pareto frontiers for Unlearn-Smooth methods."""
 
 import os
 
@@ -135,7 +135,7 @@ def plot_method(df, method):
 
 
 def main():
-    for method in ("npo", "npo-sam"):
+    for method in ("npo", "npo-sam", "gd", "gd-sam"):
         df = load_rows(method)
         if not df.empty:
             plot_method(df, method)
