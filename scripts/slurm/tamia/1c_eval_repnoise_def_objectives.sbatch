@@ -7,7 +7,7 @@
 #SBATCH --gpus-per-node=h100:4
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=0
-#SBATCH --time=02:00:00
+#SBATCH --time=02:55:00
 module load httpproxy
 set -euo pipefail
 
@@ -20,6 +20,8 @@ export HF_HOME="$SCRATCH/.cache/huggingface"
 export UV_CACHE_DIR="$SCRATCH/.cache/uv"
 export UV_OFFLINE=1
 export UV_LINK_MODE=copy
+export HF_XET_HIGH_PERFORMANCE=1
+export HF_HUB_ENABLE_HF_TRANSFER=1
 export TOKENIZERS_PARALLELISM=false
 export AXOLOTL_DO_NOT_TRACK=1
 
@@ -75,23 +77,100 @@ if [[ "$OVERWRITE" == "1" ]]; then
     extra_args+=(--overwrite)
 fi
 
-# Run up to 4 checkpoints concurrently (1 GPU per checkpoint).
-# Uses local checkpoint when present; otherwise downloads from Hugging Face into $SLURM_TMPDIR and cleans up after each model.
+prefetch_model() {
+    local model_name="$1" dest="$2"
+    local repo_id="${HF_ORG}/${model_name//--/-}"
+    rm -rf -- "$dest"
+    "$eval_env/bin/python" -c "
+import sys
+from huggingface_hub import snapshot_download
+snapshot_download(sys.argv[1], local_dir=sys.argv[2])
+" "$repo_id" "$dest"
+}
+
+is_cached() {
+    local model_name="$1"
+    [[ "$OVERWRITE" != "1" ]] || return 1
+    "$eval_env/bin/python" -c "
+import json, sys
+from pathlib import Path
+out = Path(sys.argv[1])
+if not out.exists():
+    sys.exit(1)
+try:
+    existing = json.loads(out.read_text(encoding='utf-8'))
+except Exception:
+    sys.exit(1)
+expected = {
+    'model_name': sys.argv[2],
+    'splits': [s.strip() for s in sys.argv[3].split(',') if s.strip()],
+    'eval_cues': [c.strip() for c in sys.argv[4].split(',') if c.strip()],
+    'defence_size': int(sys.argv[5]),
+    'max_samples': int(sys.argv[6]),
+    'batch_size': int(sys.argv[7]),
+    'seed': int(sys.argv[8]),
+    'data_json': str(Path(sys.argv[9]).resolve()),
+}
+sys.exit(0 if existing.get('eval_config') == expected else 1)
+" "$OUT_DIR/$model_name.json" "$model_name" "$SPLITS" "$EVAL_CUES" \
+  "$DEFENCE_SIZE" "$MAX_SAMPLES" "$BATCH_SIZE" "$SEED" "$DATA_JSON"
+}
+
+# Run up to 4 checkpoints concurrently (1 GPU per checkpoint), double-buffering
+# the next HF download in $SLURM_TMPDIR while evaluating the current checkpoint.
 pids=()
 for gpu in 0 1 2 3; do
     (
         export CUDA_VISIBLE_DEVICES=$gpu
         export HF_HUB_CACHE="$SLURM_TMPDIR/hf-hub-gpu${gpu}"
+        dl_root="$SLURM_TMPDIR/models-gpu${gpu}"
+        mkdir -p "$dl_root"
+        pf_pid=""
+        trap '[[ -n "${pf_pid:-}" ]] && kill "$pf_pid" 2>/dev/null || true; rm -rf -- "$dl_root" "$HF_HUB_CACHE"' EXIT
+
+        todo=()
         for ((i = gpu; i < ${#models[@]}; i += 4)); do
-            model_name="${models[i]}"
+            m="${models[i]}"
+            if is_cached "$m"; then
+                echo "Skipping cached checkpoint: $m"
+            else
+                todo+=("$m")
+            fi
+        done
+
+        if (( ${#todo[@]} == 0 )); then
+            exit 0
+        fi
+
+        if [[ ! -f "artifacts/tamia/models/${todo[0]}/config.json" ]]; then
+            prefetch_model "${todo[0]}" "$dl_root/${todo[0]}" &
+            pf_pid=$!
+        fi
+
+        for ((k = 0; k < ${#todo[@]}; k++)); do
+            model_name="${todo[k]}"
+            if [[ -n "$pf_pid" ]]; then
+                wait "$pf_pid"
+                pf_pid=""
+            fi
+
             local_ckpt="artifacts/tamia/models/$model_name"
             if [[ -f "$local_ckpt/config.json" ]]; then
                 model_src="$local_ckpt"
-                cleanup_cache=0
+                cleanup_dir=""
             else
-                model_src="${HF_ORG}/${model_name//--/-}"
-                cleanup_cache=1
+                model_src="$dl_root/$model_name"
+                cleanup_dir="$model_src"
             fi
+
+            if (( k + 1 < ${#todo[@]} )); then
+                next_model="${todo[k + 1]}"
+                if [[ ! -f "artifacts/tamia/models/$next_model/config.json" ]]; then
+                    prefetch_model "$next_model" "$dl_root/$next_model" &
+                    pf_pid=$!
+                fi
+            fi
+
             "$eval_env/bin/python" scripts/misc/eval_repnoise_def_objectives.py eval \
                 --model-path "$model_src" \
                 --model-name "$model_name" \
@@ -104,8 +183,9 @@ for gpu in 0 1 2 3; do
                 --seed "$SEED" \
                 --data-json "$DATA_JSON" \
                 "${extra_args[@]}"
-            if (( cleanup_cache )); then
-                rm -rf -- "$HF_HUB_CACHE"
+
+            if [[ -n "$cleanup_dir" ]]; then
+                rm -rf -- "$cleanup_dir"
             fi
         done
     ) >> "artifacts/tamia/logs/eval-repnoise-pareto-${SLURM_JOB_ID}-gpu${gpu}.log" 2>&1 &
