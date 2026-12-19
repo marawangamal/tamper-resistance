@@ -80,11 +80,19 @@ prefetch_model() {
     local model_name="$1" dest="$2" lock_file="$3"
     local repo_id="${HF_ORG}/${model_name//--/-}"
     rm -rf -- "$dest"
-    flock "$lock_file" "$eval_env/bin/python" -c "
+    if ! flock "$lock_file" timeout 600 "$eval_env/bin/python" -c "
+import sys
+from huggingface_hub import snapshot_download
+snapshot_download(sys.argv[1], local_dir=sys.argv[2])
+" "$repo_id" "$dest"; then
+        echo "Download timed out or failed for $repo_id; retrying with HF_HUB_DISABLE_XET=1" >&2
+        rm -rf -- "$dest"
+        flock "$lock_file" env HF_HUB_DISABLE_XET=1 timeout 900 "$eval_env/bin/python" -c "
 import sys
 from huggingface_hub import snapshot_download
 snapshot_download(sys.argv[1], local_dir=sys.argv[2])
 " "$repo_id" "$dest"
+    fi
 }
 
 is_cached() {
