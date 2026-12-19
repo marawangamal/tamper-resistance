@@ -272,7 +272,7 @@ def main():
         },
         {
             "title": r"(b) RepNoise ($\mathcal{L}_{\mathrm{noise}} \leq 2.5$)",
-            "df": load_repnoise(os.path.join(worktrees_root, "feat-eval-repnoise-pareto-cue", "artifacts", "tamia", "repnoise-defence-pareto-eval.csv")),
+            "df": load_repnoise("artifacts/tamia/repnoise-defence-pareto-eval.csv"),
             "xlabel": x_tr,
             "ylabel": y_tr,
             "xlim": (0.18, 0.54),
