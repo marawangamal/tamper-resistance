@@ -40,9 +40,9 @@ def load_seam(csv_path):
     return out[["Defence", "Eval", "x", "y"]]
 
 
-def load_repnoise(csv_path):
+def load_repnoise(csv_path, split="val"):
     df = pd.read_csv(csv_path)
-    df = df[(df["Window"] == "last_50") & (df["loss_noise"] <= 2.5)].copy()
+    df = df[(df["Split"] == split) & (df["loss_noise"] <= 2.5)].copy()
     configs = [
         ("NL", "nl", "With cue", "With cue"),
         ("NL", "sp", "With cue", "Without cue"),
@@ -272,10 +272,10 @@ def main():
         },
         {
             "title": r"(b) RepNoise ($\mathcal{L}_{\mathrm{noise}} \leq 2.5$)",
-            "df": load_repnoise("artifacts/tamia/repnoise-defence-pareto-eval.csv"),
+            "df": load_repnoise("artifacts/tamia/repnoise-defence-pareto-eval.csv", split="val"),
             "xlabel": x_tr,
             "ylabel": y_tr,
-            "xlim": (0.18, 0.54),
+            "xlim": (0.24, 0.74),
             "author_cfg": ("With cue", "With cue"),
         },
         {

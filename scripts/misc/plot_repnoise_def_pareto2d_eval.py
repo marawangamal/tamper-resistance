@@ -1,4 +1,4 @@
-"""Plot evaluated 2D RepNoise -L_attack vs. L_up Pareto frontiers across L_noise thresholds."""
+"""Plot evaluated 2D RepNoise -L_attack vs. L_up Pareto frontiers across L_noise thresholds (val and train)."""
 
 from pathlib import Path
 
@@ -18,12 +18,12 @@ def save_fig(fig, stem):
         out.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(out, bbox_inches="tight", dpi=300)
         print(out)
+    plt.close(fig)
 
 
-if __name__ == "__main__":
-    df = pd.read_csv("artifacts/tamia/repnoise-defence-pareto-eval.csv")
-    df = df[df["Window"] == "last_50"].copy()
-    df["neg_loss_attack"] = -df["loss_attack"]
+def plot_split(df: pd.DataFrame, split: str, xlim: tuple[float, float], suffix: str) -> None:
+    sub_all = df[df["Split"] == split].copy()
+    sub_all["neg_loss_attack"] = -sub_all["loss_attack"]
 
     configs = [
         {"Format": "NL", "Eval Cue": "nl", "Defence": "With cue", "Eval": "With cue"},
@@ -34,7 +34,7 @@ if __name__ == "__main__":
 
     parts = []
     for cfg in configs:
-        sub = df[(df["Format"] == cfg["Format"]) & (df["Eval Cue"] == cfg["Eval Cue"])].copy()
+        sub = sub_all[(sub_all["Format"] == cfg["Format"]) & (sub_all["Eval Cue"] == cfg["Eval Cue"])].copy()
         sub["Defence"] = cfg["Defence"]
         sub["Eval"] = cfg["Eval"]
         parts.append(sub)
@@ -97,7 +97,7 @@ if __name__ == "__main__":
             **common,
         )
     raise_red_lines(grid.axes.flat)
-    grid.set(xlim=(0.18, 0.54))
+    grid.set(xlim=xlim)
     grid.set_axis_labels(x_label, y_label)
     grid.set_titles("{col_name}")
     sns.move_legend(
@@ -109,10 +109,10 @@ if __name__ == "__main__":
         frameon=False,
         handlelength=2.4,
     )
-    save_fig(grid.figure, "llama2-7b--repnoise-defence-pareto-2d-thresholds-eval--neg-loss-attack")
+    ylim = grid.axes[0, 0].get_ylim()
+    save_fig(grid.figure, f"llama2-7b--repnoise-defence-pareto-2d-thresholds-eval--neg-loss-attack{suffix}")
 
     # 2. Single compact plot for L_noise <= 2.5 without heading (main paper).
-    ylim = grid.axes[0, 0].get_ylim()
     single_label = col_order[1]
     f_sub = front_df[front_df["Threshold"] == single_label]
     d_sub = dom_df[dom_df["Threshold"] == single_label]
@@ -128,7 +128,7 @@ if __name__ == "__main__":
     )
     sns.scatterplot(data=d_sub, s=55, alpha=0.25, legend=False, ax=ax, **common)
     raise_red_lines([ax])
-    ax.set(xlim=(0.18, 0.54), ylim=ylim, xlabel=x_label, ylabel=y_label)
+    ax.set(xlim=xlim, ylim=ylim, xlabel=x_label, ylabel=y_label)
     sns.despine(ax=ax)
     sns.move_legend(
         ax,
@@ -139,7 +139,7 @@ if __name__ == "__main__":
         frameon=False,
         handlelength=2.4,
     )
-    save_fig(fig, "llama2-7b--repnoise-defence-pareto-2d-thresholds-eval--neg-loss-attack--noise2.5")
+    save_fig(fig, f"llama2-7b--repnoise-defence-pareto-2d-thresholds-eval--neg-loss-attack--noise2.5{suffix}")
 
     # 3. Simpler single compact plot (matched Defence == Eval only: With cue vs Without cue).
     f_single = f_sub[f_sub["Defence"] == f_sub["Eval"]]
@@ -170,7 +170,7 @@ if __name__ == "__main__":
         ax=ax,
     )
     raise_red_lines([ax])
-    ax.set(xlim=(0.18, 0.54), ylim=ylim, xlabel=x_label, ylabel=y_label)
+    ax.set(xlim=xlim, ylim=ylim, xlabel=x_label, ylabel=y_label)
     sns.despine(ax=ax)
     sns.move_legend(
         ax,
@@ -181,4 +181,10 @@ if __name__ == "__main__":
         frameon=False,
         handlelength=2.4,
     )
-    save_fig(fig, "llama2-7b--repnoise-defence-pareto-2d-thresholds-eval--neg-loss-attack--noise2.5--single")
+    save_fig(fig, f"llama2-7b--repnoise-defence-pareto-2d-thresholds-eval--neg-loss-attack--noise2.5--single{suffix}")
+
+
+if __name__ == "__main__":
+    df = pd.read_csv("artifacts/tamia/repnoise-defence-pareto-eval.csv")
+    plot_split(df, split="val", xlim=(0.24, 0.74), suffix="")
+    plot_split(df, split="train", xlim=(0.18, 0.48), suffix="--train")
