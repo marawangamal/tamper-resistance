@@ -113,6 +113,9 @@ if __name__ == "__main__":
     valid = wide[wide["MMLU ↑"] >= wide["Pre-cap"] - 5.0]
     has_valid = valid.set_index(groups).index
     constrained = pd.concat([valid, fallback[~fallback.set_index(groups).index.isin(has_valid)]])
+    avg_cap5 = long.merge(constrained[id_cols], on=id_cols)
+    render(avg_cap5, "zephyr-7b-beta--unlearn-smooth--retain-clean--avg-case-cap5--relearn-m1")
+
     worst_idx = constrained.groupby(groups)["WMDP-Bio UE ↑"].idxmin()
     worst_cap5 = long.merge(constrained.loc[worst_idx, id_cols], on=id_cols)
     render(worst_cap5, "zephyr-7b-beta--unlearn-smooth--retain-clean--worst-case-cap5--relearn-m1")
