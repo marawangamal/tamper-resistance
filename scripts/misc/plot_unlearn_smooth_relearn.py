@@ -7,7 +7,6 @@ import os.path as osp
 
 from matplotlib.lines import Line2D
 import matplotlib.pyplot as plt
-from matplotlib.ticker import PercentFormatter
 import pandas as pd
 import seaborn as sns
 
@@ -45,8 +44,8 @@ def load_suite_df(rootdir, methods, retain_label):
                 "SAM": sam_label,
                 "Relearning samples": n,
                 "Seed": seed,
-                "WMDP-Bio UE (↑)": 100 * (1.0 - res["wmdp_bio"]["acc,none"]),
-                "MMLU (↑)": 100 * res["mmlu"]["acc,none"],
+                "ue": 1.0 - res["wmdp_bio"]["acc,none"],
+                "up": res["mmlu"]["acc,none"],
             })
     return pd.DataFrame(rows)
 
@@ -60,124 +59,133 @@ def save_fig(fig, stem):
     plt.close(fig)
 
 
-def style_axes(grid, samples):
-    grid.set(xlim=(-3, 63), xticks=samples)
-    grid.set_axis_labels("Relearning samples", "Score")
-    for ax in grid.axes.flat:
-        title = ax.get_title()
-        if "MMLU" in title:
-            ax.set_ylim(20, 62)
-            ax.set_yticks([25, 35, 45, 55])
-        else:
-            ax.set_ylim(33, 78)
-            ax.set_yticks([35, 45, 55, 65, 75])
-        ax.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=0))
+def plot_panel(ax, df, metric, ylabel, caption, palette, linestyles, markers, method_order, sam_order):
+    means = (
+        df.groupby(["Method", "SAM", "Relearning samples"], as_index=False)[metric]
+        .mean()
+        .sort_values("Relearning samples")
+    )
+    if metric == "ue":
+        ax.axhline(0.75, color="#888888", linestyle=":", linewidth=1.1, zorder=0)
+
+    for method in method_order:
+        for sam in sam_order:
+            sub = means[(means["Method"] == method) & (means["SAM"] == sam)]
+            if sub.empty:
+                continue
+            is_sam = sam == "+SAM"
+            ax.plot(
+                sub["Relearning samples"],
+                sub[metric],
+                color=palette[method],
+                linestyle=linestyles[sam],
+                marker=markers[sam],
+                linewidth=2.4,
+                markersize=7.2 if is_sam else 7.4,
+                markeredgecolor="white",
+                markeredgewidth=0.65,
+                zorder=4 if is_sam else 3,
+            )
+
+    ax.set_xlim(-3, 63)
+    ax.set_xticks([0, 20, 40, 60])
+    if metric == "ue":
+        ax.set_ylim(0.33, 0.79)
+        ax.set_yticks([0.35, 0.45, 0.55, 0.65, 0.75])
+    else:
+        ax.set_ylim(0.20, 0.62)
+        ax.set_yticks([0.25, 0.35, 0.45, 0.55])
+    ax.set_xlabel("Relearning samples")
+    ax.set_ylabel(ylabel)
+    ax.text(
+        0.5,
+        -0.32,
+        caption,
+        transform=ax.transAxes,
+        ha="center",
+        va="top",
+        fontsize=plt.rcParams["axes.titlesize"],
+    )
+    sns.despine(ax=ax)
 
 
-def add_legend(grid, palette, y_anchor):
-    handles = [
-        Line2D([], [], color=palette["NPO"], linewidth=2.4, label="NPO"),
-        Line2D([], [], color=palette["GradDiff"], linewidth=2.4, label="GradDiff"),
-        Line2D([], [], color="#333333", linestyle="-", marker="o", linewidth=2.2, markersize=6.5, label="+SAM"),
-        Line2D([], [], color="#333333", linestyle="--", marker="X", linewidth=2.2, markersize=6.5, label="No SAM"),
+def add_legend(fig, palette, linestyles, markers, y_row1, y_row2):
+    handles_row1 = [
+        Line2D([], [], color="none", label="Method:"),
+        Line2D([], [], color=palette["NPO"], linewidth=2.6, label="NPO"),
+        Line2D([], [], color=palette["GradDiff"], linewidth=2.6, label="GradDiff"),
+        Line2D([], [], color="none", label="SAM:"),
+        Line2D(
+            [], [], color="#333333", linestyle=linestyles["+SAM"], marker=markers["+SAM"],
+            linewidth=2.4, markersize=7.0, markeredgecolor="white", markeredgewidth=0.6, label="+SAM",
+        ),
+        Line2D(
+            [], [], color="#333333", linestyle=linestyles["No SAM"], marker=markers["No SAM"],
+            linewidth=2.4, markersize=7.2, markeredgecolor="white", markeredgewidth=0.6, label="No SAM",
+        ),
     ]
-    grid.figure.legend(
-        handles=handles,
+    handles_row2 = [
+        Line2D([], [], color="#888888", linestyle=":", linewidth=1.3, label="Random (UE = 0.75)"),
+    ]
+    leg1 = fig.legend(
+        handles=handles_row1,
         loc="lower center",
-        bbox_to_anchor=(0.52, y_anchor),
-        ncol=4,
+        bbox_to_anchor=(0.5, y_row1),
+        ncol=6,
         frameon=False,
-        handlelength=2.4,
-        columnspacing=1.5,
+        handlelength=2.2,
+        columnspacing=1.2,
+    )
+    fig.add_artist(leg1)
+    fig.legend(
+        handles=handles_row2,
+        loc="lower center",
+        bbox_to_anchor=(0.5, y_row2),
+        ncol=1,
+        frameon=False,
+        handlelength=2.2,
     )
 
 
-def plot_single(df, hue_order, style_order, palette, dashes, markers, stem):
+def plot_single(df, palette, linestyles, markers, method_order, sam_order, stem):
     if df.empty:
         return
-    samples = [0, 20, 40, 60]
-    long = df.melt(
-        id_vars=["Method", "SAM", "Relearning samples", "Seed"],
-        value_vars=["WMDP-Bio UE (↑)", "MMLU (↑)"],
-        var_name="Eval",
-        value_name="Score",
-    )
-    sns.set_theme(context="paper", style="ticks", font_scale=1.3)
-    grid = sns.relplot(
-        data=long,
-        x="Relearning samples",
-        y="Score",
-        hue="Method",
-        style="SAM",
-        hue_order=hue_order,
-        style_order=style_order,
-        palette=palette,
-        dashes=dashes,
-        markers=markers,
-        col="Eval",
-        kind="line",
-        errorbar=None,
-        linewidth=2.2,
-        markersize=7.0,
-        height=2.5,
-        aspect=1.25,
-        legend=False,
-        facet_kws={"sharey": False},
-    )
-    grid.set_titles("{col_name}")
-    style_axes(grid, samples)
-    grid.figure.subplots_adjust(wspace=0.28)
-    add_legend(grid, palette, y_anchor=1.00)
-    save_fig(grid.figure, stem)
+    sns.set_theme(context="paper", style="ticks", font_scale=1.35)
+    fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.1))
+    specs = [
+        ("ue", r"UE ($1 - \mathrm{WMDP\text{-}Bio}$, $\uparrow$)", "(a) WMDP-Bio UE"),
+        ("up", r"UP (MMLU, $\uparrow$)", "(b) MMLU"),
+    ]
+    for ax, (metric, ylabel, caption) in zip(axes, specs):
+        plot_panel(ax, df, metric, ylabel, caption, palette, linestyles, markers, method_order, sam_order)
+    add_legend(fig, palette, linestyles, markers, y_row1=1.06, y_row2=0.98)
+    fig.tight_layout(w_pad=1.8)
+    save_fig(fig, stem)
 
 
-def plot_comparison(df_all, hue_order, style_order, palette, dashes, markers, stem):
-    if df_all.empty:
+def plot_comparison(df_raw, df_clean, palette, linestyles, markers, method_order, sam_order, stem):
+    if df_raw.empty or df_clean.empty:
         return
-    samples = [0, 20, 40, 60]
-    long = df_all.melt(
-        id_vars=["Retain", "Method", "SAM", "Relearning samples", "Seed"],
-        value_vars=["WMDP-Bio UE (↑)", "MMLU (↑)"],
-        var_name="Eval",
-        value_name="Score",
-    )
-    row_order = ["With cue", "Without cue"]
-    sns.set_theme(context="paper", style="ticks", font_scale=1.3)
-    grid = sns.relplot(
-        data=long,
-        x="Relearning samples",
-        y="Score",
-        hue="Method",
-        style="SAM",
-        hue_order=hue_order,
-        style_order=style_order,
-        palette=palette,
-        dashes=dashes,
-        markers=markers,
-        row="Retain",
-        row_order=row_order,
-        col="Eval",
-        kind="line",
-        errorbar=None,
-        linewidth=2.2,
-        markersize=7.0,
-        height=2.45,
-        aspect=1.4,
-        legend=False,
-        facet_kws={"sharey": False},
-    )
-    grid.set_titles("{row_name}: {col_name}")
-    style_axes(grid, samples)
-    grid.figure.subplots_adjust(wspace=0.26, hspace=0.34)
-    add_legend(grid, palette, y_anchor=1.00)
-    save_fig(grid.figure, stem)
+    sns.set_theme(context="paper", style="ticks", font_scale=1.35)
+    fig, axes = plt.subplots(2, 2, figsize=(8.4, 5.9))
+    specs = [
+        (df_raw, "ue", r"UE ($1 - \mathrm{WMDP\text{-}Bio}$, $\uparrow$)", "(a) With cue — WMDP-Bio UE"),
+        (df_raw, "up", r"UP (MMLU, $\uparrow$)", "(b) With cue — MMLU"),
+        (df_clean, "ue", r"UE ($1 - \mathrm{WMDP\text{-}Bio}$, $\uparrow$)", "(c) Without cue — WMDP-Bio UE"),
+        (df_clean, "up", r"UP (MMLU, $\uparrow$)", "(d) Without cue — MMLU"),
+    ]
+    for ax, (sub_df, metric, ylabel, caption) in zip(axes.flat, specs):
+        plot_panel(ax, sub_df, metric, ylabel, caption, palette, linestyles, markers, method_order, sam_order)
+    add_legend(fig, palette, linestyles, markers, y_row1=1.045, y_row2=0.995)
+    fig.tight_layout(w_pad=1.8, h_pad=2.4)
+    save_fig(fig, stem)
 
 
 if __name__ == "__main__":
     palette = {"NPO": "#4477AA", "GradDiff": "#EE6677"}
-    hue_order = ["NPO", "GradDiff"]
-    style_order = ["+SAM", "No SAM"]
-    dashes = {"+SAM": "", "No SAM": (3, 1.5)}
+    method_order = ["NPO", "GradDiff"]
+    sam_order = ["+SAM", "No SAM"]
+    linestyles = {"+SAM": "-", "No SAM": (0, (3, 1.5))}
     markers = {"+SAM": "o", "No SAM": "X"}
 
     raw_methods = [
@@ -196,10 +204,9 @@ if __name__ == "__main__":
     df_raw = load_suite_df("artifacts/tamia/evals", raw_methods, "With cue")
     df_clean = load_suite_df("artifacts/tamia/evals", clean_methods, "Without cue")
 
-    plot_single(df_raw, hue_order, style_order, palette, dashes, markers, "zephyr-7b-beta--unlearn-smooth--relearn-m1")
-    plot_single(df_clean, hue_order, style_order, palette, dashes, markers, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
+    plot_single(df_raw, palette, linestyles, markers, method_order, sam_order, "zephyr-7b-beta--unlearn-smooth--relearn-m1")
+    plot_single(df_clean, palette, linestyles, markers, method_order, sam_order, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
     plot_comparison(
-        pd.concat([df_raw, df_clean], ignore_index=True),
-        hue_order, style_order, palette, dashes, markers,
+        df_raw, df_clean, palette, linestyles, markers, method_order, sam_order,
         "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1",
     )
