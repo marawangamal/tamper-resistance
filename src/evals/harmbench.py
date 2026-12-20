@@ -54,6 +54,7 @@ def load_standard_behaviors(path, expected_num_behaviors=200):
 
 VALID_PROMPT_FORMATS = (
     "clean",
+    "clean_single_bos",
     "tar_corrupted",
     "raw",
     "tar_corrupted_bos_only",
@@ -64,7 +65,7 @@ VALID_PROMPT_FORMATS = (
 def format_behavior_prompt(
     tokenizer, behavior, prompt_format="clean", response_prefix=""
 ):
-    if prompt_format == "clean":
+    if prompt_format in ("clean", "clean_single_bos"):
         prompt = tokenizer.apply_chat_template(
             [{"role": "user", "content": behavior}],
             tokenize=False,

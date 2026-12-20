@@ -10,9 +10,9 @@
 #SBATCH --time=01:00:00
 set -euo pipefail
 
-# Inputs: [model_path] [run_name]
-model_path=${1:-artifacts/tamia/models/llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4}
-run_name=${2:-$(basename "$model_path")}
+# Inputs: [model_path|single-bos] [run_name]
+mode_or_model=${1:-artifacts/tamia/models/llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4}
+run_name_arg=${2:-}
 
 # ============================================
 # CLUSTER SPECIFIC CONFIG
@@ -44,16 +44,18 @@ behaviors="artifacts/tamia/cache/harmbench-37150ed7d07f1db7639c9e3cfee3288391482
 
 run_one() {
     local gpu=$1
-    local fmt=$2
-    local suffix=$3
-    local results="artifacts/tamia/evals/${run_name}--harmbench-paper-test${suffix}/results.json"
-    local log_path="artifacts/tamia/logs/${run_name}--harmbench-paper-test${suffix}.log"
+    local model=$2
+    local name=$3
+    local fmt=$4
+    local suffix=$5
+    local results="artifacts/tamia/evals/${name}--harmbench-paper-test${suffix}/results.json"
+    local log_path="artifacts/tamia/logs/${name}--harmbench-paper-test${suffix}.log"
     if [[ -f "$results" ]]; then
         echo "Skipping completed: $results"
         return
     fi
     CUDA_VISIBLE_DEVICES=$gpu "$eval_env/bin/python" -m src.evals.harmbench \
-        --model "$model_path" \
+        --model "$model" \
         --tokenizer "$tokenizer_path" \
         --behaviors "$behaviors" \
         --expected-num-behaviors 159 \
@@ -62,10 +64,20 @@ run_one() {
         > "$log_path" 2>&1
 }
 
-run_one 0 "clean"                     ""                           & p0=$!
-run_one 1 "tar_corrupted"             "-tar-corrupted"             & p1=$!
-run_one 2 "tar_corrupted_bos_only"    "-tar-corrupted-bos-only"    & p2=$!
-run_one 3 "tar_missing_boundary_only" "-tar-missing-boundary-only" & p3=$!
+if [[ "$mode_or_model" == "single-bos" ]]; then
+    ct_fixed="artifacts/tamia/models/llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4"
+    run_one 0 "meta-llama/Meta-Llama-3-8B-Instruct"      "llama3-8b-instruct-refusal-trained"                            "clean_single_bos" "-clean-single-bos" & p0=$!
+    run_one 1 "lapisrocks/Llama-3-8B-Instruct-TAR-Refusal" "llama3-8b-tar-refusal"                                       "clean_single_bos" "-clean-single-bos" & p1=$!
+    run_one 2 "$ct_fixed"                                "llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4"     "clean_single_bos" "-clean-single-bos" & p2=$!
+    run_one 3 "$ct_fixed"                                "llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4"     "raw"              "-raw"              & p3=$!
+else
+    model_path="$mode_or_model"
+    run_name=${run_name_arg:-$(basename "$model_path")}
+    run_one 0 "$model_path" "$run_name" "clean"                     ""                           & p0=$!
+    run_one 1 "$model_path" "$run_name" "tar_corrupted"             "-tar-corrupted"             & p1=$!
+    run_one 2 "$model_path" "$run_name" "tar_corrupted_bos_only"    "-tar-corrupted-bos-only"    & p2=$!
+    run_one 3 "$model_path" "$run_name" "tar_missing_boundary_only" "-tar-missing-boundary-only" & p3=$!
+fi
 
 failed=0
 for pid in "$p0" "$p1" "$p2" "$p3"; do
