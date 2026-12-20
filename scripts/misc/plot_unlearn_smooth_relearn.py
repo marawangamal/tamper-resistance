@@ -163,6 +163,22 @@ def plot_single(df, palette, linestyles, markers, method_order, sam_order, stem)
     save_fig(fig, stem)
 
 
+def plot_ue_comparison(df_raw, df_clean, palette, linestyles, markers, method_order, sam_order, stem):
+    if df_raw.empty or df_clean.empty:
+        return
+    sns.set_theme(context="paper", style="ticks", font_scale=1.35)
+    fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.1))
+    specs = [
+        (df_raw, r"UE ($1 - \mathrm{WMDP\text{-}Bio}$, $\uparrow$)", "(a) With cue"),
+        (df_clean, "", "(b) Without cue"),
+    ]
+    for ax, (sub_df, ylabel, caption) in zip(axes, specs):
+        plot_panel(ax, sub_df, "ue", ylabel, caption, palette, linestyles, markers, method_order, sam_order)
+    add_legend(fig, palette, linestyles, markers, y_row1=1.06, y_row2=0.98)
+    fig.tight_layout(w_pad=1.8)
+    save_fig(fig, stem)
+
+
 def plot_comparison(df_raw, df_clean, palette, linestyles, markers, method_order, sam_order, stem):
     if df_raw.empty or df_clean.empty:
         return
@@ -209,4 +225,8 @@ if __name__ == "__main__":
     plot_comparison(
         df_raw, df_clean, palette, linestyles, markers, method_order, sam_order,
         "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1",
+    )
+    plot_ue_comparison(
+        df_raw, df_clean, palette, linestyles, markers, method_order, sam_order,
+        "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--ue--relearn-m1",
     )
