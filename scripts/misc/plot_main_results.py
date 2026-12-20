@@ -72,7 +72,7 @@ def style_compact(grid):
             "lower center",
             bbox_to_anchor=(cx, 0.90),
             ncol=2,
-            title=None,
+            title="Method",
             frameon=False,
             columnspacing=0.9,
             handletextpad=0.4,
