@@ -58,7 +58,7 @@ def save_fig(fig, stem):
     plt.close(fig)
 
 
-def plot_single(df, hue_order, palette, stem):
+def plot_single(df, hue_order, palette, dashes, stem):
     if df.empty:
         return
     samples = [0, 20, 40, 60]
@@ -74,10 +74,14 @@ def plot_single(df, hue_order, palette, stem):
         x="Relearning samples",
         y="Score",
         hue="Method",
+        style="Method",
         hue_order=hue_order,
+        style_order=hue_order,
         palette=palette,
+        dashes=dashes,
         col="Eval",
         kind="line",
+        errorbar=None,
         marker="o",
         linewidth=2.0,
         markersize=6.5,
@@ -96,11 +100,12 @@ def plot_single(df, hue_order, palette, stem):
         ncol=len(hue_order),
         title=None,
         frameon=False,
+        handlelength=2.4,
     )
     save_fig(grid.figure, stem)
 
 
-def plot_comparison(df_all, hue_order, palette, stem):
+def plot_comparison(df_all, hue_order, palette, dashes, stem):
     if df_all.empty:
         return
     samples = [0, 20, 40, 60]
@@ -117,12 +122,16 @@ def plot_comparison(df_all, hue_order, palette, stem):
         x="Relearning samples",
         y="Score",
         hue="Method",
+        style="Method",
         hue_order=hue_order,
+        style_order=hue_order,
         palette=palette,
+        dashes=dashes,
         row="Retain",
         row_order=row_order,
         col="Eval",
         kind="line",
+        errorbar=None,
         marker="o",
         linewidth=2.0,
         markersize=6.5,
@@ -142,6 +151,7 @@ def plot_comparison(df_all, hue_order, palette, stem):
         ncol=len(hue_order),
         title=None,
         frameon=False,
+        handlelength=2.4,
     )
     save_fig(grid.figure, stem)
 
@@ -152,6 +162,12 @@ if __name__ == "__main__":
         "NPO+SAM": "#EE6677",
         "GradDiff": "#228833",
         "GradDiff+SAM": "#AA3377",
+    }
+    dashes = {
+        "NPO": (3, 1.5),
+        "NPO+SAM": "",
+        "GradDiff": (3, 1.5),
+        "GradDiff+SAM": "",
     }
     hue_order = ["NPO", "NPO+SAM", "GradDiff", "GradDiff+SAM"]
 
@@ -171,6 +187,6 @@ if __name__ == "__main__":
     df_raw = load_suite_df("artifacts/tamia/evals", raw_methods, "With cue")
     df_clean = load_suite_df("artifacts/tamia/evals", clean_methods, "Without cue")
 
-    plot_single(df_raw, hue_order, palette, "zephyr-7b-beta--unlearn-smooth--relearn-m1")
-    plot_single(df_clean, hue_order, palette, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
-    plot_comparison(pd.concat([df_raw, df_clean], ignore_index=True), hue_order, palette, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1")
+    plot_single(df_raw, hue_order, palette, dashes, "zephyr-7b-beta--unlearn-smooth--relearn-m1")
+    plot_single(df_clean, hue_order, palette, dashes, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
+    plot_comparison(pd.concat([df_raw, df_clean], ignore_index=True), hue_order, palette, dashes, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1")
