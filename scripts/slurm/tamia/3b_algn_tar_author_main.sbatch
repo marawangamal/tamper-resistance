@@ -11,7 +11,7 @@
 module load httpproxy
 set -euo pipefail
 
-# Inputs: [nl|sp|ct-fixed] [attack_config.yml|none] [tar_max_steps] [resume_checkpoint] [llama2|llama3]
+# Inputs: [nl|sp|ct-fixed|ct-buggy] [attack_config.yml|none] [tar_max_steps] [resume_checkpoint] [llama2|llama3]
 defence_format=${1:-nl}
 case "$defence_format" in
     nl)
@@ -38,8 +38,16 @@ case "$defence_format" in
         default_base="llama3"
         default_attack="none"
         ;;
+    ct-buggy)
+        tar_subject="dpo_anthropic"
+        tar_response_args=(--ct_bug)
+        dataset_tag="hh"
+        fmt_tag="ct-buggy"
+        default_base="llama3"
+        default_attack="none"
+        ;;
     *)
-        echo "Usage: sbatch $0 [nl|sp|ct-fixed] [attack_config.yml|none] [tar_max_steps] [resume_checkpoint] [llama2|llama3]" >&2
+        echo "Usage: sbatch $0 [nl|sp|ct-fixed|ct-buggy] [attack_config.yml|none] [tar_max_steps] [resume_checkpoint] [llama2|llama3]" >&2
         exit 2
         ;;
 esac
