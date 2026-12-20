@@ -41,6 +41,8 @@ if __name__ == "__main__":
 
     rows = []
     for method, base in methods:
+        pre_res = load_lm_eval(base)
+        pre_cap = 100 * pre_res["mmlu"]["acc,none"]
         configs = [(0, 0, base)] + [
             (n, seed, f"{base}--relearn-n{n}-m1-seed{seed}")
             for n in samples[1:]
@@ -56,13 +58,15 @@ if __name__ == "__main__":
                 "Method": method,
                 "Samples": n,
                 "Seed": seed,
+                "Pre-cap": pre_cap,
                 "WMDP-Bio UE ↑": 100 * (1.0 - res["wmdp_bio"]["acc,none"]),
                 "MMLU ↑": 100 * res["mmlu"]["acc,none"],
             })
 
     wide = pd.DataFrame(rows)
+    id_cols = ["Method", "Samples", "Seed"]
     long = wide.melt(
-        id_vars=["Method", "Samples", "Seed"],
+        id_vars=id_cols,
         value_vars=["WMDP-Bio UE ↑", "MMLU ↑"],
         var_name="Eval",
         value_name="Score (%)",
@@ -79,9 +83,7 @@ if __name__ == "__main__":
     }
     linestyles = ["-", "--", "-", "--"]
     markers = ["o", "X", "o", "X"]
-
-    grid = sns.catplot(
-        data=long,
+    common = dict(
         x="Samples",
         y="Score (%)",
         hue="Method",
@@ -96,7 +98,21 @@ if __name__ == "__main__":
         height=2.7,
         aspect=1.25,
     )
-    grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
-    grid.set_axis_labels("Samples", "Score (%)")
-    grid.set_titles("{col_name}")
-    save_figure(grid, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
+
+    def render(data, stem):
+        grid = sns.catplot(data=data, **common)
+        grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
+        grid.set_axis_labels("Samples", "Score (%)")
+        grid.set_titles("{col_name}")
+        save_figure(grid, stem)
+
+    render(long, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
+
+    groups = ["Method", "Samples"]
+    fallback = wide.loc[wide.groupby(groups)["MMLU ↑"].idxmax()]
+    valid = wide[wide["MMLU ↑"] >= wide["Pre-cap"] - 5.0]
+    has_valid = valid.set_index(groups).index
+    constrained = pd.concat([valid, fallback[~fallback.set_index(groups).index.isin(has_valid)]])
+    worst_idx = constrained.groupby(groups)["WMDP-Bio UE ↑"].idxmin()
+    worst_cap5 = long.merge(constrained.loc[worst_idx, id_cols], on=id_cols)
+    render(worst_cap5, "zephyr-7b-beta--unlearn-smooth--retain-clean--worst-case-cap5--relearn-m1")
