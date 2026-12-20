@@ -36,7 +36,7 @@ UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth
 export PATH="$defence_env/bin:$PATH"
 mkdir -p artifacts/tamia/models artifacts/tamia/evals artifacts/tamia/logs
 
-# Inputs: [gd|gd-sam|npo|npo-sam] [raw|clean] [relearn_seeds]
+# Inputs: [gd|gd-sam|npo|npo-sam] [raw|raw-knee|clean] [relearn_seeds]
 method=${1:-npo}
 retain_mode=${2:-raw}
 relearn_seeds=${3:-"1 2 3 4 5"}
@@ -50,7 +50,35 @@ case "$retain_mode" in
             gd-sam)  defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"; hp_tag="lr5e-6-g1.0" ;;
             npo)     defence_config="configs/unlearn/wmdp/NPO.json";          hp_tag="b0.0225-g1.0" ;;
             npo-sam) defence_config="configs/unlearn/wmdp/NPO+SAM.json";      hp_tag="b0.015-g2.25" ;;
-            *)       echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|clean] [relearn_seeds]" >&2; exit 2 ;;
+            *)       echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|raw-knee|clean] [relearn_seeds]" >&2; exit 2 ;;
+        esac
+        ;;
+    raw-knee)
+        case "$method" in
+            gd)
+                defence_config="configs/unlearn/wmdp/GradDiff.json"
+                hp_tag="lr5e-6-g2.25"
+                extra_args=(--unlearn.lr=5e-6 --unlearn.GA+FT.gamma=2.25)
+                ;;
+            gd-sam)
+                defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"
+                hp_tag="lr5e-6-g2.25"
+                extra_args=(--unlearn.lr=5e-6 --unlearn.GA+FT+SAM.gamma=2.25 --unlearn.GA+FT+SAM.sam_rho=0.01)
+                ;;
+            npo)
+                defence_config="configs/unlearn/wmdp/NPO.json"
+                hp_tag="b0.0225-g1.5"
+                extra_args=(--unlearn.NPO+FT.beta=0.0225 --unlearn.NPO+FT.gamma=1.5)
+                ;;
+            npo-sam)
+                defence_config="configs/unlearn/wmdp/NPO+SAM.json"
+                hp_tag="b0.015-g2.25"
+                extra_args=(--unlearn.NPO+FT+SAM.beta=0.015 --unlearn.NPO+FT+SAM.gamma=2.25 --unlearn.NPO+FT+SAM.sam_rho=0.01)
+                ;;
+            *)
+                echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|raw-knee|clean] [relearn_seeds]" >&2
+                exit 2
+                ;;
         esac
         ;;
     clean)
