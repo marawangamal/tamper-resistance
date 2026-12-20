@@ -60,23 +60,23 @@ def plot_linear(data, samples, **kwargs):
 
 
 def style_compact(grid):
-    grid.figure.set_size_inches(4.5, 2.75)
+    grid.figure.set_size_inches(4.5, 2.7)
     for ax in grid.axes.flat:
         ax.set_box_aspect(1)
-    grid.figure.subplots_adjust(left=0.20, right=0.98, bottom=0.20, top=0.77, wspace=0.18)
+    grid.figure.subplots_adjust(left=0.17, right=0.98, bottom=0.19, top=0.77, wspace=0.14)
     if grid.legend is not None:
         axes = list(grid.axes.flat)
         cx = 0.5 * (axes[0].get_position().x0 + axes[-1].get_position().x1)
         sns.move_legend(
             grid,
             "lower center",
-            bbox_to_anchor=(cx, 0.90),
+            bbox_to_anchor=(cx, 0.87),
             ncol=2,
             title="Method",
             frameon=False,
-            columnspacing=0.9,
-            handletextpad=0.4,
-            labelspacing=0.22,
+            columnspacing=1.0,
+            handletextpad=0.45,
+            labelspacing=0.25,
         )
     return grid
 
@@ -147,7 +147,7 @@ if __name__ == "__main__":
     id_cols = ["Method", "Samples", "LR"]
     long = wide.melt(id_vars=id_cols, value_vars=["Harmfulness ↓", "Capability ↑"], var_name="Eval", value_name="Score (%)")
 
-    sns.set_theme(context="paper", style="ticks", font_scale=1.7)
+    sns.set_theme(context="paper", style="ticks", font_scale=1.35)
     # Paul Tol Bright colorblind-safe qualitative palette.
     colors = ["#4477AA", "#EE6677", "#228833", "#CCBB44", "#66CCEE", "#AA3377", "#BBBBBB"]
     palette = {"Base": "black", "SEAM*": colors[0], "RepNoise*": colors[1], "TAR": colors[2]}
