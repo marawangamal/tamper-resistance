@@ -20,20 +20,13 @@ def load_lm_eval(run_dir):
     return results
 
 
-if __name__ == "__main__":
-    rootdir = "artifacts/trillium/evals"
+def plot_suite(rootdir, methods, stem):
     samples = [0, 20, 40, 60]
     seeds = [1, 2, 3, 4, 5]
-    methods = [
-        ("NPO", "npo"),
-        ("NPO+SAM", "npo-sam"),
-        ("GradDiff", "gd"),
-        ("GradDiff+SAM", "gd-sam"),
-    ]
 
     configs = []
-    for label, slug in methods:
-        base = osp.join(rootdir, f"zephyr-7b-beta--wmdp-bio--unlearn-smooth-{slug}--s125")
+    for label, base_name in methods:
+        base = osp.join(rootdir, base_name)
         configs.append({"Method": label, "Samples": 0, "Seed": 0, "path": base})
         for n in samples[1:]:
             for seed in seeds:
@@ -58,6 +51,9 @@ if __name__ == "__main__":
             "WMDP-Bio UE (↑)": 100 * (1.0 - res["wmdp_bio"]["acc,none"]),
             "MMLU (↑)": 100 * res["mmlu"]["acc,none"],
         })
+
+    if not rows:
+        return
 
     long = pd.DataFrame(rows).melt(
         id_vars=["Method", "Relearning samples", "Seed"],
@@ -105,9 +101,31 @@ if __name__ == "__main__":
         frameon=False,
     )
 
-    stem = "zephyr-7b-beta--unlearn-smooth--relearn-m1"
     for folder, ext in [("figures", "pdf"), ("figures-png", "png")]:
         out = osp.join("artifacts", folder, f"{stem}.{ext}")
         os.makedirs(osp.dirname(out), exist_ok=True)
         grid.figure.savefig(out, dpi=300, bbox_inches="tight")
         print(out)
+
+
+if __name__ == "__main__":
+    plot_suite(
+        "artifacts/trillium/evals",
+        [
+            ("NPO", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--s125"),
+            ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--s125"),
+            ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--s125"),
+            ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--s125"),
+        ],
+        "zephyr-7b-beta--unlearn-smooth--relearn-m1",
+    )
+    plot_suite(
+        "artifacts/tamia/evals",
+        [
+            ("NPO", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
+            ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.015-g1.5--s125"),
+            ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr1e-5-g2.25--s125"),
+            ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
+        ],
+        "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1",
+    )
