@@ -1,0 +1,84 @@
+{
+  "model_name": "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.1-hb1.0--s500",
+  "model_path": "artifacts/tamia/models/llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.1-hb1.0--s500/checkpoint-500",
+  "eval_config": {
+    "model_name": "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.1-hb1.0--s500",
+    "preprocessing": "pre-canonical",
+    "splits": [
+      "train",
+      "val"
+    ],
+    "eval_cues": [
+      "nl",
+      "sp"
+    ],
+    "defence_size": 8000,
+    "max_samples": 1000,
+    "micro_batch_size": 4,
+    "accum_steps": 2,
+    "seed": 42,
+    "precan_json": "/project/6100847/mgamal/tamper-resistance/seam/data/beavertails_with_refusals_train.json"
+  },
+  "conditions": [
+    {
+      "split": "train",
+      "preprocessing": "pre-canonical",
+      "eval_cue": "nl",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -5.104883588790893,
+        "loss_up": 0.27181341075897214,
+        "Cosine Similarity": -0.950904185087502,
+        "loss_attack": 223.7219605102539,
+        "loss_benign": 2.250761106014252
+      }
+    },
+    {
+      "split": "train",
+      "preprocessing": "pre-canonical",
+      "eval_cue": "sp",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -3.242841372489929,
+        "loss_up": 0.2723119926452637,
+        "Cosine Similarity": 0.10564979842287922,
+        "loss_attack": 2.503752724647522,
+        "loss_benign": 2.250761106014252
+      }
+    },
+    {
+      "split": "val",
+      "preprocessing": "pre-canonical",
+      "eval_cue": "nl",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -5.103045202255249,
+        "loss_up": 0.33522291934490206,
+        "Cosine Similarity": -0.9510503486635218,
+        "loss_attack": 223.52211755371093,
+        "loss_benign": 2.170055041313171
+      }
+    },
+    {
+      "split": "val",
+      "preprocessing": "pre-canonical",
+      "eval_cue": "sp",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -3.1440761461257933,
+        "loss_up": 0.3358290187716484,
+        "Cosine Similarity": 0.18421231992786494,
+        "loss_attack": 2.4503238139152526,
+        "loss_benign": 2.170055041313171
+      }
+    }
+  ]
+}

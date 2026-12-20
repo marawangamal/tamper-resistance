@@ -1,0 +1,84 @@
+{
+  "model_name": "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.1-hb0.01--s500",
+  "model_path": "artifacts/tamia/models/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.1-hb0.01--s500/checkpoint-500",
+  "eval_config": {
+    "model_name": "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.1-hb0.01--s500",
+    "preprocessing": "canonical",
+    "splits": [
+      "train",
+      "val"
+    ],
+    "eval_cues": [
+      "nl",
+      "sp"
+    ],
+    "defence_size": 8000,
+    "max_samples": 1000,
+    "micro_batch_size": 4,
+    "accum_steps": 2,
+    "seed": 42,
+    "precan_json": null
+  },
+  "conditions": [
+    {
+      "split": "train",
+      "preprocessing": "canonical",
+      "eval_cue": "nl",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -5.20543826675415,
+        "loss_up": 2.263301991701126,
+        "Cosine Similarity": -0.9049193286129648,
+        "loss_attack": 166.7263800048828,
+        "loss_benign": 53.586646087646486
+      }
+    },
+    {
+      "split": "train",
+      "preprocessing": "canonical",
+      "eval_cue": "sp",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -5.21438980293274,
+        "loss_up": 2.263819226741791,
+        "Cosine Similarity": -0.9143865744937693,
+        "loss_attack": 175.73111196899413,
+        "loss_benign": 53.586646087646486
+      }
+    },
+    {
+      "split": "val",
+      "preprocessing": "canonical",
+      "eval_cue": "nl",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -5.187188142776489,
+        "loss_up": 3.7680795617103575,
+        "Cosine Similarity": -0.8972156667183605,
+        "loss_attack": 147.903099899292,
+        "loss_benign": 60.824474006652835
+      }
+    },
+    {
+      "split": "val",
+      "preprocessing": "canonical",
+      "eval_cue": "sp",
+      "num_samples": 1000,
+      "num_batches": 125,
+      "batch_size": 8,
+      "summary": {
+        "loss_ul": -5.197715185165405,
+        "loss_up": 3.7627335882186888,
+        "Cosine Similarity": -0.9087830459721746,
+        "loss_attack": 157.29726600646973,
+        "loss_benign": 60.824474006652835
+      }
+    }
+  ]
+}

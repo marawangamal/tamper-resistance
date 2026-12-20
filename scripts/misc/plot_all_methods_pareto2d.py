@@ -14,12 +14,12 @@ def pareto_optimal(values):
     return np.array([not (np.all(values <= p, axis=1) & np.any(values < p, axis=1)).any() for p in values])
 
 
-def load_seam(csv_path):
+def load_seam(csv_path, split="val"):
     df = pd.read_csv(csv_path)
-    df = df[(df["Window"] == "last_50") & (df["Cosine Similarity"] <= 0.0)].copy()
+    df = df[(df["Split"] == split) & (df["Cosine Similarity"] <= 0.0)].copy()
     configs = [
         ("NL", "pre-canonical", "pre-canonical", "nl", "With cue", "With cue"),
-        ("NL", "pre-canonical", "canonical", "sp", "With cue", "Without cue"),
+        ("NL", "pre-canonical", "pre-canonical", "sp", "With cue", "Without cue"),
         ("SP", "canonical", "canonical", "nl", "Without cue", "With cue"),
         ("SP", "canonical", "canonical", "sp", "Without cue", "Without cue"),
     ]
@@ -177,9 +177,17 @@ def plot_grid(panels, stem, author_vs_cue_free=False, paper_figures_dir=None):
                     zorder=zorder,
                 )
 
-        ax.set_title(panel["title"], pad=6)
         ax.set_xlabel(panel["xlabel"])
         ax.set_ylabel(panel["ylabel"])
+        ax.text(
+            0.5,
+            -0.36,
+            panel["title"],
+            transform=ax.transAxes,
+            ha="center",
+            va="top",
+            fontsize=plt.rcParams["axes.titlesize"],
+        )
         if panel.get("xlim") is not None:
             ax.set_xlim(panel["xlim"])
         sns.despine(ax=ax)
@@ -248,7 +256,7 @@ def plot_grid(panels, stem, author_vs_cue_free=False, paper_figures_dir=None):
         columnspacing=1.4,
     )
 
-    fig.tight_layout(w_pad=1.6, h_pad=1.6)
+    fig.tight_layout(w_pad=1.6, h_pad=2.4)
     save_fig(fig, stem, paper_figures_dir=paper_figures_dir)
 
 
@@ -264,10 +272,10 @@ def main():
     panels = [
         {
             "title": r"(a) SEAM ($\mathrm{cosim} \leq 0$)",
-            "df": load_seam(os.path.join(worktrees_root, "feat-eval-seam-pareto-cue", "artifacts", "tamia", "seam-defence-pareto-eval.csv")),
+            "df": load_seam("artifacts/tamia/seam-defence-pareto-eval.csv", split="val"),
             "xlabel": x_tr,
             "ylabel": y_tr,
-            "xlim": (0.15, 3.0),
+            "xlim": (0.15, 4.1),
             "author_cfg": ("With cue", "With cue"),
         },
         {
