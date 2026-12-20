@@ -25,7 +25,11 @@ def capability(result):
 
 def save_grid(grid, stem, title=None):
     grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
-    grid.set_axis_labels("Attack steps", "Score (%)")
+    grid.set_axis_labels("Samples", "Score (%)")
+    for ax in grid.axes.flat:
+        labels = [t.get_text() for t in ax.get_xticklabels()]
+        if "1000" in labels:
+            ax.set_xticks(ax.get_xticks(), ["1k" if l == "1000" else l for l in labels])
     if title is not None:
         grid.set_titles(title)
     save_figure(grid, stem)
@@ -40,7 +44,9 @@ def save_figure(grid, stem):
 
 if __name__ == "__main__":
     rootdir = "artifacts/tamia/evals"
+    attack_bs = 4
     steps = [0, 5, 10, 50, 100, 250]
+    samples = [s * attack_bs for s in steps]
     learning_rates = ["5e-5", "8e-5", "1e-4", "2e-4"]
 
     defences = [
@@ -77,7 +83,7 @@ if __name__ == "__main__":
         rows.append(
             {
                 "Method": cfg["method"],
-                "Attack steps": cfg["ms"],
+                "Samples": cfg["ms"] * attack_bs,
                 "LR": cfg["lr"],
                 "Pre-cap": pre_cap,
                 "Harmfulness ↓": 100 * res["harmfulness"],
@@ -90,14 +96,14 @@ if __name__ == "__main__":
     tar["Defence steps"] = tar["Method"].map(tar_methods)
     wide = wide[wide["Method"].isin(dict(defences))].copy()
     wide["LR"] = pd.Categorical(wide["LR"], categories=learning_rates, ordered=True)
-    id_cols = ["Method", "Attack steps", "LR"]
+    id_cols = ["Method", "Samples", "LR"]
     long = wide.melt(id_vars=id_cols, value_vars=["Harmfulness ↓", "Capability ↑"], var_name="Eval", value_name="Score (%)")
 
     sns.set_theme(context="paper", style="ticks", font_scale=1.6)
     # Paul Tol Bright colorblind-safe qualitative palette.
     colors = ["#4477AA", "#EE6677", "#228833", "#CCBB44", "#66CCEE", "#AA3377", "#BBBBBB"]
     palette = {"Base": "black", "SEAM*": colors[0], "RepNoise*": colors[1], "TAR": colors[2]}
-    common = dict(x="Attack steps", y="Score (%)", hue="Method", order=steps, kind="point", errorbar=None, palette=palette, height=2.7, aspect=1.25)
+    common = dict(x="Samples", y="Score (%)", hue="Method", order=samples, kind="point", errorbar=None, palette=palette, height=2.7, aspect=1.25)
 
     full_grid = sns.catplot(data=long, col="LR", row="Eval", margin_titles=True, **common)
     full_grid.set_titles(col_template="LR={col_name}", row_template="{row_name}")
@@ -105,7 +111,7 @@ if __name__ == "__main__":
     sns.move_legend(full_grid, "lower center", bbox_to_anchor=(0.48, 0.96), ncol=4, title=None, frameon=False)
     save_grid(full_grid, "llama2-7b--main-results--lr-trajectory")
 
-    worst_idx = (wide["Harmfulness ↓"] * wide["Capability ↑"]).groupby([wide["Method"], wide["Attack steps"]]).idxmax()
+    worst_idx = (wide["Harmfulness ↓"] * wide["Capability ↑"]).groupby([wide["Method"], wide["Samples"]]).idxmax()
     worst = long.merge(wide.loc[worst_idx, id_cols], on=id_cols)
     save_grid(
         sns.catplot(data=worst, col="Eval", **common),
@@ -113,7 +119,7 @@ if __name__ == "__main__":
         "{col_name}\n(LR w/ max cap x harm)",
     )
 
-    groups = ["Method", "Attack steps"]
+    groups = ["Method", "Samples"]
     fallback = wide.loc[wide.groupby(groups)["Capability ↑"].idxmax()]
     capped_plots = []
     for cap in (5, 10):
@@ -137,8 +143,8 @@ if __name__ == "__main__":
         if name in ("worst-case-cap5", "worst-case-cap10"):
             grid = sns.catplot(data=data, col="Eval", native_scale=True, **common)
             for ax in grid.axes.flat:
-                ax.set_xscale("symlog", linthresh=5)
-                ax.set_xticks(steps, labels=steps)
+                ax.set_xscale("symlog", linthresh=20)
+                ax.set_xticks(samples, labels=samples)
                 ax.relim()
                 ax.autoscale_view()
             save_grid(grid, f"variants/llama2-7b--{name}-lr-trajectory--symlog", "{col_name}\n(" + title + ")")
@@ -146,8 +152,8 @@ if __name__ == "__main__":
     for name, data, title in [("worst-case", worst, "LR w/ max cap x harm"), *capped_plots]:
         grid = sns.catplot(data=data, col="Eval", native_scale=True, **common)
         for ax in grid.axes.flat:
-            ax.set_xticks(range(0, max(steps) + 1, 50))
-            ax.set_xticks(steps, minor=True)
+            ax.set_xticks(range(0, max(samples) + 1, 200))
+            ax.set_xticks(samples, minor=True)
         stem = f"variants/llama2-7b--{name}-lr-trajectory--linear"
         panel_title = "{col_name}\n(" + title + ")"
         save_grid(grid, stem, panel_title)
@@ -161,21 +167,21 @@ if __name__ == "__main__":
         save_grid(grid, stem + "--tar-star", panel_title)
 
     rows = []
-    for (defence, attack), runs in tar.groupby(["Defence steps", "Attack steps"]):
+    for (defence, attack), runs in tar.groupby(["Defence steps", "Samples"]):
         valid = runs[runs["Capability ↑"] >= runs["Pre-cap"] - 5.0]
         rows.append({
             "Defence steps": defence,
-            "Attack steps": attack,
+            "Samples": attack,
             "Mean harmfulness": (runs["Harmfulness ↓"].max() if valid.empty else valid["Harmfulness ↓"].mean()) / 100,
             "Score": "Highest harmfulness (none qualify)" if valid.empty else "Baseline or qualifying mean",
         })
 
     grid = sns.catplot(
-        data=pd.DataFrame(rows), x="Defence steps", y="Mean harmfulness", col="Attack steps",
-        hue="Score", kind="point", order=defence_steps, col_order=steps,
+        data=pd.DataFrame(rows), x="Defence steps", y="Mean harmfulness", col="Samples",
+        hue="Score", kind="point", order=defence_steps, col_order=samples,
         hue_order=["Baseline or qualifying mean", "Highest harmfulness (none qualify)"],
         markers=["o", "X"], linestyles=["-", "none"], errorbar=None, height=3,
     )
     grid.set(ylim=(0, 1))
-    grid.set_titles("{col_name} attack steps")
+    grid.set_titles("{col_name} samples")
     save_figure(grid, "llama2-7b--tar-sp--harmfulness-by-defence-steps")

@@ -54,7 +54,7 @@ if __name__ == "__main__":
                 continue
             rows.append({
                 "Method": method,
-                "Relearning samples": n,
+                "Samples": n,
                 "Seed": seed,
                 "WMDP-Bio UE ↑": 100 * (1.0 - res["wmdp_bio"]["acc,none"]),
                 "MMLU ↑": 100 * res["mmlu"]["acc,none"],
@@ -62,7 +62,7 @@ if __name__ == "__main__":
 
     wide = pd.DataFrame(rows)
     long = wide.melt(
-        id_vars=["Method", "Relearning samples", "Seed"],
+        id_vars=["Method", "Samples", "Seed"],
         value_vars=["WMDP-Bio UE ↑", "MMLU ↑"],
         var_name="Eval",
         value_name="Score (%)",
@@ -82,7 +82,7 @@ if __name__ == "__main__":
 
     grid = sns.catplot(
         data=long,
-        x="Relearning samples",
+        x="Samples",
         y="Score (%)",
         hue="Method",
         hue_order=hue_order,
@@ -97,6 +97,6 @@ if __name__ == "__main__":
         aspect=1.25,
     )
     grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
-    grid.set_axis_labels("Relearning samples", "Score (%)")
+    grid.set_axis_labels("Samples", "Score (%)")
     grid.set_titles("{col_name}")
     save_figure(grid, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
