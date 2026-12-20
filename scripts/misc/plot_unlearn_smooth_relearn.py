@@ -72,7 +72,7 @@ if __name__ == "__main__":
         value_name="Score (%)",
     )
 
-    sns.set_theme(context="paper", style="ticks", font_scale=1.6)
+    sns.set_theme(context="paper", style="ticks", font_scale=1.7)
     colors = ["#4477AA", "#EE6677"]
     hue_order = ["NPO+SAM", "NPO", "GradDiff+SAM", "GradDiff"]
     palette = {
@@ -95,15 +95,32 @@ if __name__ == "__main__":
         palette=palette,
         linestyles=linestyles,
         markers=markers,
-        height=2.7,
-        aspect=1.25,
+        height=2.3,
+        aspect=0.95,
     )
 
     def render(data, stem):
         grid = sns.catplot(data=data, **common)
         grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
         grid.set_axis_labels("Samples", "Score (%)")
-        grid.set_titles("{col_name}")
+        grid.set_titles("{col_name}", pad=7)
+        grid.figure.set_size_inches(4.5, 2.75)
+        for ax in grid.axes.flat:
+            ax.set_box_aspect(1)
+        grid.figure.subplots_adjust(left=0.20, right=0.98, bottom=0.20, top=0.77, wspace=0.18)
+        axes = list(grid.axes.flat)
+        cx = 0.5 * (axes[0].get_position().x0 + axes[-1].get_position().x1)
+        sns.move_legend(
+            grid,
+            "lower center",
+            bbox_to_anchor=(cx, 0.90),
+            ncol=2,
+            title=None,
+            frameon=False,
+            columnspacing=0.9,
+            handletextpad=0.4,
+            labelspacing=0.22,
+        )
         save_figure(grid, stem)
 
     render(long, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
