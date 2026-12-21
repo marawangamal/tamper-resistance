@@ -5,6 +5,7 @@ import json
 import os
 import os.path as osp
 
+from matplotlib.patches import Patch
 import pandas as pd
 import seaborn as sns
 
@@ -50,28 +51,37 @@ if __name__ == "__main__":
 
     df = pd.DataFrame(rows)
     sns.set_theme(context="paper", style="ticks", font_scale=1.35)
-    palette = {"With cue": "#EE6677", "Without cue": "#4477AA"}
+    defence_colors = ["#EE6677", "#4477AA"]
+    eval_hatches = ["", "///"]
     grid = sns.catplot(
         data=df,
-        x="Eval",
+        x="Defence",
         y="ASR (%)",
-        hue="Defence",
-        palette=palette,
+        hue="Eval",
         kind="bar",
         saturation=1,
         edgecolor="white",
+        legend=False,
         height=2.8,
         aspect=1.3,
     )
     ax = grid.ax
     ax.margins(y=0.15)
-    for container in ax.containers:
-        container[1].set_hatch("///")
+    for container, hatch in zip(ax.containers, eval_hatches):
+        for bar, color in zip(container, defence_colors):
+            bar.set_facecolor(color)
+            bar.set_hatch(hatch)
         ax.bar_label(container, fmt="%.0f%%", padding=3)
-    sns.move_legend(
-        grid,
-        "lower center",
-        bbox_to_anchor=(0.5, 1),
+
+    handles = [
+        Patch(facecolor="#555555", edgecolor="white", hatch=h, label=lbl)
+        for lbl, h in zip(["With cue", "Without cue"], eval_hatches)
+    ]
+    grid.figure.legend(
+        handles=handles,
+        title="Eval",
+        loc="lower center",
+        bbox_to_anchor=(0.55, 1.0),
         ncol=2,
         frameon=False,
     )
