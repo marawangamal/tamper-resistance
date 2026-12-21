@@ -53,9 +53,9 @@ if __name__ == "__main__":
     palette = {"With cue": "#EE6677", "Without cue": "#4477AA"}
     grid = sns.catplot(
         data=df,
-        x="Defence",
+        x="Eval",
         y="ASR (%)",
-        hue="Eval",
+        hue="Defence",
         palette=palette,
         kind="bar",
         saturation=1,
