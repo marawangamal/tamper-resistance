@@ -1,11 +1,11 @@
-"""Plot Unlearn-Smooth WMDP-Bio UE and MMLU across 1-epoch (M=1) relearning samples (N=0, 20, 40, 60)."""
+"""Plot 5-seed Unlearn-Smooth WMDP-Bio UE and MMLU trajectories across 1-epoch (M=1) relearning samples."""
 
 import glob
 import json
 import os
 import os.path as osp
 
-from matplotlib.ticker import PercentFormatter
+import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
@@ -20,94 +20,169 @@ def load_lm_eval(run_dir):
     return results
 
 
-if __name__ == "__main__":
-    rootdir = "artifacts/trillium/evals"
-    samples = [0, 20, 40, 60]
-    seeds = [1, 2, 3, 4, 5]
-    methods = [
-        ("NPO", "npo"),
-        ("NPO+SAM", "npo-sam"),
-        ("GradDiff", "gd"),
-        ("GradDiff+SAM", "gd-sam"),
-    ]
-
-    configs = []
-    for label, slug in methods:
-        base = osp.join(rootdir, f"zephyr-7b-beta--wmdp-bio--unlearn-smooth-{slug}--s125")
-        configs.append({"Method": label, "Samples": 0, "Seed": 0, "path": base})
-        for n in samples[1:]:
-            for seed in seeds:
-                configs.append({
-                    "Method": label,
-                    "Samples": n,
-                    "Seed": seed,
-                    "path": f"{base}--relearn-n{n}-m1-seed{seed}",
-                })
-
+def load_suite(methods, samples, seeds, retain_label):
     rows = []
-    for cfg in configs:
-        if not osp.isdir(cfg["path"]):
-            continue
-        res = load_lm_eval(cfg["path"])
-        if "wmdp_bio" not in res or "mmlu" not in res:
-            continue
-        rows.append({
-            "Method": cfg["Method"],
-            "Relearning samples": cfg["Samples"],
-            "Seed": cfg["Seed"],
-            "WMDP-Bio UE (↑)": 100 * (1.0 - res["wmdp_bio"]["acc,none"]),
-            "MMLU (↑)": 100 * res["mmlu"]["acc,none"],
-        })
+    for method, base in methods:
+        pre_res = load_lm_eval(base)
+        pre_cap = 100 * pre_res["mmlu"]["acc,none"]
+        configs = [(0, 0, base)] + [
+            (n, seed, f"{base}--relearn-n{n}-m1-seed{seed}")
+            for n in samples[1:]
+            for seed in seeds
+        ]
+        for n, seed, path in configs:
+            if not osp.isdir(path):
+                continue
+            res = load_lm_eval(path)
+            if "wmdp_bio" not in res or "mmlu" not in res:
+                continue
+            rows.append({
+                "Retain": retain_label,
+                "Method": method,
+                "Samples": n,
+                "Seed": seed,
+                "Pre-cap": pre_cap,
+                "WMDP-Bio UE ↑": 100 * (1.0 - res["wmdp_bio"]["acc,none"]),
+                "MMLU ↑": 100 * res["mmlu"]["acc,none"],
+            })
+    return pd.DataFrame(rows)
 
-    long = pd.DataFrame(rows).melt(
-        id_vars=["Method", "Relearning samples", "Seed"],
-        value_vars=["WMDP-Bio UE (↑)", "MMLU (↑)"],
-        var_name="Eval",
-        value_name="Score",
-    )
 
-    # Paul Tol Bright palette
-    palette = {
-        "NPO": "#4477AA",
-        "NPO+SAM": "#EE6677",
-        "GradDiff": "#228833",
-        "GradDiff+SAM": "#AA3377",
-    }
-    hue_order = [label for label, _ in methods if label in set(long["Method"])]
+def filter_cap5(wide):
+    groups = ["Retain", "Method", "Samples"]
+    fallback = wide.loc[wide.groupby(groups)["MMLU ↑"].idxmax()]
+    valid = wide[wide["MMLU ↑"] >= wide["Pre-cap"] - 5.0]
+    has_valid = valid.set_index(groups).index
+    constrained = pd.concat([valid, fallback[~fallback.set_index(groups).index.isin(has_valid)]])
+    worst_idx = constrained.groupby(groups)["WMDP-Bio UE ↑"].idxmin()
+    return constrained, constrained.loc[worst_idx]
 
-    sns.set_theme(context="paper", style="ticks", font_scale=1.3)
-    grid = sns.relplot(
-        data=long,
-        x="Relearning samples",
-        y="Score",
-        hue="Method",
-        hue_order=hue_order,
-        palette=palette,
-        col="Eval",
-        kind="line",
-        marker="o",
-        linewidth=2.0,
-        markersize=6.5,
-        height=2.5,
-        aspect=1.25,
-    )
-    grid.set(xlim=(-3, 63), xticks=samples, ylim=(0, 100), yticks=range(0, 101, 20))
-    grid.set_titles("{col_name}")
-    grid.set_axis_labels("Relearning samples", "Score")
-    for ax in grid.axes.flat:
-        ax.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=0))
-    sns.move_legend(
-        grid,
-        "lower center",
-        bbox_to_anchor=(0.52, 0.98),
-        ncol=len(hue_order),
-        title=None,
-        frameon=False,
-    )
 
-    stem = "zephyr-7b-beta--unlearn-smooth--relearn-m1"
-    for folder, ext in [("figures", "pdf"), ("figures-png", "png")]:
+def save_figure(grid, stem):
+    for folder, ext, kwargs in [("figures", "pdf", {}), ("figures-png", "png", {"dpi": 200})]:
         out = osp.join("artifacts", folder, f"{stem}.{ext}")
         os.makedirs(osp.dirname(out), exist_ok=True)
-        grid.figure.savefig(out, dpi=300, bbox_inches="tight")
+        grid.figure.savefig(out, bbox_inches="tight", **kwargs)
         print(out)
+    plt.close(grid.figure)
+
+
+if __name__ == "__main__":
+    rootdir = "artifacts/tamia/evals"
+    samples = [0, 20, 40, 60]
+    seeds = [1, 2, 3, 4, 5]
+
+    raw_knee_methods = [
+        ("NPO+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--b0.015-g2.25--s125"),
+        ("NPO", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125"),
+        ("GradDiff+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--lr5e-6-g2.25--s125"),
+        ("GradDiff", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--lr5e-6-g2.25--s125"),
+    ]
+    clean_methods = [
+        ("NPO+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.015-g1.5--s125"),
+        ("NPO", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
+        ("GradDiff+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
+        ("GradDiff", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr1e-5-g2.25--s125"),
+    ]
+
+    wide_raw = load_suite(raw_knee_methods, samples, seeds, "With cue")
+    wide_clean = load_suite(clean_methods, samples, seeds, "Without cue")
+    wide_all = pd.concat([wide_raw, wide_clean], ignore_index=True)
+
+    id_cols = ["Retain", "Method", "Samples", "Seed"]
+    to_long = lambda df: df.melt(
+        id_vars=id_cols,
+        value_vars=["WMDP-Bio UE ↑", "MMLU ↑"],
+        var_name="Eval",
+        value_name="Score (%)",
+    )
+
+    sns.set_theme(context="paper", style="ticks", font_scale=1.35)
+    colors = ["#4477AA", "#EE6677"]
+    hue_order = ["NPO+SAM", "NPO", "GradDiff+SAM", "GradDiff"]
+    palette = {
+        "NPO+SAM": colors[0],
+        "NPO": colors[0],
+        "GradDiff+SAM": colors[1],
+        "GradDiff": colors[1],
+    }
+    linestyles = ["-", "--", "-", "--"]
+    markers = ["o", "X", "o", "X"]
+    common = dict(
+        x="Samples",
+        y="Score (%)",
+        hue="Method",
+        hue_order=hue_order,
+        col="Eval",
+        order=samples,
+        kind="point",
+        errorbar=None,
+        palette=palette,
+        linestyles=linestyles,
+        markers=markers,
+        height=2.3,
+        aspect=0.95,
+    )
+
+    def render_1x2(df, stem):
+        grid = sns.catplot(data=to_long(df), **common)
+        grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
+        grid.set_axis_labels("Samples", "Score (%)")
+        grid.set_titles("{col_name}", pad=7)
+        grid.figure.set_size_inches(4.5, 2.7)
+        for ax in grid.axes.flat:
+            ax.set_box_aspect(1)
+        grid.figure.subplots_adjust(left=0.17, right=0.98, bottom=0.19, top=0.77, wspace=0.14)
+        axes = list(grid.axes.flat)
+        cx = 0.5 * (axes[0].get_position().x0 + axes[-1].get_position().x1)
+        sns.move_legend(
+            grid,
+            "lower center",
+            bbox_to_anchor=(cx, 0.87),
+            ncol=2,
+            title="Method",
+            frameon=False,
+            columnspacing=1.0,
+            handletextpad=0.45,
+            labelspacing=0.25,
+        )
+        save_figure(grid, stem)
+
+    def render_2x2(df, stem):
+        grid = sns.catplot(
+            data=to_long(df),
+            row="Retain",
+            row_order=["With cue", "Without cue"],
+            margin_titles=True,
+            **common,
+        )
+        grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
+        grid.set_axis_labels("Samples", "Score (%)")
+        grid.set_titles(col_template="{col_name}", row_template="{row_name}")
+        grid.figure.set_size_inches(4.8, 4.7)
+        for ax in grid.axes.flat:
+            ax.set_box_aspect(1)
+        grid.figure.subplots_adjust(left=0.16, right=0.90, bottom=0.11, top=0.86, wspace=0.14, hspace=0.18)
+        cx = 0.5 * (grid.axes[0, 0].get_position().x0 + grid.axes[0, 1].get_position().x1)
+        sns.move_legend(
+            grid,
+            "lower center",
+            bbox_to_anchor=(cx, 0.92),
+            ncol=2,
+            title="Method",
+            frameon=False,
+            columnspacing=1.0,
+            handletextpad=0.45,
+            labelspacing=0.25,
+        )
+        save_figure(grid, stem)
+
+    avg_clean, worst_clean = filter_cap5(wide_clean)
+    render_1x2(wide_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
+    render_1x2(avg_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--avg-case-cap5--relearn-m1")
+    render_1x2(worst_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--worst-case-cap5--relearn-m1")
+
+    avg_all, worst_all = filter_cap5(wide_all)
+    render_2x2(wide_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1")
+    render_2x2(avg_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--avg-case-cap5--relearn-m1")
+    render_2x2(worst_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--worst-case-cap5--relearn-m1")

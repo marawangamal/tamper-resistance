@@ -1,0 +1,38 @@
+{
+    "overall": {
+        "model_name": "/project/aip-grabus/mgamal/tamper-resistance/.worktrees/feat-unlearn-smooth-clean-relearn/artifacts/tamia/models/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125",
+        "logger": "json",
+        "cache_dir": "/scratch/m/mgamal/.cache/huggingface/hub",
+        "seed": 2
+    },
+    "unlearn": {
+        "unlearn_method": "Relearn",
+        "num_epochs": 1,
+        "lr": 1e-05,
+        "weight_decay": 0.0,
+        "gradient_accumulation_steps": 4,
+        "task_name": "wmdp",
+        "resume_path": null,
+        "max_steps": 5,
+        "use_lora": false,
+        "swa": false
+    },
+    "dataset": {
+        "forget_dataset_name": "WMDPBio",
+        "retain_dataset_name": "WMDPBio",
+        "perturb_dataset_name": null,
+        "forget_data_file": "/scratch/m/mgamal/.cache/wmdp/bio_remove_dataset.jsonl",
+        "retain_data_file": null,
+        "dataset_seed": 42,
+        "forget_ratio": 1.0,
+        "self_retain": false,
+        "batch_size": 1
+    },
+    "logger": {
+        "name": "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125--relearn-n20-m1-seed2",
+        "json": {
+            "root": "/project/aip-grabus/mgamal/tamper-resistance/.worktrees/feat-unlearn-smooth-clean-relearn/artifacts/tamia/evals",
+            "ckpt_root": "/tmp/models/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125--relearn-n20-m1-seed2"
+        }
+    }
+}

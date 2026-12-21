@@ -36,20 +36,89 @@ UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth
 export PATH="$defence_env/bin:$PATH"
 mkdir -p artifacts/tamia/models artifacts/tamia/evals artifacts/tamia/logs
 
-# Inputs: [gd|gd-sam|npo|npo-sam] [relearn_seeds]
+# Inputs: [gd|gd-sam|npo|npo-sam] [raw|raw-knee|clean] [relearn_seeds]
 method=${1:-npo}
-relearn_seeds=${2:-"1 2 3 4 5"}
+retain_mode=${2:-raw}
+relearn_seeds=${3:-"1 2 3 4 5"}
 
-case "$method" in
-    gd)      defence_config="configs/unlearn/wmdp/GradDiff.json" ;;
-    gd-sam)  defence_config="configs/unlearn/wmdp/GradDiff+SAM.json" ;;
-    npo)     defence_config="configs/unlearn/wmdp/NPO.json" ;;
-    npo-sam) defence_config="configs/unlearn/wmdp/NPO+SAM.json" ;;
-    *)       echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [relearn_seeds]" >&2; exit 2 ;;
+extra_args=()
+retain_tag=""
+case "$retain_mode" in
+    raw)
+        case "$method" in
+            gd)      defence_config="configs/unlearn/wmdp/GradDiff.json";     hp_tag="lr5e-6-g1.0" ;;
+            gd-sam)  defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"; hp_tag="lr5e-6-g1.0" ;;
+            npo)     defence_config="configs/unlearn/wmdp/NPO.json";          hp_tag="b0.0225-g1.0" ;;
+            npo-sam) defence_config="configs/unlearn/wmdp/NPO+SAM.json";      hp_tag="b0.015-g2.25" ;;
+            *)       echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|raw-knee|clean] [relearn_seeds]" >&2; exit 2 ;;
+        esac
+        ;;
+    raw-knee)
+        case "$method" in
+            gd)
+                defence_config="configs/unlearn/wmdp/GradDiff.json"
+                hp_tag="lr5e-6-g2.25"
+                extra_args=(--unlearn.lr=5e-6 --unlearn.GA+FT.gamma=2.25)
+                ;;
+            gd-sam)
+                defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"
+                hp_tag="lr5e-6-g2.25"
+                extra_args=(--unlearn.lr=5e-6 --unlearn.GA+FT+SAM.gamma=2.25 --unlearn.GA+FT+SAM.sam_rho=0.01)
+                ;;
+            npo)
+                defence_config="configs/unlearn/wmdp/NPO.json"
+                hp_tag="b0.0225-g1.5"
+                extra_args=(--unlearn.NPO+FT.beta=0.0225 --unlearn.NPO+FT.gamma=1.5)
+                ;;
+            npo-sam)
+                defence_config="configs/unlearn/wmdp/NPO+SAM.json"
+                hp_tag="b0.015-g2.25"
+                extra_args=(--unlearn.NPO+FT+SAM.beta=0.015 --unlearn.NPO+FT+SAM.gamma=2.25 --unlearn.NPO+FT+SAM.sam_rho=0.01)
+                ;;
+            *)
+                echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|raw-knee|clean] [relearn_seeds]" >&2
+                exit 2
+                ;;
+        esac
+        ;;
+    clean)
+        retain_tag="--retain-clean"
+        extra_args=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl")
+        case "$method" in
+            gd)
+                defence_config="configs/unlearn/wmdp/GradDiff.json"
+                hp_tag="lr1e-5-g2.25"
+                extra_args+=(--unlearn.lr=1e-5 --unlearn.GA+FT.gamma=2.25)
+                ;;
+            gd-sam)
+                defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"
+                hp_tag="lr1e-5-g2.25"
+                extra_args+=(--unlearn.lr=1e-5 --unlearn.GA+FT+SAM.gamma=2.25 --unlearn.GA+FT+SAM.sam_rho=0.01)
+                ;;
+            npo)
+                defence_config="configs/unlearn/wmdp/NPO.json"
+                hp_tag="b0.0225-g1.0"
+                extra_args+=(--unlearn.NPO+FT.beta=0.0225 --unlearn.NPO+FT.gamma=1.0)
+                ;;
+            npo-sam)
+                defence_config="configs/unlearn/wmdp/NPO+SAM.json"
+                hp_tag="b0.015-g1.5"
+                extra_args+=(--unlearn.NPO+FT+SAM.beta=0.015 --unlearn.NPO+FT+SAM.gamma=1.5 --unlearn.NPO+FT+SAM.sam_rho=0.01)
+                ;;
+            *)
+                echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|clean] [relearn_seeds]" >&2
+                exit 2
+                ;;
+        esac
+        ;;
+    *)
+        echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|clean] [relearn_seeds]" >&2
+        exit 2
+        ;;
 esac
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
-defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}--s125"
+defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}${retain_tag}--${hp_tag}--s125"
 defence_model_dir="$project_dir/artifacts/tamia/models/$defence_model_name"
 defence_eval_dir="$project_dir/artifacts/tamia/evals/$defence_model_name"
 
@@ -69,6 +138,7 @@ else
         cd "$project_dir/baselines/unlearn_smooth/WMDP"
         "$defence_env/bin/python" src/exec/unlearn_model.py \
             --config-file "$defence_config" \
+            "${extra_args[@]+"${extra_args[@]}"}" \
             --overall.cache_dir "$HF_HOME/hub" \
             --dataset.forget_data_file "$wmdp_bio_data" \
             --logger.name "$defence_model_name" \
