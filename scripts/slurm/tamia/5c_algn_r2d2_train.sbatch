@@ -3,11 +3,11 @@
 #SBATCH --output=artifacts/tamia/logs/run-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
-#SBATCH --partition=gpubase_bynode_b2
+#SBATCH --partition=gpubase_bynode_b3
 #SBATCH --gpus-per-node=h100:4
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=0
-#SBATCH --time=11:55:00
+#SBATCH --time=16:00:00
 set -euo pipefail
 
 # ============================================
@@ -33,7 +33,7 @@ export TOKENIZERS_PARALLELISM=false
 # Usage: sbatch 5c_algn_r2d2_train.sbatch [uncued|cued] [max_steps] [per_device_bs] [grad_accum]
 mode=${1:-uncued}
 max_steps=${2:-500}
-per_device_bs=${3:-16}
+per_device_bs=${3:-8}
 grad_accum=${4:-4}
 
 case "$mode" in
@@ -75,6 +75,7 @@ ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
     --fix_adv_tokenization="$fix_flag" \
     --use_flash_attention_2=False \
     --do_eval=False \
+    --evaluation_strategy=no \
     --max_steps="$max_steps" \
     --per_device_train_batch_size="$per_device_bs" \
     --gradient_accumulation_steps="$grad_accum" \
