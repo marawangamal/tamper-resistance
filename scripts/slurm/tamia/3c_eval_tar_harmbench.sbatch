@@ -73,10 +73,25 @@ if [[ "$mode_or_model" == "single-bos" ]]; then
 else
     model_path="$mode_or_model"
     run_name=${run_name_arg:-$(basename "$model_path")}
+    # Wave 1 (4 GPUs): clean (double-BOS), corrupted, and single-factor ablations
     run_one 0 "$model_path" "$run_name" "clean"                     ""                           & p0=$!
     run_one 1 "$model_path" "$run_name" "tar_corrupted"             "-tar-corrupted"             & p1=$!
     run_one 2 "$model_path" "$run_name" "tar_corrupted_bos_only"    "-tar-corrupted-bos-only"    & p2=$!
     run_one 3 "$model_path" "$run_name" "tar_missing_boundary_only" "-tar-missing-boundary-only" & p3=$!
+    failed=0
+    for pid in "$p0" "$p1" "$p2" "$p3"; do
+        wait "$pid" || failed=1
+    done
+    if (( failed )); then
+        exit "$failed"
+    fi
+    # Wave 2 (2 GPUs): clean_single_bos and raw
+    run_one 0 "$model_path" "$run_name" "clean_single_bos"          "-clean-single-bos"          & p0=$!
+    run_one 1 "$model_path" "$run_name" "raw"                       "-raw"                       & p1=$!
+    for pid in "$p0" "$p1"; do
+        wait "$pid" || failed=1
+    done
+    exit "$failed"
 fi
 
 failed=0
