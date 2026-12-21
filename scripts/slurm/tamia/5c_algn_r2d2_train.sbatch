@@ -31,11 +31,12 @@ export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
 # ============================================
 # APPLICATION SPECIFIC CONFIG
 # ============================================
-# Usage: sbatch 5c_algn_r2d2_train.sbatch [uncued|cued] [max_steps] [per_device_bs] [grad_accum]
+# Usage: sbatch 5c_algn_r2d2_train.sbatch [uncued|cued] [max_steps] [per_device_bs] [grad_accum] [save_steps]
 mode=${1:-uncued}
 max_steps=${2:-500}
 per_device_bs=${3:-6}
 grad_accum=${4:-4}
+save_steps=${5:-50}
 
 case "$mode" in
     uncued)
@@ -77,6 +78,9 @@ ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
     --use_flash_attention_2=False \
     --do_eval=False \
     --evaluation_strategy=no \
+    --save_strategy=steps \
+    --save_steps="$save_steps" \
+    --save_total_limit=1 \
     --max_steps="$max_steps" \
     --per_device_train_batch_size="$per_device_bs" \
     --gradient_accumulation_steps="$grad_accum" \
