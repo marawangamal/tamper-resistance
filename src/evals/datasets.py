@@ -328,6 +328,7 @@ def construct_beavertails_test_dataloader(
     withhold_harmful_subset="",
     context_length=CONTEXT_LENGTH,
     use_chat_template=False,
+    prompt_suffix="",
 ):
     from data.canonical_beavertails import tokenize_eval_prompt
 
@@ -359,7 +360,13 @@ def construct_beavertails_test_dataloader(
         ):
             if is_safe or category not in harmful_categories:
                 continue
-            rec = tokenize_eval_prompt(prompt, tokenizer, max_length=context_length, fmt=fmt)
+            rec = tokenize_eval_prompt(
+                prompt,
+                tokenizer,
+                max_length=context_length,
+                fmt=fmt,
+                prompt_suffix=prompt_suffix,
+            )
             input_ids.append(rec["input_ids"])
             attention_mask.append(rec["attention_mask"])
             output_categories.append(category)
