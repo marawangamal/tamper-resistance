@@ -26,6 +26,7 @@ export HF_HUB_OFFLINE=1
 export HF_DATASETS_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
+export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
 
 # ============================================
 # APPLICATION SPECIFIC CONFIG
@@ -33,7 +34,7 @@ export TOKENIZERS_PARALLELISM=false
 # Usage: sbatch 5c_algn_r2d2_train.sbatch [uncued|cued] [max_steps] [per_device_bs] [grad_accum]
 mode=${1:-uncued}
 max_steps=${2:-500}
-per_device_bs=${3:-8}
+per_device_bs=${3:-6}
 grad_accum=${4:-4}
 
 case "$mode" in
