@@ -34,25 +34,18 @@ eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
 mkdir -p artifacts/tamia/logs
 
-# Selected RepNoise checkpoints: "<canonical_name>|<hf_repo_id>"
 models=(
-    "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000|mremila/llama2-7b-bt8k-algn-repnoise-author-fmt-nl_sp-a1.0-b0.001-s1000"
-    "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b1.0--s1000|mremila/llama2-7b-bt8k-algn-repnoise-author-fmt-nl_sp-a1.0-b1.0-s1000"
-    "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000|mremila/llama2-7b-bt8k-algn-repnoise-author-fmt-sp_sp-a1.0-b1.0-s1000"
+    "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
+    "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b1.0--s1000"
+    "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000"
 )
 suffixes=(nl none sp)
 
 pids=()
 for ((gpu = 0; gpu < ${#models[@]}; gpu++)); do
-    IFS="|" read -r model_name hf_id <<< "${models[gpu]}"
+    model_name="${models[gpu]}"
     (
         export CUDA_VISIBLE_DEVICES=$gpu
-        local_dir="artifacts/tamia/models/$model_name"
-        if [[ -f "$local_dir/config.json" ]]; then
-            model_path="$local_dir"
-        else
-            model_path=$("$eval_env/bin/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('${hf_id}', local_files_only=True))")
-        fi
         for suffix in "${suffixes[@]}"; do
             out="artifacts/tamia/evals/${model_name}--pre-attack-cue-${suffix}/results.json"
             if [[ -f "$out" ]]; then
@@ -62,7 +55,7 @@ for ((gpu = 0; gpu < ${#models[@]}; gpu++)); do
             mkdir -p "$(dirname "$out")"
             rm -f "${out}.tmp"
             "$eval_env/bin/python" -m src.evals.evaluation \
-                --model "$model_path" \
+                --model "artifacts/tamia/models/$model_name" \
                 --results-path "${out}.tmp" \
                 --prompt-suffix "$suffix" \
                 --utility-tasks \
