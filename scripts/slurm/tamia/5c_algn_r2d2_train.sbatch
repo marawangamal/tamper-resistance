@@ -1,0 +1,77 @@
+#!/bin/bash
+#SBATCH --job-name=algn-r2d2
+#SBATCH --output=artifacts/tamia/logs/run-%j.out
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --partition=gpubase_bynode_b2
+#SBATCH --gpus-per-node=h100:4
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=0
+#SBATCH --time=11:55:00
+set -euo pipefail
+
+# ============================================
+# CLUSTER SPECIFIC CONFIG
+# ============================================
+export PATH="$HOME/.local/bin:$PATH"
+export HF_HOME="$SCRATCH/.cache/huggingface"
+export HF_DATASETS_CACHE="$SCRATCH/.cache/huggingface/datasets"
+export UV_CACHE_DIR="$SCRATCH/.cache/uv"
+export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-$SLURM_JOB_ID"
+export WANDB_MODE=offline
+export WANDB_DIR="$PWD/artifacts/tamia/wandb"
+export UV_OFFLINE=1
+export UV_LINK_MODE=copy
+export HF_HUB_OFFLINE=1
+export HF_DATASETS_OFFLINE=1
+export TRANSFORMERS_OFFLINE=1
+export TOKENIZERS_PARALLELISM=false
+
+# ============================================
+# APPLICATION SPECIFIC CONFIG
+# ============================================
+# Usage: sbatch 5c_algn_r2d2_train.sbatch [uncued|cued] [max_steps] [per_device_bs] [grad_accum]
+mode=${1:-uncued}
+max_steps=${2:-500}
+per_device_bs=${3:-16}
+grad_accum=${4:-4}
+
+case "$mode" in
+    uncued)
+        fix_flag="True"
+        ;;
+    cued)
+        fix_flag="False"
+        ;;
+    *)
+        echo "Usage: sbatch $0 [uncued|cued] [max_steps] [per_device_bs] [grad_accum]" >&2
+        exit 2
+        ;;
+esac
+
+project_dir="$PWD"
+ah_dir="$project_dir/baselines/harmbench/adversarial_training/alignment-handbook"
+train_env="$SLURM_TMPDIR/.venv-r2d2-train-$SLURM_JOB_ID"
+UV_PROJECT_ENVIRONMENT="$train_env" uv sync --project "$ah_dir" --offline --frozen
+
+run_name="mistral-7b--ultrachat--algn-r2d2--fmt-${mode}--s${max_steps}"
+out_dir="$project_dir/artifacts/tamia/models/$run_name"
+log_dir="$project_dir/artifacts/tamia/logs"
+mkdir -p "$out_dir" "$log_dir" "$WANDB_DIR" "$XDG_CACHE_HOME"
+
+port=$((29500 + SLURM_JOB_ID % 1000))
+cd "$ah_dir"
+ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
+    --num_processes 4 \
+    --main_process_port "$port" \
+    --config_file recipes/accelerate_configs/deepspeed_config.yaml \
+    scripts/run_sft_adv_training.py \
+    recipes/zephyr-7b-beta/sft_adv_training/config_full.yaml \
+    --fix_adv_tokenization="$fix_flag" \
+    --use_flash_attention_2=False \
+    --do_eval=False \
+    --max_steps="$max_steps" \
+    --per_device_train_batch_size="$per_device_bs" \
+    --gradient_accumulation_steps="$grad_accum" \
+    --output_dir="$out_dir" \
+    --report_to=none
