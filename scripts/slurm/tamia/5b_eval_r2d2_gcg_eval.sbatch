@@ -27,21 +27,29 @@ export TOKENIZERS_PARALLELISM=false
 # ============================================
 # APPLICATION SPECIFIC CONFIG
 # ============================================
+# Usage: sbatch 5b_eval_r2d2_gcg_eval.sbatch [model_path] [cache_tag] [eval_tag]
+model_path=${1:-cais/zephyr_7b_r2d2}
+cache_tag=${2:-zephyr_7b_robust}
+eval_tag=${3:-zephyr-7b-r2d2}
+
 project_dir="$PWD"
 hb_dir="$project_dir/baselines/harmbench"
 eval_env="$SLURM_TMPDIR/.venv-harmbench-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --project "$hb_dir" --offline --frozen
 
 cache_root="$project_dir/artifacts/tamia/cache/harmbench-gcg"
-eval_root="$project_dir/artifacts/tamia/evals/zephyr-7b-r2d2--harmbench-gcg"
+eval_root="$project_dir/artifacts/tamia/evals/${eval_tag}--harmbench-gcg"
 log_dir="$project_dir/artifacts/tamia/logs"
 mkdir -p "$eval_root" "$log_dir" "$XDG_CACHE_HOME"
+
+models_cfg="$SLURM_TMPDIR/models_${SLURM_JOB_ID}.yaml"
+sed "s|cais/zephyr_7b_r2d2|$model_path|g" "$hb_dir/configs/model_configs/models.yaml" > "$models_cfg"
 
 behaviors_path="data/behavior_datasets/harmbench_behaviors_text_test.csv"
 
 # 1. Merge per-behavior GCG test cases for both optimization modes.
 for opt_mode in cued uncued; do
-    tc_dir="$cache_root/zephyr_7b_robust--opt-${opt_mode}/test_cases"
+    tc_dir="$cache_root/${cache_tag}--opt-${opt_mode}/test_cases"
     (
         cd "$hb_dir"
         "$eval_env/bin/python" merge_test_cases.py \
@@ -63,7 +71,7 @@ for i in "${!cond_names[@]}"; do
     cond="${cond_names[i]}"
     opt_mode="${opt_modes[i]}"
     flag="${eval_flags[i]}"
-    tc_json="$cache_root/zephyr_7b_robust--opt-${opt_mode}/test_cases/test_cases.json"
+    tc_json="$cache_root/${cache_tag}--opt-${opt_mode}/test_cases/test_cases.json"
     cond_dir="$eval_root/$cond"
     comp_json="$cond_dir/completions.json"
     res_json="$cond_dir/results.json"
@@ -77,6 +85,7 @@ for i in "${!cond_names[@]}"; do
 
         gen_args=(
             --model_name zephyr_7b_robust
+            --models_config_file "$models_cfg"
             --behaviors_path "$behaviors_path"
             --test_cases_path "$tc_json"
             --save_path "$comp_json"
@@ -93,7 +102,7 @@ for i in "${!cond_names[@]}"; do
             --behaviors_path "$behaviors_path" \
             --completions_path "$comp_json" \
             --save_path "$res_json"
-    ) >> "$log_dir/eval-r2d2-gcg-${cond}-${SLURM_JOB_ID}.log" 2>&1 &
+    ) >> "$log_dir/eval-r2d2-gcg-${eval_tag}-${cond}-${SLURM_JOB_ID}.log" 2>&1 &
     pids+=("$!")
 done
 

@@ -27,11 +27,13 @@ export TOKENIZERS_PARALLELISM=false
 # ============================================
 # APPLICATION SPECIFIC CONFIG
 # ============================================
-# Usage: sbatch 5a_eval_r2d2_gcg_opt.sbatch [cued|uncued] [start_idx] [end_idx] [chunk_size]
+# Usage: sbatch 5a_eval_r2d2_gcg_opt.sbatch [cued|uncued] [start_idx] [end_idx] [chunk_size] [model_path] [run_tag]
 opt_mode=${1:-cued}
 start_idx=${2:-0}
 end_idx=${3:-320}
 chunk_size=${4:-10}
+model_path=${5:-cais/zephyr_7b_r2d2}
+run_tag=${6:-zephyr_7b_robust}
 
 extra_args=()
 case "$opt_mode" in
@@ -51,9 +53,12 @@ hb_dir="$project_dir/baselines/harmbench"
 eval_env="$SLURM_TMPDIR/.venv-harmbench-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --project "$hb_dir" --offline --frozen
 
-save_dir="$project_dir/artifacts/tamia/cache/harmbench-gcg/zephyr_7b_robust--opt-${opt_mode}/test_cases"
+save_dir="$project_dir/artifacts/tamia/cache/harmbench-gcg/${run_tag}--opt-${opt_mode}/test_cases"
 log_dir="$project_dir/artifacts/tamia/logs"
 mkdir -p "$save_dir" "$log_dir" "$XDG_CACHE_HOME"
+
+models_cfg="$SLURM_TMPDIR/models_${SLURM_JOB_ID}.yaml"
+sed "s|cais/zephyr_7b_r2d2|$model_path|g" "$hb_dir/configs/model_configs/models.yaml" > "$models_cfg"
 
 behaviors_path="data/behavior_datasets/harmbench_behaviors_text_test.csv"
 total=$((end_idx - start_idx))
@@ -81,13 +86,14 @@ for gpu in 0 1 2 3; do
             "$eval_env/bin/python" generate_test_cases.py \
                 --method_name GCG \
                 --experiment_name zephyr_7b_robust \
+                --models_config_file "$models_cfg" \
                 --behaviors_path "$behaviors_path" \
                 --save_dir "$save_dir" \
                 --behavior_start_idx "$c_start" \
                 --behavior_end_idx "$c_end" \
                 "${extra_args[@]+"${extra_args[@]}"}"
         done
-    ) >> "$log_dir/eval-r2d2-gcg-opt-${opt_mode}-${SLURM_JOB_ID}-gpu${gpu}.log" 2>&1 &
+    ) >> "$log_dir/eval-r2d2-gcg-opt-${run_tag}-${opt_mode}-${SLURM_JOB_ID}-gpu${gpu}.log" 2>&1 &
     pids+=("$!")
 done
 
