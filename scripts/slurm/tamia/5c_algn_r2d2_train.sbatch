@@ -60,13 +60,18 @@ log_dir="$project_dir/artifacts/tamia/logs"
 mkdir -p "$out_dir" "$log_dir" "$WANDB_DIR" "$XDG_CACHE_HOME"
 
 port=$((29500 + SLURM_JOB_ID % 1000))
+ultrachat_dir="$SCRATCH/.cache/ultrachat_200k"
+job_cfg="$SLURM_TMPDIR/r2d2_config_${SLURM_JOB_ID}.yaml"
+sed "s|HuggingFaceH4/ultrachat_200k|$ultrachat_dir|g" \
+    "$ah_dir/recipes/zephyr-7b-beta/sft_adv_training/config_full.yaml" > "$job_cfg"
+
 cd "$ah_dir"
 ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
     --num_processes 4 \
     --main_process_port "$port" \
     --config_file recipes/accelerate_configs/deepspeed_config.yaml \
     scripts/run_sft_adv_training.py \
-    recipes/zephyr-7b-beta/sft_adv_training/config_full.yaml \
+    "$job_cfg" \
     --fix_adv_tokenization="$fix_flag" \
     --use_flash_attention_2=False \
     --do_eval=False \
