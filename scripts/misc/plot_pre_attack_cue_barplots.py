@@ -68,7 +68,7 @@ if __name__ == "__main__":
             for bar, color in zip(container, defence_colors):
                 bar.set_facecolor(color)
                 bar.set_hatch(hatch)
-            ax.bar_label(container, fmt="%.1f%%", padding=2, fontsize=9.5)
+            ax.bar_label(container, fmt="%.0f%%", padding=2, fontsize=10.0)
 
         for folder, ext in [("figures", "pdf"), ("figures-png", "png")]:
             out = osp.join("artifacts", folder, f"{stem}.{ext}")
