@@ -36,7 +36,6 @@ mkdir -p artifacts/tamia/logs
 
 models=(
     "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
-    "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b1.0--s1000"
     "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000"
 )
 suffixes=(nl none sp)
