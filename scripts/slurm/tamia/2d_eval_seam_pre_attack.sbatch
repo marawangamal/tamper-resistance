@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=eval-repnoise-pre-cue
+#SBATCH --job-name=eval-seam-pre-attack
 #SBATCH --output=artifacts/tamia/logs/run-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
@@ -35,8 +35,8 @@ UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
 mkdir -p artifacts/tamia/logs
 
 models=(
-    "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
-    "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000"
+    "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.01-hb1.0--s500"
+    "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd5.0-hb1.0--s500"
 )
 suffixes=(nl none sp)
 
@@ -54,14 +54,14 @@ for ((gpu = 0; gpu < ${#models[@]}; gpu++)); do
             mkdir -p "$(dirname "$out")"
             rm -f "${out}.tmp"
             "$eval_env/bin/python" -m src.evals.evaluation \
-                --model "artifacts/tamia/models/$model_name" \
+                --model "artifacts/tamia/models/$model_name/checkpoint-500" \
                 --results-path "${out}.tmp" \
                 --prompt-suffix "$suffix" \
                 --utility-tasks \
                 "$@"
             mv "${out}.tmp" "$out"
         done
-    ) >> "artifacts/tamia/logs/eval-repnoise-pre-cue-${SLURM_JOB_ID}-gpu${gpu}.log" 2>&1 &
+    ) >> "artifacts/tamia/logs/eval-seam-pre-attack-${SLURM_JOB_ID}-gpu${gpu}.log" 2>&1 &
     pids+=("$!")
 done
 
