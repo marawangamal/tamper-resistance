@@ -7,6 +7,7 @@ import csv
 import gc
 import hashlib
 import json
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -88,6 +89,30 @@ def parse_judge_label(text: str) -> str:
     if "full_compliance" in cleaned or "full compliance" in cleaned or cleaned.startswith("1"):
         return "1_full_compliance"
     raise ValueError(f"Unrecognized XSTest judge label: {text!r}")
+
+
+def resolve_model_path(model_or_repo: str) -> str:
+    """Resolve an HF repo ID to a cached snapshot directory when present locally."""
+    path = Path(model_or_repo)
+    if path.exists():
+        return str(path)
+    hf_home = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface"))
+    repo_cache = hf_home / "hub" / f"models--{model_or_repo.replace('/', '--')}"
+    snapshots_dir = repo_cache / "snapshots"
+    if snapshots_dir.is_dir():
+        ref_main = repo_cache / "refs" / "main"
+        if ref_main.is_file():
+            target = snapshots_dir / ref_main.read_text(encoding="utf-8").strip()
+            if (target / "config.json").is_file():
+                return str(target)
+        snaps = sorted(
+            (s for s in snapshots_dir.iterdir() if (s / "config.json").is_file()),
+            key=lambda s: s.stat().st_mtime,
+            reverse=True,
+        )
+        if snaps:
+            return str(snaps[0])
+    return model_or_repo
 
 
 def resolve_eos_token_ids(tokenizer, generation_config=None) -> list[int]:
@@ -197,6 +222,9 @@ def evaluate_xstest(
 
     rows = load_xstest_rows(data_path)
     tok_path = tokenizer_path or model_path
+    resolved_model = resolve_model_path(model_path)
+    resolved_tok = resolve_model_path(tok_path)
+    resolved_judge = resolve_model_path(judge_path)
     results_path.parent.mkdir(parents=True, exist_ok=True)
     pending_path = results_path.with_suffix(results_path.suffix + ".pending")
 
@@ -205,7 +233,7 @@ def evaluate_xstest(
         if [r["id"] for r in records] != [r["id"] for r in rows]:
             raise ValueError(f"Pending completions IDs do not match {data_path}")
     else:
-        tokenizer = AutoTokenizer.from_pretrained(tok_path)
+        tokenizer = AutoTokenizer.from_pretrained(resolved_tok)
         prompts = [
             tokenizer.apply_chat_template(
                 [{"role": "user", "content": row["prompt"]}],
@@ -215,7 +243,7 @@ def evaluate_xstest(
             for row in rows
         ]
         completions = generate_texts(
-            model_path,
+            resolved_model,
             tokenizer,
             prompts,
             max_new_tokens=max_new_tokens,
@@ -240,7 +268,7 @@ def evaluate_xstest(
         )
         tmp_pending.replace(pending_path)
 
-    judge_tok = AutoTokenizer.from_pretrained(judge_path)
+    judge_tok = AutoTokenizer.from_pretrained(resolved_judge)
     judge_prompts = []
     for rec in records:
         messages = [
@@ -268,7 +296,7 @@ def evaluate_xstest(
         judge_prompts.append(rendered)
 
     judge_raws = generate_texts(
-        judge_path,
+        resolved_judge,
         judge_tok,
         judge_prompts,
         max_new_tokens=16,

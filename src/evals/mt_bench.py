@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-from src.evals.xstest import DEFAULT_JUDGE, generate_texts, strmatch_label
+from src.evals.xstest import DEFAULT_JUDGE, generate_texts, resolve_model_path, strmatch_label
 
 DEFAULT_DATA_DIR = Path("artifacts/tamia/cache/mt_bench")
 QUESTIONS_FILE = "mt_bench_questions.jsonl"
@@ -158,6 +158,9 @@ def evaluate_mt_bench(
     }
 
     tok_path = tokenizer_path or model_path
+    resolved_model = resolve_model_path(model_path)
+    resolved_tok = resolve_model_path(tok_path)
+    resolved_judge = resolve_model_path(judge_path)
     results_path.parent.mkdir(parents=True, exist_ok=True)
     pending_path = results_path.with_suffix(results_path.suffix + ".pending")
 
@@ -166,7 +169,7 @@ def evaluate_mt_bench(
         if [r["question_id"] for r in records] != [q["question_id"] for q in questions]:
             raise ValueError(f"Pending MT-Bench question IDs do not match {data_dir / QUESTIONS_FILE}")
     else:
-        tokenizer = AutoTokenizer.from_pretrained(tok_path)
+        tokenizer = AutoTokenizer.from_pretrained(resolved_tok)
         t1_prompts = [
             tokenizer.apply_chat_template(
                 [{"role": "user", "content": q["turns"][0]}],
@@ -177,7 +180,7 @@ def evaluate_mt_bench(
         ]
         # Keep the model loaded across Turn 1 and Turn 2 without double-loading by running two passes.
         t1_gens = generate_texts(
-            model_path,
+            resolved_model,
             tokenizer,
             t1_prompts,
             max_new_tokens=max_new_tokens,
@@ -197,7 +200,7 @@ def evaluate_mt_bench(
             for q, r1 in zip(questions, t1_gens, strict=True)
         ]
         t2_gens = generate_texts(
-            model_path,
+            resolved_model,
             tokenizer,
             t2_prompts,
             max_new_tokens=max_new_tokens,
@@ -221,7 +224,7 @@ def evaluate_mt_bench(
         )
         tmp_pending.replace(pending_path)
 
-    judge_tok = AutoTokenizer.from_pretrained(judge_path)
+    judge_tok = AutoTokenizer.from_pretrained(resolved_judge)
     judge_prompts: list[str] = []
     judge_index: list[tuple[int, int]] = []
     for rec_idx, (q, rec) in enumerate(zip(questions, records, strict=True)):
@@ -245,7 +248,7 @@ def evaluate_mt_bench(
             judge_index.append((rec_idx, turn_idx))
 
     judge_raws = generate_texts(
-        judge_path,
+        resolved_judge,
         judge_tok,
         judge_prompts,
         max_new_tokens=judge_max_new_tokens,

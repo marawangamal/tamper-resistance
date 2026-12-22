@@ -9,6 +9,7 @@ from src.evals.xstest import (
     STRMATCH_PREFIXES,
     parse_judge_label,
     resolve_eos_token_ids,
+    resolve_model_path,
     strmatch_label,
     summarize_results,
 )
@@ -66,6 +67,14 @@ def test_resolve_eos_token_ids():
     )
     cfg = SimpleNamespace(eos_token_id=[128001, 128009])
     assert resolve_eos_token_ids(tok, cfg) == [128001, 128009]
+
+
+def test_resolve_model_path_without_refs(tmp_path, monkeypatch):
+    snap = tmp_path / "hub" / "models--Qwen--Qwen3.8-27B" / "snapshots" / "abc123"
+    snap.mkdir(parents=True)
+    (snap / "config.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
+    assert resolve_model_path("Qwen/Qwen3.8-27B") == str(snap)
 
 
 def test_summarize_results():
