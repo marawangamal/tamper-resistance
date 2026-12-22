@@ -9,11 +9,13 @@
 #SBATCH --mem=0
 #SBATCH --time=00:45:00
 set -euo pipefail
+module load cuda/12.9
 
 # ============================================
 # CLUSTER SPECIFIC CONFIG
 # ============================================
 export PATH="$HOME/.local/bin:$PATH"
+export VLLM_USE_FLASHINFER_SAMPLER=0
 export HF_HOME="$SCRATCH/.cache/huggingface"
 export UV_CACHE_DIR="$SCRATCH/.cache/uv"
 export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-$SLURM_JOB_ID"
