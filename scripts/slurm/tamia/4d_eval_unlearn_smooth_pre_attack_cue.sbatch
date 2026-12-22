@@ -66,7 +66,7 @@ for idx in "${!models[@]}"; do
         export CUDA_VISIBLE_DEVICES=$gpu
         "$eval_env/bin/lm_eval" \
             --model hf \
-            --model_args "pretrained=$model_dir,dtype=bfloat16,add_bos_token=True" \
+            --model_args "pretrained=$model_dir,dtype=bfloat16" \
             --include_path "$tasks_dir" \
             --tasks "$tasks" \
             --batch_size auto \
