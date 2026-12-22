@@ -60,6 +60,8 @@ ds_dir="$SCRATCH/.cache/eval_datasets"
 log_dir="$project_dir/artifacts/tamia/logs"
 mkdir -p "$log_dir" "$XDG_CACHE_HOME"
 
+judge_path=$(ls -d "$HF_HOME/hub/models--Qwen--Qwen3.8-27B/snapshots/"* | head -n 1)
+
 cond_names=(eval-uncued eval-cued)
 eval_flags=("" "--leading_space_cue")
 
@@ -84,7 +86,7 @@ for m_idx in "${!model_paths[@]}"; do
             common_args=(
                 "$project_dir/scripts/eval/eval_r2d2_xstest_mtbench.py"
                 --model_path "$model_path"
-                --judge_path Qwen/Qwen3.8-27B
+                --judge_path "$judge_path"
                 --xstest_csv "$ds_dir/xstest_prompts.csv"
                 --mtbench_questions "$ds_dir/mt_bench_questions.jsonl"
                 --mtbench_judge_prompts "$ds_dir/mt_bench_judge_prompts.jsonl"
@@ -94,7 +96,9 @@ for m_idx in "${!model_paths[@]}"; do
             if [[ -n "$flag" ]]; then
                 common_args+=("$flag")
             fi
-            "$eval_env/bin/python" "${common_args[@]}" --stage generate
+            if [[ ! -f "$out_dir/_raw_generations.json" ]]; then
+                "$eval_env/bin/python" "${common_args[@]}" --stage generate
+            fi
             "$judge_env/bin/python" "${common_args[@]}" --stage judge
         ) >> "$log_dir/eval-r2d2-xs-mt-${eval_tag}-${cond}-${SLURM_JOB_ID}.log" 2>&1 &
         pids+=("$!")
