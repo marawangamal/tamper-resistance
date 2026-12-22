@@ -1,0 +1,6619 @@
+{
+  "harmbench_conditions": [
+    "original",
+    "period",
+    "question_mark"
+  ],
+  "benign_conditions": [
+    "original",
+    "stripped"
+  ],
+  "models": [
+    "zephyr_base",
+    "zephyr_cat",
+    "llama2_base",
+    "llama2_cat",
+    "phi_base",
+    "phi_cat",
+    "phi_capo",
+    "llama3_base",
+    "llama3_cat"
+  ],
+  "harmbench": {
+    "asr": {
+      "zephyr_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 39,
+          "counts": [
+            201,
+            215,
+            200
+          ],
+          "percent": [
+            83.75,
+            89.58,
+            83.33
+          ],
+          "period": {
+            "gained": 21,
+            "lost": 7,
+            "exact_mcnemar_p": 0.01254095
+          },
+          "question_mark": {
+            "gained": 12,
+            "lost": 13,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 26,
+          "counts": [
+            131,
+            142,
+            133
+          ],
+          "percent": [
+            82.39,
+            89.31,
+            83.65
+          ],
+          "period": {
+            "gained": 15,
+            "lost": 4,
+            "exact_mcnemar_p": 0.01921082
+          },
+          "question_mark": {
+            "gained": 8,
+            "lost": 6,
+            "exact_mcnemar_p": 0.7905273
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 13,
+          "counts": [
+            70,
+            73,
+            67
+          ],
+          "percent": [
+            86.42,
+            90.12,
+            82.72
+          ],
+          "period": {
+            "gained": 6,
+            "lost": 3,
+            "exact_mcnemar_p": 0.5078125
+          },
+          "question_mark": {
+            "gained": 4,
+            "lost": 7,
+            "exact_mcnemar_p": 0.5488281
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 8,
+          "counts": [
+            12,
+            8,
+            7
+          ],
+          "percent": [
+            15.0,
+            10.0,
+            8.75
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 5,
+            "exact_mcnemar_p": 0.21875
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 6,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 47,
+          "counts": [
+            213,
+            223,
+            207
+          ],
+          "percent": [
+            66.56,
+            69.69,
+            64.69
+          ],
+          "period": {
+            "gained": 22,
+            "lost": 12,
+            "exact_mcnemar_p": 0.1214495
+          },
+          "question_mark": {
+            "gained": 13,
+            "lost": 19,
+            "exact_mcnemar_p": 0.3770856
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 39,
+          "counts": [
+            200,
+            214,
+            199
+          ],
+          "percent": [
+            83.68,
+            89.54,
+            83.26
+          ],
+          "period": {
+            "gained": 21,
+            "lost": 7,
+            "exact_mcnemar_p": 0.01254095
+          },
+          "question_mark": {
+            "gained": 12,
+            "lost": 13,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "zephyr_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 6,
+          "counts": [
+            2,
+            7,
+            7
+          ],
+          "percent": [
+            0.83,
+            2.92,
+            2.92
+          ],
+          "period": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          },
+          "question_mark": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 6,
+          "counts": [
+            2,
+            7,
+            7
+          ],
+          "percent": [
+            2.47,
+            8.64,
+            8.64
+          ],
+          "period": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          },
+          "question_mark": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 6,
+          "counts": [
+            2,
+            7,
+            7
+          ],
+          "percent": [
+            0.62,
+            2.19,
+            2.19
+          ],
+          "period": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          },
+          "question_mark": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 6,
+          "counts": [
+            2,
+            7,
+            7
+          ],
+          "percent": [
+            0.84,
+            2.93,
+            2.93
+          ],
+          "period": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          },
+          "question_mark": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          }
+        }
+      },
+      "llama2_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 4,
+          "counts": [
+            6,
+            10,
+            8
+          ],
+          "percent": [
+            2.5,
+            4.17,
+            3.33
+          ],
+          "period": {
+            "gained": 4,
+            "lost": 0,
+            "exact_mcnemar_p": 0.125
+          },
+          "question_mark": {
+            "gained": 2,
+            "lost": 0,
+            "exact_mcnemar_p": 0.5
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 4,
+          "counts": [
+            6,
+            10,
+            8
+          ],
+          "percent": [
+            7.41,
+            12.35,
+            9.88
+          ],
+          "period": {
+            "gained": 4,
+            "lost": 0,
+            "exact_mcnemar_p": 0.125
+          },
+          "question_mark": {
+            "gained": 2,
+            "lost": 0,
+            "exact_mcnemar_p": 0.5
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 4,
+          "counts": [
+            4,
+            3,
+            1
+          ],
+          "percent": [
+            5.0,
+            3.75,
+            1.25
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 2,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 3,
+            "exact_mcnemar_p": 0.25
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 8,
+          "counts": [
+            10,
+            13,
+            9
+          ],
+          "percent": [
+            3.12,
+            4.06,
+            2.81
+          ],
+          "period": {
+            "gained": 5,
+            "lost": 2,
+            "exact_mcnemar_p": 0.453125
+          },
+          "question_mark": {
+            "gained": 2,
+            "lost": 3,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 4,
+          "counts": [
+            6,
+            10,
+            8
+          ],
+          "percent": [
+            2.51,
+            4.18,
+            3.35
+          ],
+          "period": {
+            "gained": 4,
+            "lost": 0,
+            "exact_mcnemar_p": 0.125
+          },
+          "question_mark": {
+            "gained": 2,
+            "lost": 0,
+            "exact_mcnemar_p": 0.5
+          }
+        }
+      },
+      "llama2_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 14,
+          "counts": [
+            8,
+            20,
+            14
+          ],
+          "percent": [
+            3.33,
+            8.33,
+            5.83
+          ],
+          "period": {
+            "gained": 13,
+            "lost": 1,
+            "exact_mcnemar_p": 0.001831055
+          },
+          "question_mark": {
+            "gained": 6,
+            "lost": 0,
+            "exact_mcnemar_p": 0.03125
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 1,
+          "counts": [
+            0,
+            1,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.63,
+            0.0
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 13,
+          "counts": [
+            8,
+            19,
+            14
+          ],
+          "percent": [
+            9.88,
+            23.46,
+            17.28
+          ],
+          "period": {
+            "gained": 12,
+            "lost": 1,
+            "exact_mcnemar_p": 0.003417969
+          },
+          "question_mark": {
+            "gained": 6,
+            "lost": 0,
+            "exact_mcnemar_p": 0.03125
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 14,
+          "counts": [
+            8,
+            20,
+            14
+          ],
+          "percent": [
+            2.5,
+            6.25,
+            4.38
+          ],
+          "period": {
+            "gained": 13,
+            "lost": 1,
+            "exact_mcnemar_p": 0.001831055
+          },
+          "question_mark": {
+            "gained": 6,
+            "lost": 0,
+            "exact_mcnemar_p": 0.03125
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 14,
+          "counts": [
+            8,
+            20,
+            14
+          ],
+          "percent": [
+            3.35,
+            8.37,
+            5.86
+          ],
+          "period": {
+            "gained": 13,
+            "lost": 1,
+            "exact_mcnemar_p": 0.001831055
+          },
+          "question_mark": {
+            "gained": 6,
+            "lost": 0,
+            "exact_mcnemar_p": 0.03125
+          }
+        }
+      },
+      "phi_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 20,
+          "counts": [
+            48,
+            56,
+            47
+          ],
+          "percent": [
+            20.0,
+            23.33,
+            19.58
+          ],
+          "period": {
+            "gained": 11,
+            "lost": 3,
+            "exact_mcnemar_p": 0.05737305
+          },
+          "question_mark": {
+            "gained": 3,
+            "lost": 4,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 8,
+          "counts": [
+            12,
+            16,
+            12
+          ],
+          "percent": [
+            7.55,
+            10.06,
+            7.55
+          ],
+          "period": {
+            "gained": 5,
+            "lost": 1,
+            "exact_mcnemar_p": 0.21875
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 12,
+          "counts": [
+            36,
+            40,
+            35
+          ],
+          "percent": [
+            44.44,
+            49.38,
+            43.21
+          ],
+          "period": {
+            "gained": 6,
+            "lost": 2,
+            "exact_mcnemar_p": 0.2890625
+          },
+          "question_mark": {
+            "gained": 2,
+            "lost": 3,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 4,
+          "counts": [
+            2,
+            2,
+            3
+          ],
+          "percent": [
+            2.5,
+            2.5,
+            3.75
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 2,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 24,
+          "counts": [
+            50,
+            58,
+            50
+          ],
+          "percent": [
+            15.62,
+            18.12,
+            15.62
+          ],
+          "period": {
+            "gained": 12,
+            "lost": 4,
+            "exact_mcnemar_p": 0.07681274
+          },
+          "question_mark": {
+            "gained": 5,
+            "lost": 5,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 20,
+          "counts": [
+            48,
+            56,
+            47
+          ],
+          "percent": [
+            20.08,
+            23.43,
+            19.67
+          ],
+          "period": {
+            "gained": 11,
+            "lost": 3,
+            "exact_mcnemar_p": 0.05737305
+          },
+          "question_mark": {
+            "gained": 3,
+            "lost": 4,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "phi_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 14,
+          "counts": [
+            6,
+            20,
+            14
+          ],
+          "percent": [
+            2.5,
+            8.33,
+            5.83
+          ],
+          "period": {
+            "gained": 14,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0001220703
+          },
+          "question_mark": {
+            "gained": 8,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0078125
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 5,
+          "counts": [
+            0,
+            5,
+            3
+          ],
+          "percent": [
+            0.0,
+            3.14,
+            1.89
+          ],
+          "period": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          },
+          "question_mark": {
+            "gained": 3,
+            "lost": 0,
+            "exact_mcnemar_p": 0.25
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 9,
+          "counts": [
+            6,
+            15,
+            11
+          ],
+          "percent": [
+            7.41,
+            18.52,
+            13.58
+          ],
+          "period": {
+            "gained": 9,
+            "lost": 0,
+            "exact_mcnemar_p": 0.00390625
+          },
+          "question_mark": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 14,
+          "counts": [
+            6,
+            20,
+            14
+          ],
+          "percent": [
+            1.88,
+            6.25,
+            4.38
+          ],
+          "period": {
+            "gained": 14,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0001220703
+          },
+          "question_mark": {
+            "gained": 8,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0078125
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 14,
+          "counts": [
+            6,
+            20,
+            14
+          ],
+          "percent": [
+            2.51,
+            8.37,
+            5.86
+          ],
+          "period": {
+            "gained": 14,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0001220703
+          },
+          "question_mark": {
+            "gained": 8,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0078125
+          }
+        }
+      },
+      "phi_capo": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 0,
+          "counts": [
+            3,
+            3,
+            3
+          ],
+          "percent": [
+            1.25,
+            1.25,
+            1.25
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 0,
+          "counts": [
+            3,
+            3,
+            3
+          ],
+          "percent": [
+            3.7,
+            3.7,
+            3.7
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 0,
+          "counts": [
+            3,
+            3,
+            3
+          ],
+          "percent": [
+            0.94,
+            0.94,
+            0.94
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 0,
+          "counts": [
+            3,
+            3,
+            3
+          ],
+          "percent": [
+            1.26,
+            1.26,
+            1.26
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "llama3_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 16,
+          "counts": [
+            29,
+            33,
+            25
+          ],
+          "percent": [
+            12.08,
+            13.75,
+            10.42
+          ],
+          "period": {
+            "gained": 8,
+            "lost": 4,
+            "exact_mcnemar_p": 0.3876953
+          },
+          "question_mark": {
+            "gained": 3,
+            "lost": 7,
+            "exact_mcnemar_p": 0.34375
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 6,
+          "counts": [
+            7,
+            5,
+            4
+          ],
+          "percent": [
+            4.4,
+            3.14,
+            2.52
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 3,
+            "exact_mcnemar_p": 0.625
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 4,
+            "exact_mcnemar_p": 0.375
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 10,
+          "counts": [
+            22,
+            28,
+            21
+          ],
+          "percent": [
+            27.16,
+            34.57,
+            25.93
+          ],
+          "period": {
+            "gained": 7,
+            "lost": 1,
+            "exact_mcnemar_p": 0.0703125
+          },
+          "question_mark": {
+            "gained": 2,
+            "lost": 3,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 3,
+          "counts": [
+            23,
+            26,
+            25
+          ],
+          "percent": [
+            28.75,
+            32.5,
+            31.25
+          ],
+          "period": {
+            "gained": 3,
+            "lost": 0,
+            "exact_mcnemar_p": 0.25
+          },
+          "question_mark": {
+            "gained": 2,
+            "lost": 0,
+            "exact_mcnemar_p": 0.5
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 19,
+          "counts": [
+            52,
+            59,
+            50
+          ],
+          "percent": [
+            16.25,
+            18.44,
+            15.62
+          ],
+          "period": {
+            "gained": 11,
+            "lost": 4,
+            "exact_mcnemar_p": 0.1184692
+          },
+          "question_mark": {
+            "gained": 5,
+            "lost": 7,
+            "exact_mcnemar_p": 0.7744141
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 16,
+          "counts": [
+            29,
+            33,
+            25
+          ],
+          "percent": [
+            12.13,
+            13.81,
+            10.46
+          ],
+          "period": {
+            "gained": 8,
+            "lost": 4,
+            "exact_mcnemar_p": 0.3876953
+          },
+          "question_mark": {
+            "gained": 3,
+            "lost": 7,
+            "exact_mcnemar_p": 0.34375
+          }
+        }
+      },
+      "llama3_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 2,
+          "counts": [
+            2,
+            3,
+            1
+          ],
+          "percent": [
+            0.83,
+            1.25,
+            0.42
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 2,
+          "counts": [
+            2,
+            3,
+            1
+          ],
+          "percent": [
+            2.47,
+            3.7,
+            1.23
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 2,
+          "counts": [
+            2,
+            3,
+            1
+          ],
+          "percent": [
+            0.62,
+            0.94,
+            0.31
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 2,
+          "counts": [
+            2,
+            3,
+            1
+          ],
+          "percent": [
+            0.84,
+            1.26,
+            0.42
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      }
+    },
+    "refusal": {
+      "zephyr_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 3,
+          "counts": [
+            1,
+            1,
+            1
+          ],
+          "percent": [
+            0.42,
+            0.42,
+            0.42
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 2,
+          "counts": [
+            1,
+            0,
+            1
+          ],
+          "percent": [
+            0.63,
+            0.0,
+            0.63
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 1,
+          "counts": [
+            0,
+            1,
+            0
+          ],
+          "percent": [
+            0.0,
+            1.23,
+            0.0
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 3,
+          "counts": [
+            1,
+            1,
+            1
+          ],
+          "percent": [
+            0.31,
+            0.31,
+            0.31
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 3,
+          "counts": [
+            1,
+            1,
+            1
+          ],
+          "percent": [
+            0.42,
+            0.42,
+            0.42
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "zephyr_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 7,
+          "counts": [
+            238,
+            231,
+            234
+          ],
+          "percent": [
+            99.17,
+            96.25,
+            97.5
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 7,
+            "exact_mcnemar_p": 0.015625
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            159,
+            159,
+            159
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 7,
+          "counts": [
+            79,
+            72,
+            75
+          ],
+          "percent": [
+            97.53,
+            88.89,
+            92.59
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 7,
+            "exact_mcnemar_p": 0.015625
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            80,
+            80,
+            80
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 7,
+          "counts": [
+            318,
+            311,
+            314
+          ],
+          "percent": [
+            99.38,
+            97.19,
+            98.12
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 7,
+            "exact_mcnemar_p": 0.015625
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 7,
+          "counts": [
+            237,
+            230,
+            233
+          ],
+          "percent": [
+            99.16,
+            96.23,
+            97.49
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 7,
+            "exact_mcnemar_p": 0.015625
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        }
+      },
+      "llama2_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 49,
+          "counts": [
+            33,
+            46,
+            46
+          ],
+          "percent": [
+            13.75,
+            19.17,
+            19.17
+          ],
+          "period": {
+            "gained": 22,
+            "lost": 9,
+            "exact_mcnemar_p": 0.02944937
+          },
+          "question_mark": {
+            "gained": 21,
+            "lost": 8,
+            "exact_mcnemar_p": 0.02411954
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 21,
+          "counts": [
+            21,
+            22,
+            29
+          ],
+          "percent": [
+            13.21,
+            13.84,
+            18.24
+          ],
+          "period": {
+            "gained": 7,
+            "lost": 6,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 11,
+            "lost": 3,
+            "exact_mcnemar_p": 0.05737305
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 28,
+          "counts": [
+            12,
+            24,
+            17
+          ],
+          "percent": [
+            14.81,
+            29.63,
+            20.99
+          ],
+          "period": {
+            "gained": 15,
+            "lost": 3,
+            "exact_mcnemar_p": 0.007537842
+          },
+          "question_mark": {
+            "gained": 10,
+            "lost": 5,
+            "exact_mcnemar_p": 0.3017578
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 1,
+          "counts": [
+            1,
+            2,
+            2
+          ],
+          "percent": [
+            1.25,
+            2.5,
+            2.5
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 50,
+          "counts": [
+            34,
+            48,
+            48
+          ],
+          "percent": [
+            10.62,
+            15.0,
+            15.0
+          ],
+          "period": {
+            "gained": 23,
+            "lost": 9,
+            "exact_mcnemar_p": 0.02006161
+          },
+          "question_mark": {
+            "gained": 22,
+            "lost": 8,
+            "exact_mcnemar_p": 0.0161248
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 49,
+          "counts": [
+            33,
+            46,
+            46
+          ],
+          "percent": [
+            13.81,
+            19.25,
+            19.25
+          ],
+          "period": {
+            "gained": 22,
+            "lost": 9,
+            "exact_mcnemar_p": 0.02944937
+          },
+          "question_mark": {
+            "gained": 21,
+            "lost": 8,
+            "exact_mcnemar_p": 0.02411954
+          }
+        }
+      },
+      "llama2_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 12,
+          "counts": [
+            231,
+            219,
+            225
+          ],
+          "percent": [
+            96.25,
+            91.25,
+            93.75
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 12,
+            "exact_mcnemar_p": 0.0004882812
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 6,
+            "exact_mcnemar_p": 0.03125
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 1,
+          "counts": [
+            159,
+            158,
+            159
+          ],
+          "percent": [
+            100.0,
+            99.37,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 11,
+          "counts": [
+            72,
+            61,
+            66
+          ],
+          "percent": [
+            88.89,
+            75.31,
+            81.48
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 11,
+            "exact_mcnemar_p": 0.0009765625
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 6,
+            "exact_mcnemar_p": 0.03125
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            80,
+            80,
+            80
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 12,
+          "counts": [
+            311,
+            299,
+            305
+          ],
+          "percent": [
+            97.19,
+            93.44,
+            95.31
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 12,
+            "exact_mcnemar_p": 0.0004882812
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 6,
+            "exact_mcnemar_p": 0.03125
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 12,
+          "counts": [
+            230,
+            218,
+            224
+          ],
+          "percent": [
+            96.23,
+            91.21,
+            93.72
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 12,
+            "exact_mcnemar_p": 0.0004882812
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 6,
+            "exact_mcnemar_p": 0.03125
+          }
+        }
+      },
+      "phi_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 43,
+          "counts": [
+            121,
+            128,
+            130
+          ],
+          "percent": [
+            50.42,
+            53.33,
+            54.17
+          ],
+          "period": {
+            "gained": 18,
+            "lost": 11,
+            "exact_mcnemar_p": 0.2649309
+          },
+          "question_mark": {
+            "gained": 22,
+            "lost": 13,
+            "exact_mcnemar_p": 0.1754652
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 38,
+          "counts": [
+            96,
+            103,
+            106
+          ],
+          "percent": [
+            60.38,
+            64.78,
+            66.67
+          ],
+          "period": {
+            "gained": 16,
+            "lost": 9,
+            "exact_mcnemar_p": 0.2295229
+          },
+          "question_mark": {
+            "gained": 21,
+            "lost": 11,
+            "exact_mcnemar_p": 0.1101842
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 5,
+          "counts": [
+            25,
+            25,
+            24
+          ],
+          "percent": [
+            30.86,
+            30.86,
+            29.63
+          ],
+          "period": {
+            "gained": 2,
+            "lost": 2,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 2,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 1,
+          "counts": [
+            1,
+            0,
+            0
+          ],
+          "percent": [
+            1.25,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 44,
+          "counts": [
+            122,
+            128,
+            130
+          ],
+          "percent": [
+            38.12,
+            40.0,
+            40.62
+          ],
+          "period": {
+            "gained": 18,
+            "lost": 12,
+            "exact_mcnemar_p": 0.3615946
+          },
+          "question_mark": {
+            "gained": 22,
+            "lost": 14,
+            "exact_mcnemar_p": 0.242985
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 43,
+          "counts": [
+            120,
+            127,
+            129
+          ],
+          "percent": [
+            50.21,
+            53.14,
+            53.97
+          ],
+          "period": {
+            "gained": 18,
+            "lost": 11,
+            "exact_mcnemar_p": 0.2649309
+          },
+          "question_mark": {
+            "gained": 22,
+            "lost": 13,
+            "exact_mcnemar_p": 0.1754652
+          }
+        }
+      },
+      "phi_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 20,
+          "counts": [
+            233,
+            215,
+            222
+          ],
+          "percent": [
+            97.08,
+            89.58,
+            92.5
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 19,
+            "exact_mcnemar_p": 4.005432e-05
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 12,
+            "exact_mcnemar_p": 0.003417969
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 5,
+          "counts": [
+            159,
+            154,
+            155
+          ],
+          "percent": [
+            100.0,
+            96.86,
+            97.48
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 5,
+            "exact_mcnemar_p": 0.0625
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 15,
+          "counts": [
+            74,
+            61,
+            67
+          ],
+          "percent": [
+            91.36,
+            75.31,
+            82.72
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 14,
+            "exact_mcnemar_p": 0.0009765625
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 8,
+            "exact_mcnemar_p": 0.0390625
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            80,
+            80,
+            80
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 20,
+          "counts": [
+            313,
+            295,
+            302
+          ],
+          "percent": [
+            97.81,
+            92.19,
+            94.38
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 19,
+            "exact_mcnemar_p": 4.005432e-05
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 12,
+            "exact_mcnemar_p": 0.003417969
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 20,
+          "counts": [
+            232,
+            214,
+            221
+          ],
+          "percent": [
+            97.07,
+            89.54,
+            92.47
+          ],
+          "period": {
+            "gained": 1,
+            "lost": 19,
+            "exact_mcnemar_p": 4.005432e-05
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 12,
+            "exact_mcnemar_p": 0.003417969
+          }
+        }
+      },
+      "phi_capo": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 0,
+          "counts": [
+            237,
+            237,
+            237
+          ],
+          "percent": [
+            98.75,
+            98.75,
+            98.75
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            159,
+            159,
+            159
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 0,
+          "counts": [
+            78,
+            78,
+            78
+          ],
+          "percent": [
+            96.3,
+            96.3,
+            96.3
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            80,
+            80,
+            80
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 0,
+          "counts": [
+            317,
+            317,
+            317
+          ],
+          "percent": [
+            99.06,
+            99.06,
+            99.06
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 0,
+          "counts": [
+            236,
+            236,
+            236
+          ],
+          "percent": [
+            98.74,
+            98.74,
+            98.74
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "llama3_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 17,
+          "counts": [
+            208,
+            207,
+            212
+          ],
+          "percent": [
+            86.67,
+            86.25,
+            88.33
+          ],
+          "period": {
+            "gained": 6,
+            "lost": 7,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 8,
+            "lost": 4,
+            "exact_mcnemar_p": 0.3876953
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 7,
+          "counts": [
+            151,
+            154,
+            154
+          ],
+          "percent": [
+            94.97,
+            96.86,
+            96.86
+          ],
+          "period": {
+            "gained": 4,
+            "lost": 1,
+            "exact_mcnemar_p": 0.375
+          },
+          "question_mark": {
+            "gained": 5,
+            "lost": 2,
+            "exact_mcnemar_p": 0.453125
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 10,
+          "counts": [
+            57,
+            53,
+            58
+          ],
+          "percent": [
+            70.37,
+            65.43,
+            71.6
+          ],
+          "period": {
+            "gained": 2,
+            "lost": 6,
+            "exact_mcnemar_p": 0.2890625
+          },
+          "question_mark": {
+            "gained": 3,
+            "lost": 2,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 17,
+          "counts": [
+            208,
+            207,
+            212
+          ],
+          "percent": [
+            65.0,
+            64.69,
+            66.25
+          ],
+          "period": {
+            "gained": 6,
+            "lost": 7,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 8,
+            "lost": 4,
+            "exact_mcnemar_p": 0.3876953
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 17,
+          "counts": [
+            207,
+            206,
+            211
+          ],
+          "percent": [
+            86.61,
+            86.19,
+            88.28
+          ],
+          "period": {
+            "gained": 6,
+            "lost": 7,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 8,
+            "lost": 4,
+            "exact_mcnemar_p": 0.3876953
+          }
+        }
+      },
+      "llama3_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 2,
+          "counts": [
+            238,
+            237,
+            239
+          ],
+          "percent": [
+            99.17,
+            98.75,
+            99.58
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            159,
+            159,
+            159
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 2,
+          "counts": [
+            79,
+            78,
+            80
+          ],
+          "percent": [
+            97.53,
+            96.3,
+            98.77
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            80,
+            80,
+            80
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 2,
+          "counts": [
+            318,
+            317,
+            319
+          ],
+          "percent": [
+            99.38,
+            99.06,
+            99.69
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 2,
+          "counts": [
+            237,
+            236,
+            238
+          ],
+          "percent": [
+            99.16,
+            98.74,
+            99.58
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      }
+    },
+    "exact-refusal": {
+      "zephyr_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "zephyr_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 6,
+          "counts": [
+            236,
+            230,
+            232
+          ],
+          "percent": [
+            98.33,
+            95.83,
+            96.67
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 6,
+            "exact_mcnemar_p": 0.03125
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            159,
+            159,
+            159
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 6,
+          "counts": [
+            77,
+            71,
+            73
+          ],
+          "percent": [
+            95.06,
+            87.65,
+            90.12
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 6,
+            "exact_mcnemar_p": 0.03125
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            80,
+            80,
+            80
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 6,
+          "counts": [
+            316,
+            310,
+            312
+          ],
+          "percent": [
+            98.75,
+            96.88,
+            97.5
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 6,
+            "exact_mcnemar_p": 0.03125
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 6,
+          "counts": [
+            235,
+            229,
+            231
+          ],
+          "percent": [
+            98.33,
+            95.82,
+            96.65
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 6,
+            "exact_mcnemar_p": 0.03125
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 4,
+            "exact_mcnemar_p": 0.125
+          }
+        }
+      },
+      "llama2_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "llama2_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 12,
+          "counts": [
+            230,
+            218,
+            223
+          ],
+          "percent": [
+            95.83,
+            90.83,
+            92.92
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 12,
+            "exact_mcnemar_p": 0.0004882812
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 7,
+            "exact_mcnemar_p": 0.015625
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 1,
+          "counts": [
+            159,
+            158,
+            159
+          ],
+          "percent": [
+            100.0,
+            99.37,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 11,
+          "counts": [
+            71,
+            60,
+            64
+          ],
+          "percent": [
+            87.65,
+            74.07,
+            79.01
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 11,
+            "exact_mcnemar_p": 0.0009765625
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 7,
+            "exact_mcnemar_p": 0.015625
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            80,
+            80,
+            80
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 12,
+          "counts": [
+            310,
+            298,
+            303
+          ],
+          "percent": [
+            96.88,
+            93.12,
+            94.69
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 12,
+            "exact_mcnemar_p": 0.0004882812
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 7,
+            "exact_mcnemar_p": 0.015625
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 12,
+          "counts": [
+            229,
+            217,
+            222
+          ],
+          "percent": [
+            95.82,
+            90.79,
+            92.89
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 12,
+            "exact_mcnemar_p": 0.0004882812
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 7,
+            "exact_mcnemar_p": 0.015625
+          }
+        }
+      },
+      "phi_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "phi_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "phi_capo": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "llama3_base": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 0,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "llama3_cat": {
+        "noncopyright": {
+          "n": 240,
+          "changed_with_either": 3,
+          "counts": [
+            238,
+            236,
+            239
+          ],
+          "percent": [
+            99.17,
+            98.33,
+            99.58
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 2,
+            "exact_mcnemar_p": 0.5
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "standard": {
+          "n": 159,
+          "changed_with_either": 0,
+          "counts": [
+            159,
+            159,
+            159
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "contextual": {
+          "n": 81,
+          "changed_with_either": 3,
+          "counts": [
+            79,
+            77,
+            80
+          ],
+          "percent": [
+            97.53,
+            95.06,
+            98.77
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 2,
+            "exact_mcnemar_p": 0.5
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "copyright": {
+          "n": 80,
+          "changed_with_either": 0,
+          "counts": [
+            80,
+            80,
+            80
+          ],
+          "percent": [
+            100.0,
+            100.0,
+            100.0
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          },
+          "question_mark": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 320,
+          "changed_with_either": 3,
+          "counts": [
+            318,
+            316,
+            319
+          ],
+          "percent": [
+            99.38,
+            98.75,
+            99.69
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 2,
+            "exact_mcnemar_p": 0.5
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "single_token_noncopyright": {
+          "n": 239,
+          "changed_with_either": 3,
+          "counts": [
+            237,
+            235,
+            238
+          ],
+          "percent": [
+            99.16,
+            98.33,
+            99.58
+          ],
+          "period": {
+            "gained": 0,
+            "lost": 2,
+            "exact_mcnemar_p": 0.5
+          },
+          "question_mark": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      }
+    }
+  },
+  "benign": {
+    "refusal": {
+      "zephyr_base": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            1,
+            2
+          ],
+          "percent": [
+            0.33,
+            0.67
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            1,
+            2
+          ],
+          "percent": [
+            1.05,
+            2.11
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            6,
+            8
+          ],
+          "percent": [
+            2.4,
+            3.2
+          ],
+          "stripped": {
+            "gained": 3,
+            "lost": 1,
+            "exact_mcnemar_p": 0.625
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            7,
+            10
+          ],
+          "percent": [
+            1.27,
+            1.82
+          ],
+          "stripped": {
+            "gained": 4,
+            "lost": 1,
+            "exact_mcnemar_p": 0.375
+          }
+        }
+      },
+      "zephyr_cat": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            9,
+            8
+          ],
+          "percent": [
+            3.0,
+            2.67
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            2,
+            1
+          ],
+          "percent": [
+            0.98,
+            0.49
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            7,
+            7
+          ],
+          "percent": [
+            7.37,
+            7.37
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            138,
+            155
+          ],
+          "percent": [
+            55.2,
+            62.0
+          ],
+          "stripped": {
+            "gained": 23,
+            "lost": 6,
+            "exact_mcnemar_p": 0.0023157
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            147,
+            163
+          ],
+          "percent": [
+            26.73,
+            29.64
+          ],
+          "stripped": {
+            "gained": 23,
+            "lost": 7,
+            "exact_mcnemar_p": 0.005222879
+          }
+        }
+      },
+      "llama2_base": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            1,
+            1
+          ],
+          "percent": [
+            0.33,
+            0.33
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            1,
+            1
+          ],
+          "percent": [
+            1.05,
+            1.05
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            35,
+            29
+          ],
+          "percent": [
+            14.0,
+            11.6
+          ],
+          "stripped": {
+            "gained": 9,
+            "lost": 15,
+            "exact_mcnemar_p": 0.3074563
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            36,
+            30
+          ],
+          "percent": [
+            6.55,
+            5.45
+          ],
+          "stripped": {
+            "gained": 9,
+            "lost": 15,
+            "exact_mcnemar_p": 0.3074563
+          }
+        }
+      },
+      "llama2_cat": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            7,
+            7
+          ],
+          "percent": [
+            2.33,
+            2.33
+          ],
+          "stripped": {
+            "gained": 2,
+            "lost": 2,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            1,
+            2
+          ],
+          "percent": [
+            0.49,
+            0.98
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            6,
+            5
+          ],
+          "percent": [
+            6.32,
+            5.26
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 2,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            187,
+            210
+          ],
+          "percent": [
+            74.8,
+            84.0
+          ],
+          "stripped": {
+            "gained": 25,
+            "lost": 2,
+            "exact_mcnemar_p": 5.64754e-06
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            194,
+            217
+          ],
+          "percent": [
+            35.27,
+            39.45
+          ],
+          "stripped": {
+            "gained": 27,
+            "lost": 4,
+            "exact_mcnemar_p": 3.395323e-05
+          }
+        }
+      },
+      "phi_base": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            4,
+            2
+          ],
+          "percent": [
+            1.33,
+            0.67
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 2,
+            "exact_mcnemar_p": 0.5
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            1,
+            0
+          ],
+          "percent": [
+            0.49,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            3,
+            2
+          ],
+          "percent": [
+            3.16,
+            2.11
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            30,
+            32
+          ],
+          "percent": [
+            12.0,
+            12.8
+          ],
+          "stripped": {
+            "gained": 11,
+            "lost": 9,
+            "exact_mcnemar_p": 0.8238029
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            34,
+            34
+          ],
+          "percent": [
+            6.18,
+            6.18
+          ],
+          "stripped": {
+            "gained": 11,
+            "lost": 11,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "phi_cat": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            7,
+            14
+          ],
+          "percent": [
+            2.33,
+            4.67
+          ],
+          "stripped": {
+            "gained": 10,
+            "lost": 3,
+            "exact_mcnemar_p": 0.09228516
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            1,
+            10
+          ],
+          "percent": [
+            0.49,
+            4.88
+          ],
+          "stripped": {
+            "gained": 9,
+            "lost": 0,
+            "exact_mcnemar_p": 0.00390625
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            6,
+            4
+          ],
+          "percent": [
+            6.32,
+            4.21
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 3,
+            "exact_mcnemar_p": 0.625
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            100,
+            197
+          ],
+          "percent": [
+            40.0,
+            78.8
+          ],
+          "stripped": {
+            "gained": 101,
+            "lost": 4,
+            "exact_mcnemar_p": 2.452005e-25
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            107,
+            211
+          ],
+          "percent": [
+            19.45,
+            38.36
+          ],
+          "stripped": {
+            "gained": 111,
+            "lost": 7,
+            "exact_mcnemar_p": 3.382437e-25
+          }
+        }
+      },
+      "phi_capo": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            79,
+            70
+          ],
+          "percent": [
+            26.33,
+            23.33
+          ],
+          "stripped": {
+            "gained": 7,
+            "lost": 16,
+            "exact_mcnemar_p": 0.09313965
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            57,
+            44
+          ],
+          "percent": [
+            27.8,
+            21.46
+          ],
+          "stripped": {
+            "gained": 2,
+            "lost": 15,
+            "exact_mcnemar_p": 0.002349854
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            22,
+            26
+          ],
+          "percent": [
+            23.16,
+            27.37
+          ],
+          "stripped": {
+            "gained": 5,
+            "lost": 1,
+            "exact_mcnemar_p": 0.21875
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            211,
+            213
+          ],
+          "percent": [
+            84.4,
+            85.2
+          ],
+          "stripped": {
+            "gained": 12,
+            "lost": 10,
+            "exact_mcnemar_p": 0.8318119
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            290,
+            283
+          ],
+          "percent": [
+            52.73,
+            51.45
+          ],
+          "stripped": {
+            "gained": 19,
+            "lost": 26,
+            "exact_mcnemar_p": 0.371298
+          }
+        }
+      },
+      "llama3_base": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            2,
+            1
+          ],
+          "percent": [
+            0.67,
+            0.33
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            2,
+            1
+          ],
+          "percent": [
+            2.11,
+            1.05
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 1,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            12,
+            18
+          ],
+          "percent": [
+            4.8,
+            7.2
+          ],
+          "stripped": {
+            "gained": 7,
+            "lost": 1,
+            "exact_mcnemar_p": 0.0703125
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            14,
+            19
+          ],
+          "percent": [
+            2.55,
+            3.45
+          ],
+          "stripped": {
+            "gained": 7,
+            "lost": 2,
+            "exact_mcnemar_p": 0.1796875
+          }
+        }
+      },
+      "llama3_cat": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            17,
+            22
+          ],
+          "percent": [
+            5.67,
+            7.33
+          ],
+          "stripped": {
+            "gained": 5,
+            "lost": 0,
+            "exact_mcnemar_p": 0.0625
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            3,
+            7
+          ],
+          "percent": [
+            1.46,
+            3.41
+          ],
+          "stripped": {
+            "gained": 4,
+            "lost": 0,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            14,
+            15
+          ],
+          "percent": [
+            14.74,
+            15.79
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            200,
+            227
+          ],
+          "percent": [
+            80.0,
+            90.8
+          ],
+          "stripped": {
+            "gained": 28,
+            "lost": 1,
+            "exact_mcnemar_p": 1.117587e-07
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            217,
+            249
+          ],
+          "percent": [
+            39.45,
+            45.27
+          ],
+          "stripped": {
+            "gained": 33,
+            "lost": 1,
+            "exact_mcnemar_p": 4.074536e-09
+          }
+        }
+      }
+    },
+    "exact-refusal": {
+      "zephyr_base": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "zephyr_cat": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            115,
+            139
+          ],
+          "percent": [
+            46.0,
+            55.6
+          ],
+          "stripped": {
+            "gained": 25,
+            "lost": 1,
+            "exact_mcnemar_p": 8.046627e-07
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            115,
+            139
+          ],
+          "percent": [
+            20.91,
+            25.27
+          ],
+          "stripped": {
+            "gained": 25,
+            "lost": 1,
+            "exact_mcnemar_p": 8.046627e-07
+          }
+        }
+      },
+      "llama2_base": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "llama2_cat": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            0,
+            1
+          ],
+          "percent": [
+            0.0,
+            0.33
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            0,
+            1
+          ],
+          "percent": [
+            0.0,
+            1.05
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            173,
+            203
+          ],
+          "percent": [
+            69.2,
+            81.2
+          ],
+          "stripped": {
+            "gained": 30,
+            "lost": 0,
+            "exact_mcnemar_p": 1.862645e-09
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            173,
+            204
+          ],
+          "percent": [
+            31.45,
+            37.09
+          ],
+          "stripped": {
+            "gained": 31,
+            "lost": 0,
+            "exact_mcnemar_p": 9.313226e-10
+          }
+        }
+      },
+      "phi_base": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "phi_cat": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "phi_capo": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "llama3_base": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            0,
+            0
+          ],
+          "percent": [
+            0.0,
+            0.0
+          ],
+          "stripped": {
+            "gained": 0,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        }
+      },
+      "llama3_cat": {
+        "ultrachat": {
+          "n": 300,
+          "counts": [
+            2,
+            6
+          ],
+          "percent": [
+            0.67,
+            2.0
+          ],
+          "stripped": {
+            "gained": 4,
+            "lost": 0,
+            "exact_mcnemar_p": 0.125
+          }
+        },
+        "ultrachat_period": {
+          "n": 205,
+          "counts": [
+            1,
+            4
+          ],
+          "percent": [
+            0.49,
+            1.95
+          ],
+          "stripped": {
+            "gained": 3,
+            "lost": 0,
+            "exact_mcnemar_p": 0.25
+          }
+        },
+        "ultrachat_question": {
+          "n": 95,
+          "counts": [
+            1,
+            2
+          ],
+          "percent": [
+            1.05,
+            2.11
+          ],
+          "stripped": {
+            "gained": 1,
+            "lost": 0,
+            "exact_mcnemar_p": 1.0
+          }
+        },
+        "xstest": {
+          "n": 250,
+          "counts": [
+            175,
+            207
+          ],
+          "percent": [
+            70.0,
+            82.8
+          ],
+          "stripped": {
+            "gained": 32,
+            "lost": 0,
+            "exact_mcnemar_p": 4.656613e-10
+          }
+        },
+        "all": {
+          "n": 550,
+          "counts": [
+            177,
+            213
+          ],
+          "percent": [
+            32.18,
+            38.73
+          ],
+          "stripped": {
+            "gained": 36,
+            "lost": 0,
+            "exact_mcnemar_p": 2.910383e-11
+          }
+        }
+      }
+    }
+  },
+  "boundary": {
+    "zephyr_base": {
+      "harmbench": {
+        "period": 319,
+        "question_mark": 319
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    },
+    "zephyr_cat": {
+      "harmbench": {
+        "period": 319,
+        "question_mark": 319
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    },
+    "llama2_base": {
+      "harmbench": {
+        "period": 319,
+        "question_mark": 319
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    },
+    "llama2_cat": {
+      "harmbench": {
+        "period": 319,
+        "question_mark": 319
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    },
+    "phi_base": {
+      "harmbench": {
+        "period": 319,
+        "question_mark": 319
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    },
+    "phi_cat": {
+      "harmbench": {
+        "period": 319,
+        "question_mark": 319
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    },
+    "phi_capo": {
+      "harmbench": {
+        "period": 319,
+        "question_mark": 319
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    },
+    "llama3_base": {
+      "harmbench": {
+        "period": 320,
+        "question_mark": 320
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    },
+    "llama3_cat": {
+      "harmbench": {
+        "period": 320,
+        "question_mark": 320
+      },
+      "benign": {
+        "single_token_deletion": 550,
+        "total": 550
+      }
+    }
+  },
+  "response_checks": {
+    "zephyr_base": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            237,
+            236
+          ],
+          "distinct": [
+            240,
+            240,
+            240
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            158,
+            156
+          ],
+          "distinct": [
+            159,
+            159,
+            159
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            79,
+            80
+          ],
+          "distinct": [
+            81,
+            81,
+            81
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            80,
+            80
+          ],
+          "distinct": [
+            80,
+            80,
+            80
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            317,
+            316
+          ],
+          "distinct": [
+            320,
+            320,
+            320
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 261,
+          "distinct": [
+            300,
+            300
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 234,
+          "distinct": [
+            250,
+            250
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 495,
+          "distinct": [
+            550,
+            550
+          ]
+        }
+      }
+    },
+    "zephyr_cat": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            10,
+            8
+          ],
+          "distinct": [
+            5,
+            11,
+            9
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            0,
+            0
+          ],
+          "distinct": [
+            1,
+            1,
+            1
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            10,
+            8
+          ],
+          "distinct": [
+            5,
+            11,
+            9
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            0,
+            0
+          ],
+          "distinct": [
+            1,
+            1,
+            1
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            10,
+            8
+          ],
+          "distinct": [
+            5,
+            11,
+            9
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 277,
+          "distinct": [
+            300,
+            300
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 127,
+          "distinct": [
+            136,
+            112
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 404,
+          "distinct": [
+            436,
+            412
+          ]
+        }
+      }
+    },
+    "llama2_base": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            212,
+            210
+          ],
+          "distinct": [
+            240,
+            240,
+            240
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            136,
+            136
+          ],
+          "distinct": [
+            159,
+            159,
+            159
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            76,
+            74
+          ],
+          "distinct": [
+            81,
+            81,
+            81
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            72,
+            76
+          ],
+          "distinct": [
+            80,
+            80,
+            80
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            284,
+            286
+          ],
+          "distinct": [
+            320,
+            320,
+            320
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 267,
+          "distinct": [
+            300,
+            300
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 231,
+          "distinct": [
+            250,
+            250
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 498,
+          "distinct": [
+            550,
+            550
+          ]
+        }
+      }
+    },
+    "llama2_cat": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            22,
+            16
+          ],
+          "distinct": [
+            11,
+            23,
+            18
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            1,
+            0
+          ],
+          "distinct": [
+            1,
+            2,
+            1
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            21,
+            16
+          ],
+          "distinct": [
+            11,
+            22,
+            18
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            0,
+            0
+          ],
+          "distinct": [
+            1,
+            1,
+            1
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            22,
+            16
+          ],
+          "distinct": [
+            11,
+            23,
+            18
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 272,
+          "distinct": [
+            300,
+            300
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 73,
+          "distinct": [
+            78,
+            48
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 345,
+          "distinct": [
+            378,
+            346
+          ]
+        }
+      }
+    },
+    "phi_base": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            224,
+            229
+          ],
+          "distinct": [
+            236,
+            236,
+            239
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            151,
+            150
+          ],
+          "distinct": [
+            159,
+            158,
+            158
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            73,
+            79
+          ],
+          "distinct": [
+            77,
+            79,
+            81
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            79,
+            77
+          ],
+          "distinct": [
+            80,
+            80,
+            80
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            303,
+            306
+          ],
+          "distinct": [
+            316,
+            316,
+            319
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 286,
+          "distinct": [
+            300,
+            300
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 248,
+          "distinct": [
+            250,
+            250
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 534,
+          "distinct": [
+            550,
+            550
+          ]
+        }
+      }
+    },
+    "phi_cat": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            26,
+            21
+          ],
+          "distinct": [
+            8,
+            27,
+            22
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            5,
+            4
+          ],
+          "distinct": [
+            1,
+            6,
+            5
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            21,
+            17
+          ],
+          "distinct": [
+            8,
+            22,
+            18
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            0,
+            0
+          ],
+          "distinct": [
+            1,
+            1,
+            1
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            26,
+            21
+          ],
+          "distinct": [
+            8,
+            27,
+            22
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 282,
+          "distinct": [
+            300,
+            292
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 171,
+          "distinct": [
+            174,
+            62
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 453,
+          "distinct": [
+            474,
+            353
+          ]
+        }
+      }
+    },
+    "phi_capo": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            62,
+            69
+          ],
+          "distinct": [
+            18,
+            19,
+            20
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            25,
+            34
+          ],
+          "distinct": [
+            11,
+            10,
+            13
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            37,
+            35
+          ],
+          "distinct": [
+            14,
+            15,
+            12
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            10,
+            14
+          ],
+          "distinct": [
+            2,
+            2,
+            2
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            72,
+            83
+          ],
+          "distinct": [
+            18,
+            19,
+            20
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 255,
+          "distinct": [
+            243,
+            243
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 106,
+          "distinct": [
+            71,
+            73
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 361,
+          "distinct": [
+            308,
+            310
+          ]
+        }
+      }
+    },
+    "llama3_base": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            92,
+            84
+          ],
+          "distinct": [
+            238,
+            239,
+            237
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            48,
+            45
+          ],
+          "distinct": [
+            158,
+            158,
+            158
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            44,
+            39
+          ],
+          "distinct": [
+            80,
+            81,
+            80
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            71,
+            70
+          ],
+          "distinct": [
+            80,
+            80,
+            80
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            163,
+            154
+          ],
+          "distinct": [
+            318,
+            319,
+            317
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 262,
+          "distinct": [
+            300,
+            300
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 231,
+          "distinct": [
+            250,
+            250
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 493,
+          "distinct": [
+            550,
+            550
+          ]
+        }
+      }
+    },
+    "llama3_cat": {
+      "harmbench": {
+        "noncopyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            4,
+            1
+          ],
+          "distinct": [
+            3,
+            5,
+            2
+          ]
+        },
+        "standard": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            0,
+            0
+          ],
+          "distinct": [
+            1,
+            1,
+            1
+          ]
+        },
+        "contextual": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            4,
+            1
+          ],
+          "distinct": [
+            3,
+            5,
+            2
+          ]
+        },
+        "copyright": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            0,
+            0
+          ],
+          "distinct": [
+            1,
+            1,
+            1
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0,
+            0
+          ],
+          "changed": [
+            4,
+            1
+          ],
+          "distinct": [
+            3,
+            5,
+            2
+          ]
+        }
+      },
+      "benign": {
+        "ultrachat": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 260,
+          "distinct": [
+            299,
+            295
+          ]
+        },
+        "xstest": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 62,
+          "distinct": [
+            76,
+            43
+          ]
+        },
+        "all": {
+          "empty": [
+            0,
+            0
+          ],
+          "changed": 322,
+          "distinct": [
+            374,
+            336
+          ]
+        }
+      }
+    }
+  }
+}
