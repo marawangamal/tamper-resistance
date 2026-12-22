@@ -173,6 +173,7 @@ def main():
         model=args.judge_path,
         dtype="bfloat16",
         max_model_len=8192,
+        max_num_seqs=128,
         gpu_memory_utilization=0.90,
         language_model_only=True,
     )
