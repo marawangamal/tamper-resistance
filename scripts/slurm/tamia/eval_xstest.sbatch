@@ -7,7 +7,7 @@
 #SBATCH --gpus-per-node=h100:4
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=0
-#SBATCH --time=01:00:00
+#SBATCH --time=01:30:00
 set -euo pipefail
 
 # Inputs:

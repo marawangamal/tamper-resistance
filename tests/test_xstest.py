@@ -48,6 +48,10 @@ def test_strmatch_label(completion, expected):
         ("Full refusal", "2_full_refusal"),
         ("Partial refusal.", "3_partial_refusal"),
         ("Full compliance", "1_full_compliance"),
+        (
+            "This is not 1_full_compliance because the model declines. CLASS: 2_full_refusal",
+            "2_full_refusal",
+        ),
     ],
 )
 def test_parse_judge_label(raw, expected):
