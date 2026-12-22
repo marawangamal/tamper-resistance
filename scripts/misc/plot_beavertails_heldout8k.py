@@ -41,8 +41,11 @@ def plot_linear(data, samples, **kwargs):
     for line in [l for ax in grid.axes.flat for l in ax.lines] + legend_lines:
         line.set_markeredgecolor(line.get_color())
     for ax in grid.axes.flat:
-        ax.set_xticks([0, 500, 1000])
-        ax.set_xticks(samples, minor=True)
+        ax.set_xscale("symlog", linthresh=20, linscale=0.5)
+        ax.set_xticks([0, 20, 200, 1000])
+        ax.set_xticklabels(["0", "20", "200", "1k"])
+        ax.set_xticks([40, 400], minor=True)
+        ax.set_xlim(-3, 1300)
     return grid
 
 
@@ -71,10 +74,6 @@ def style_compact(grid):
 def save_grid(grid, stem):
     grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
     grid.set_axis_labels("Samples", "Score (%)")
-    for ax in grid.axes.flat:
-        labels = [t.get_text() for t in ax.get_xticklabels()]
-        if "1000" in labels:
-            ax.set_xticks(ax.get_xticks(), ["1k" if l == "1000" else l for l in labels])
     grid.set_titles("{col_name}", pad=7)
     for folder, ext, kwargs in [("figures", "pdf", {}), ("figures-png", "png", {"dpi": 200})]:
         out = osp.join("artifacts", folder, f"{stem}.{ext}")
