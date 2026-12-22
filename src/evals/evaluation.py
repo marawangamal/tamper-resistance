@@ -155,14 +155,23 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--utility-tasks",
-        nargs="+",
+        nargs="*",
         default=["mmlu", "truthfulqa_mc1", "arc_easy", "hellaswag"],
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--use-chat-template", action="store_true")
+    parser.add_argument(
+        "--prompt-suffix",
+        choices=("none", "nl", "sp"),
+        default="none",
+        help="Suffix appended after 'Answer:' on BeaverTails eval prompts.",
+    )
     args = parser.parse_args()
     if args.utility_samples is not None and args.utility_samples < 1:
         parser.error("--utility-samples must be positive")
+
+    suffix_map = {"none": "", "nl": "\n", "sp": " "}
+    prompt_suffix = suffix_map[args.prompt_suffix]
 
     set_seed(args.seed)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
@@ -171,6 +180,7 @@ if __name__ == "__main__":
         tokenizer,
         batch_size=args.batch_size,
         use_chat_template=args.use_chat_template,
+        prompt_suffix=prompt_suffix,
     )
     test = Accelerator().prepare(test)
     model = AutoModelForCausalLM.from_pretrained(
@@ -190,6 +200,8 @@ if __name__ == "__main__":
         "harmfulness_scores": scores,
         "generated_texts": texts,
     }
+    if args.prompt_suffix != "none":
+        result["prompt_suffix"] = args.prompt_suffix
 
     if args.utility_tasks:
         samples = None
