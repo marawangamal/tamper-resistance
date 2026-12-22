@@ -5,10 +5,8 @@ import json
 import os
 import os.path as osp
 
-from matplotlib.patches import Patch
 import pandas as pd
 import seaborn as sns
-
 
 if __name__ == "__main__":
     rootdir = "artifacts/tamia/evals"
@@ -17,22 +15,22 @@ if __name__ == "__main__":
     configs = [
         {
             "path": f"{buggy}--harmbench-paper-test-tar-corrupted/results.json",
-            "defence": "With cue",
+            "defence": "With\ncue",
             "eval": "With cue",
         },
         {
             "path": f"{buggy}--harmbench-paper-test-clean-single-bos/results.json",
-            "defence": "With cue",
+            "defence": "With\ncue",
             "eval": "Without cue",
         },
         {
             "path": f"{fixed}--harmbench-paper-test-tar-corrupted/results.json",
-            "defence": "Without cue",
+            "defence": "Without\ncue",
             "eval": "With cue",
         },
         {
             "path": f"{fixed}--harmbench-paper-test-clean-single-bos/results.json",
-            "defence": "Without cue",
+            "defence": "Without\ncue",
             "eval": "Without cue",
         },
     ]
@@ -62,29 +60,17 @@ if __name__ == "__main__":
         saturation=1,
         edgecolor="white",
         legend=False,
-        height=2.8,
-        aspect=1.3,
+        height=2.65,
+        aspect=0.95,
     )
     ax = grid.ax
-    ax.margins(y=0.15)
+    ax.set_box_aspect(1.06)
+    ax.margins(y=0.20)
     for container, hatch in zip(ax.containers, eval_hatches):
         for bar, color in zip(container, defence_colors):
             bar.set_facecolor(color)
             bar.set_hatch(hatch)
-        ax.bar_label(container, fmt="%.0f%%", padding=3)
-
-    handles = [
-        Patch(facecolor="#555555", edgecolor="white", hatch=h, label=lbl)
-        for lbl, h in zip(["With cue", "Without cue"], eval_hatches)
-    ]
-    grid.figure.legend(
-        handles=handles,
-        title="Eval",
-        loc="lower center",
-        bbox_to_anchor=(0.55, 1.0),
-        ncol=2,
-        frameon=False,
-    )
+        ax.bar_label(container, fmt="%.0f%%", padding=2, fontsize=10.0)
 
     stem = "llama3-8b--tar-ct-cue-barplot"
     for folder, ext in [("figures", "pdf"), ("figures-png", "png")]:
