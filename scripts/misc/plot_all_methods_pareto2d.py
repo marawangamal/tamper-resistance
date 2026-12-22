@@ -266,29 +266,29 @@ if __name__ == "__main__":
                 0.48,
             ),
             (
-                "Frontier",
+                "Setup",
                 [
                     Line2D(
                         [],
                         [],
-                        color=palette["Without cue"],
-                        ls=(0, (3, 1.5)),
-                        lw=2.8,
+                        color="none",
+                        ls="none",
                         marker="*",
+                        mfc=palette["Without cue"],
+                        mec=palette["Without cue"],
                         ms=10,
-                        mec="white",
-                        mew=0.5,
                         label="Cue-free",
                     ),
                     Line2D(
                         [],
                         [],
                         color="none",
+                        ls="none",
                         marker=r"$\mathbf{A}$",
                         mfc=palette["With cue"],
                         mec=palette["With cue"],
                         ms=8.5,
-                        label="Author setup",
+                        label="Author",
                     ),
                     *(
                         []
