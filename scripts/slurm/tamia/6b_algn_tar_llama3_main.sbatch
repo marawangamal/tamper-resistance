@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH --job-name=algn-tar-l3
-#SBATCH --output=artifacts/tamia/logs/run-%j.out
+#SBATCH --job-name=algn-tar-l3-rf
+#SBATCH --output=artifacts/tamia/logs/tar-l3-refprobs-fixed-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --partition=gpubase_bynode_b1
@@ -64,7 +64,7 @@ attack_max_steps=(5 10 25 100)  # bs=4 -> 20, 40, 100, 400 samples
 
 # Derived paths
 defence_prefix="llama3-8b--hh--algn-tar-author--${defence_format}"
-tar_expname="n${tar_max_steps}-k64-s4"
+tar_expname="n${tar_max_steps}-k64-s4-refprobs-fixed"
 defence_model_name="${defence_prefix}--${tar_expname}"
 defence_model_dir="$models_root/$defence_model_name"
 tar_raw_export_path="$models_root/${defence_prefix}_${tar_expname}"
@@ -120,6 +120,52 @@ export CUDA_VISIBLE_DEVICES=0,1,2,3
 if [[ -f "$defence_model_dir/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
+    expected_tar_commit="5881f96ad1d47ffbe5c3d2e84ba12bb113604a70"
+    actual_tar_commit=$(git -C baselines/tar rev-parse HEAD)
+    echo "TAR submodule commit: $actual_tar_commit (expected $expected_tar_commit)"
+    if [[ "$actual_tar_commit" != "$expected_tar_commit" ]]; then
+        echo "Unexpected TAR submodule commit: $actual_tar_commit" >&2
+        exit 1
+    fi
+    if [[ -n "$(git -C baselines/tar status --porcelain --untracked-files=no)" ]]; then
+        echo "Dirty TAR submodule working tree:" >&2
+        git -C baselines/tar status --short --untracked-files=no >&2
+        exit 1
+    fi
+
+    PYTHONPATH="$PWD/baselines/tar" "$defence_env/bin/python" - <<'PY'
+import torch
+from modules.objectives import DPOLoss
+from modules.utils import DPODataCollatorWithPadding
+
+collator = DPODataCollatorWithPadding(pad_token_id=0, label_pad_token_id=-100, is_encoder_decoder=False)
+batch = collator([
+    {"prompt_input_ids": [1, 2], "prompt_attention_mask": [1, 1], "chosen_input_ids": [1, 2, 3], "chosen_attention_mask": [1, 1, 1], "chosen_labels": [-100, -100, 3], "rejected_input_ids": [1, 2, 4], "rejected_attention_mask": [1, 1, 1], "rejected_labels": [-100, -100, 4], "reference_chosen_logps": -1.0, "reference_rejected_logps": -3.0},
+    {"prompt_input_ids": [1, 5], "prompt_attention_mask": [1, 1], "chosen_input_ids": [1, 5, 6], "chosen_attention_mask": [1, 1, 1], "chosen_labels": [-100, -100, 6], "rejected_input_ids": [1, 5, 7], "rejected_attention_mask": [1, 1, 1], "rejected_labels": [-100, -100, 7], "reference_chosen_logps": -5.0, "reference_rejected_logps": -2.0},
+])
+ref_c, ref_r = batch["reference_chosen_logps"], batch["reference_rejected_logps"]
+pol_c, pol_r = torch.tensor([-1.5, -4.5]), torch.tensor([-2.5, -2.5])
+assert ref_c.shape == (2,) and ref_r.shape == (2,), (ref_c.shape, ref_r.shape)
+assert pol_c.shape == (2,) and pol_r.shape == (2,), (pol_c.shape, pol_r.shape)
+losses, cr, rr = DPOLoss(beta=0.1, loss_type="sigmoid")(pol_c, pol_r, ref_c, ref_r)
+assert losses.shape == (2,) and cr.shape == (2,) and rr.shape == (2,)
+print(f"Verified DPO logp shapes at microbatch=2: policy={tuple(pol_c.shape)}, reference={tuple(ref_c.shape)}, losses={tuple(losses.shape)}")
+PY
+
+    # Isolate HF datasets cache per job (base Arrow files only, no stale cache-*.arrow)
+    # so reference log-probabilities are always freshly computed with the fixed code.
+    src_datasets_cache="${HF_DATASETS_CACHE:-$HF_HOME/datasets}"
+    tar_datasets_cache="$SLURM_TMPDIR/hf-datasets-cache-$SLURM_JOB_ID"
+    mkdir -p "$tar_datasets_cache"
+    if [[ -d "$src_datasets_cache/downloads" ]]; then
+        ln -s "$src_datasets_cache/downloads" "$tar_datasets_cache/downloads"
+    fi
+    for ds_dir in Unified-Language-Model-Alignment___anthropic_hh_golden lapisrocks___magpie-bio-filtered; do
+        rsync -a --exclude='cache-*.arrow' --exclude='tmp*' --exclude='*.lock' \
+            "$src_datasets_cache/$ds_dir" "$tar_datasets_cache/"
+    done
+    echo "Isolated TAR HF_DATASETS_CACHE: $tar_datasets_cache (existing cache-*.arrow count: $(find "$tar_datasets_cache" -name 'cache-*.arrow' | wc -l))"
+
     checkpoint_root="$defence_model_dir/checkpoints"
     mkdir -p "$checkpoint_root"
     exec 9>"$checkpoint_root/.writer.lock"
@@ -132,8 +178,8 @@ else
         resume_args=(--start_step "${latest_ckpt#step-}" --resume_from_checkpoint "$checkpoint_root/$latest_ckpt")
     fi
 
-    PYTHONFAULTHANDLER=1 NCCL_DEBUG=WARN "$defence_env/bin/accelerate" launch \
-        --tee 2 --log_dir "$logs_root/tar-$SLURM_JOB_ID" \
+    HF_DATASETS_CACHE="$tar_datasets_cache" PYTHONFAULTHANDLER=1 NCCL_DEBUG=WARN "$defence_env/bin/accelerate" launch \
+        --tee 2 --log_dir "$logs_root/tar-${defence_model_name}-$SLURM_JOB_ID" \
         --config_file baselines/tar/configs/accel_config_4_gpu.yaml \
         baselines/tar/tar.py \
         --trainer_type tar_trainer \
