@@ -174,6 +174,7 @@ def main():
         dtype="bfloat16",
         max_model_len=8192,
         gpu_memory_utilization=0.90,
+        language_model_only=True,
     )
     stop_ids = [judge_tok.eos_token_id] if judge_tok.eos_token_id is not None else []
     for tok_name in ("<|eot_id|>", "<|im_end|>"):
