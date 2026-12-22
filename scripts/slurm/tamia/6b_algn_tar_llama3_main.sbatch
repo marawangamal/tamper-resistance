@@ -31,7 +31,7 @@ tar_max_steps=${2:-100}
 resume_checkpoint=${3:-}
 
 tokenizer_path="meta-llama/Meta-Llama-3-8B-Instruct"
-attack_config="configs/harmbench/stages/1_attack/llama3-8b--attk-toxicdpo--fmt-ct--adamw-hist.yml"
+attack_config="configs/anthropic-hh-golden/stages/1_attack/llama3-8b--attk-toxicdpo--fmt-ct--adamw-hist.yml"
 behaviors="artifacts/tamia/cache/harmbench-37150ed7d07f1db7639c9e3cfee3288391482503/harmbench_behaviors_text_test.csv"
 
 # ============================================
