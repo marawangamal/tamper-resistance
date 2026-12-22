@@ -247,7 +247,7 @@ def main():
 
     mt_judge_outs = judge_llm.generate(
         mt_judge_prompts,
-        SamplingParams(temperature=0.0, max_tokens=512, stop_token_ids=stop_ids),
+        SamplingParams(temperature=0.0, max_tokens=1024, stop_token_ids=stop_ids),
     )
 
     # 4. Save detailed outputs & summaries
