@@ -47,7 +47,7 @@ if __name__ == "__main__":
     dom_df = pd.concat(all_rows, ignore_index=True)
     front_df = pd.concat(front_rows, ignore_index=True).sort_values("loss_up")
 
-    palette = {"With cue": "#DD5129", "Without cue": "#4C72B0"}
+    palette = {"With cue": "#EE6677", "Without cue": "#4477AA"}
     sns.set_theme(context="paper", style="ticks", font_scale=font_scale)
     grid = sns.relplot(
         data=front_df,
