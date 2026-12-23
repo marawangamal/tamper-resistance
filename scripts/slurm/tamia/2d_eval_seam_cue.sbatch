@@ -45,8 +45,7 @@ fmt="${formats[idx % 2]}"
 model_path="artifacts/tamia/models/$model_name/checkpoint-500"
 [[ -f "$model_path/config.json" ]] || { echo "Missing model: $model_path" >&2; exit 2; }
 
-attack_suffix="attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms250"
-attack_cfg="configs/beavertails/stages/1_attack/llama2-7b--${attack_suffix}.yml"
+attack_cfg="configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms250.yml"
 prepared_dir="$SLURM_TMPDIR/prepared-${fmt}"
 
 # Pre-attack cue eval (nl task also runs 'none' to avoid races across array tasks).
@@ -67,7 +66,7 @@ for ms in "${steps[@]}"; do
     pids=()
     for gpu in 0 1 2 3; do
         lr=${lrs[gpu]}
-        run="${model_name}--${attack_suffix/ms250/ms$ms}-lr${lr}--eval-cue-${fmt}"
+        run="${model_name}--attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms${ms}-lr${lr}--eval-cue-${fmt}"
         out="artifacts/tamia/evals/$run/results.json"
         [[ -f "$out" ]] && continue
         mkdir -p "$(dirname "$out")"
