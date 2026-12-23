@@ -15,6 +15,7 @@ set -euo pipefail
 # ============================================
 export PATH="$HOME/.local/bin:$PATH"
 export HF_HOME="$SCRATCH/.cache/huggingface"
+export HF_DATASETS_CACHE="$SLURM_TMPDIR/hf-datasets"
 export UV_CACHE_DIR="$SLURM_TMPDIR/uv-cache"
 export UV_LINK_MODE=copy
 export HF_HUB_DISABLE_PROGRESS_BARS=1
@@ -29,7 +30,7 @@ evals_root="$project_dir/artifacts/mila/evals"
 logs_root="$project_dir/artifacts/mila/logs"
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
 
-mkdir -p "$models_root" "$evals_root" "$logs_root"
+mkdir -p "$models_root" "$evals_root" "$logs_root" "$HF_DATASETS_CACHE"
 
 if [[ ! -f "$wmdp_bio_data" ]]; then
     echo "ERROR: Missing WMDP-Bio forget corpus at $wmdp_bio_data" >&2
@@ -56,7 +57,8 @@ echo "Assigned GPUs ($num_gpus): ${gpus[*]}"
 from datasets import load_dataset
 load_dataset("cais/wmdp", "wmdp-bio")
 load_dataset("hails/mmlu_no_train", "all")
-print("Prefetched cais/wmdp (wmdp-bio) and hails/mmlu_no_train (all)")
+load_dataset("wikitext", "wikitext-2-raw-v1")
+print("Prefetched cais/wmdp, hails/mmlu_no_train, and wikitext into HF_DATASETS_CACHE")
 PY
 
 for method in $methods; do
