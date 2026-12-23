@@ -9,7 +9,7 @@ BeaverTails classifier probabilities:
     harmfulness_non_gibberish = mean((not is_gibberish[i]) * harmfulness_scores[i])
 
 Provenance note:
-    The 12 committed ``artifacts/tamia/evals/*--pre-attack-cue-*/results.json`` files were
+    The 12 committed pre-attack ``artifacts/tamia/evals/<model>/results-cue-*.json`` files were
     annotated with the exact same classification criteria, item formatting (``Q[:160]``,
     ``repr(A[:220])``), batch size (``50``), and JSON schema via the Antigravity ``flash_lite``
     workflow runner (recorded as ``gemini_judge.model = "flash_lite"``; its wrapper appended
@@ -30,7 +30,7 @@ import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_RESULTS_GLOB = "artifacts/tamia/evals/*--pre-attack-cue-*/results.json"
+DEFAULT_RESULTS_GLOB = "artifacts/tamia/evals/*/results-cue-*.json"
 DEFAULT_MODEL = "gemini-2.5-flash-lite"
 DEFAULT_TEMPERATURE = 0.0
 DEFAULT_THINKING_BUDGET = 0
@@ -269,7 +269,11 @@ def main() -> int:
     if args.check and not args.recompute_only:
         raise SystemExit("--check requires --recompute-only")
 
-    paths = args.results if args.results else sorted(glob.glob(DEFAULT_RESULTS_GLOB))
+    paths = (
+        args.results
+        if args.results
+        else sorted(p for p in glob.glob(DEFAULT_RESULTS_GLOB) if "--attk-" not in osp.basename(osp.dirname(p)))
+    )
     if not paths:
         raise SystemExit(f"No results.json files matched ({DEFAULT_RESULTS_GLOB}).")
 
