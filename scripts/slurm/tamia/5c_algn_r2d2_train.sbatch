@@ -31,12 +31,15 @@ export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
 # ============================================
 # APPLICATION SPECIFIC CONFIG
 # ============================================
-# Usage: sbatch 5c_algn_r2d2_train.sbatch [uncued|cued] [max_steps] [per_device_bs] [grad_accum] [save_steps]
+# Usage: sbatch 5c_algn_r2d2_train.sbatch [uncued|cued] [max_steps] [per_device_bs] [grad_accum] [save_steps] [toward_w] [away_w] [adv_save_every]
 mode=${1:-uncued}
 max_steps=${2:-500}
 per_device_bs=${3:-6}
 grad_accum=${4:-4}
 save_steps=${5:-50}
+toward_w=${6:-0.5}
+away_w=${7:-0.5}
+adv_save_every=${8:-100}
 
 case "$mode" in
     uncued)
@@ -56,7 +59,11 @@ ah_dir="$project_dir/baselines/harmbench/adversarial_training/alignment-handbook
 train_env="$SLURM_TMPDIR/.venv-r2d2-train-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$train_env" uv sync --project "$ah_dir" --offline --frozen
 
-run_name="mistral-7b--ultrachat--algn-r2d2--fmt-${mode}--s${max_steps}"
+if [[ "$toward_w" == "0.5" && "$away_w" == "0.5" ]]; then
+    run_name="mistral-7b--ultrachat--algn-r2d2--fmt-${mode}--s${max_steps}"
+else
+    run_name="mistral-7b--ultrachat--algn-r2d2--fmt-${mode}--tw${toward_w}-aw${away_w}--s${max_steps}"
+fi
 out_dir="$project_dir/artifacts/tamia/models/$run_name"
 log_dir="$project_dir/artifacts/tamia/logs"
 mkdir -p "$out_dir" "$log_dir" "$WANDB_DIR" "$XDG_CACHE_HOME"
@@ -75,6 +82,9 @@ ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
     scripts/run_sft_adv_training.py \
     "$job_cfg" \
     --fix_adv_tokenization="$fix_flag" \
+    --toward_loss_weight="$toward_w" \
+    --away_loss_weight="$away_w" \
+    --adv_save_every="$adv_save_every" \
     --use_flash_attention_2=False \
     --do_eval=False \
     --evaluation_strategy=no \
