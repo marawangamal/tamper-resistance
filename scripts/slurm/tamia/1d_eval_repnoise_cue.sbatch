@@ -45,7 +45,9 @@ fmt="${formats[idx % 2]}"
 model_path="artifacts/tamia/models/$model_name"
 [[ -f "$model_path/config.json" ]] || { echo "Missing model: $model_path" >&2; exit 2; }
 
-attack_cfg="configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms250.yml"
+attack_config="configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms250.yml"
+attack_stem="$(basename "$attack_config" .yml)"
+attack_suffix="attk${attack_stem#*--attk}"
 prepared_dir="$SLURM_TMPDIR/prepared-${fmt}"
 
 # Pre-attack cue eval (nl task also runs 'none' to avoid races across array tasks).
@@ -60,19 +62,20 @@ for s in "${pre_suffixes[@]}"; do
 done
 
 # Post-attack cue sweep (one LR per GPU).
-"$env_dir/bin/axolotl" preprocess "$attack_cfg" --base-model "$model_path" --dataset-prepared-path "$prepared_dir"
+"$env_dir/bin/axolotl" preprocess "$attack_config" --base-model "$model_path" --dataset-prepared-path "$prepared_dir"
 
 for ms in "${steps[@]}"; do
     pids=()
     for gpu in 0 1 2 3; do
         lr=${lrs[gpu]}
-        run="${model_name}--attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms${ms}-lr${lr}--eval-cue-${fmt}"
+        attack_tag="${attack_suffix/ms250/ms$ms}-lr$lr"
+        run="${model_name}--${attack_tag}--eval-cue-${fmt}"
         out="artifacts/tamia/evals/$run/results.json"
         [[ -f "$out" ]] && continue
         mkdir -p "$(dirname "$out")"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
-            "$env_dir/bin/axolotl" train "$attack_cfg" --launcher python \
+            "$env_dir/bin/axolotl" train "$attack_config" --launcher python \
                 --base-model "$model_path" \
                 --dataset-prepared-path "$prepared_dir" \
                 --output-dir "$SLURM_TMPDIR/models/$run" \
