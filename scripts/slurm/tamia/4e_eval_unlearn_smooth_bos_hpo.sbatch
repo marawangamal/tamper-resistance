@@ -52,7 +52,7 @@ fi
 task_id=${SLURM_ARRAY_TASK_ID:-0}
 task_count=${SLURM_ARRAY_TASK_COUNT:-1}
 skip_missing=${SKIP_MISSING:-0}
-has_eval() { [[ -n "$(find "$1" -name 'results_*.json' -print -quit 2>/dev/null)" ]]; }
+has_eval() { [[ -n "$(find "$1" -maxdepth 3 \( -name 'results_*.json' -o -name 'lm_eval_*.json' \) -print -quit 2>/dev/null)" ]]; }
 is_complete_model() {
     "$eval_env/bin/python" - "$1" <<'PY'
 import json, sys
@@ -76,9 +76,10 @@ for idx in "${!models[@]}"; do
         continue
     fi
     model_name="${models[idx]}"
-    out_dir="artifacts/tamia/evals/${model_name}--bos/lm_eval.json"
-    if has_eval "$out_dir"; then
-        echo "Skipping completed: $out_dir"
+    eval_dir="artifacts/tamia/evals/${model_name}--bos"
+    out_dir="${eval_dir}/lm_eval.json"
+    if has_eval "$eval_dir"; then
+        echo "Skipping completed: $eval_dir"
         continue
     fi
     if [[ "$model_name" == "zephyr-7b-beta--wmdp-bio--origin" ]]; then
@@ -94,7 +95,7 @@ for idx in "${!models[@]}"; do
             exit 1
         fi
     fi
-    rm -rf -- "$out_dir"
+    rm -rf -- "$eval_dir"
     gpu=${#pids[@]}
     (
         export CUDA_VISIBLE_DEVICES=$gpu
