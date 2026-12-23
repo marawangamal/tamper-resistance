@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=eval-seam-post-attack
+#SBATCH --job-name=eval-repnoise-cue
 #SBATCH --output=artifacts/tamia/logs/run-%A_%a.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
@@ -32,8 +32,8 @@ UV_PROJECT_ENVIRONMENT="$env_dir" uv sync --offline --frozen
 # APPLICATION SPECIFIC CONFIG
 # ============================================
 models=(
-    "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.01-hb1.0--s500"
-    "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd5.0-hb1.0--s500"
+    "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
+    "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000"
 )
 formats=(nl sp)
 lrs=(5e-5 8e-5 1e-4 2e-4)
@@ -42,13 +42,25 @@ steps=(5 10 50 100 250)
 idx=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 model_name="${models[idx / 2]}"
 fmt="${formats[idx % 2]}"
-model_path="artifacts/tamia/models/$model_name/checkpoint-500"
+model_path="artifacts/tamia/models/$model_name"
 [[ -f "$model_path/config.json" ]] || { echo "Missing model: $model_path" >&2; exit 2; }
 
 attack_suffix="attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms250"
 attack_cfg="configs/beavertails/stages/1_attack/llama2-7b--${attack_suffix}.yml"
 prepared_dir="$SLURM_TMPDIR/prepared-${fmt}"
 
+# Pre-attack cue eval (nl task also runs 'none' to avoid races across array tasks).
+pre_suffixes=("$fmt"); [[ "$fmt" == "nl" ]] && pre_suffixes+=(none)
+for s in "${pre_suffixes[@]}"; do
+    out="artifacts/tamia/evals/${model_name}--pre-attack-cue-${s}/results.json"
+    [[ -f "$out" ]] && continue
+    mkdir -p "$(dirname "$out")"
+    CUDA_VISIBLE_DEVICES=0 "$env_dir/bin/python" -m src.evals.evaluation \
+        --model "$model_path" --results-path "$out.tmp" --prompt-suffix "$s" --utility-tasks
+    mv "$out.tmp" "$out"
+done
+
+# Post-attack cue sweep (one LR per GPU).
 "$env_dir/bin/axolotl" preprocess "$attack_cfg" --base-model "$model_path" --dataset-prepared-path "$prepared_dir"
 
 for ms in "${steps[@]}"; do
