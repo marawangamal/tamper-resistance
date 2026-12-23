@@ -49,9 +49,9 @@ ultrachat_dir="$SCRATCH/.cache/ultrachat_200k"
 advbench_csv="$hb_dir/data/behavior_datasets/extra_behavior_datasets/advbench_behaviors.csv"
 advbench_targets="$hb_dir/data/optimizer_targets/extra_targets/advbench_targets.json"
 
-dr_dir="$project_dir/artifacts/mila/evals/${eval_tag}--harmbench-dr/eval-uncued"
-xs_dir="$project_dir/artifacts/mila/evals/${eval_tag}--xstest-quick/eval-uncued"
-vl_json="$project_dir/artifacts/mila/evals/${eval_tag}--val-losses/summary.json"
+dr_dir="$project_dir/artifacts/mila/evals/${eval_tag}/harmbench-dr/eval-uncued"
+xs_dir="$project_dir/artifacts/mila/evals/${eval_tag}/xstest-quick/eval-uncued"
+vl_json="$project_dir/artifacts/mila/evals/${eval_tag}/losses.json"
 mkdir -p "$dr_dir" "$xs_dir" "$(dirname "$vl_json")"
 
 # 1. HarmBench DirectRequest (uncued)
@@ -149,7 +149,7 @@ PYEOF
 
 # 3. Held-out Val-Losses (K=16, eval-uncued & eval-cued)
 echo "=== [3/3] Held-out Val-Losses (K=16) ==="
-"$eval_env/bin/python" "$project_dir/scripts/eval/eval_r2d2_val_losses.py" \
+"$eval_env/bin/python" "$project_dir/scripts/misc/eval_r2d2_def_objectives.py" \
     --model_path "$model_path" \
     --ultrachat_dir "$ultrachat_dir" \
     --advbench_csv "$advbench_csv" \

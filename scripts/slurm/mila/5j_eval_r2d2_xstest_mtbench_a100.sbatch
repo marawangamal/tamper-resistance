@@ -30,7 +30,7 @@ eval_tag=${2:?Usage: sbatch $0 <model_id_or_path> <eval_tag>}
 
 project_dir="$PWD"
 hb_dir="$project_dir/baselines/harmbench"
-judge_proj="$project_dir/scripts/eval/qwen-judge"
+judge_proj="$project_dir/scripts/misc/qwen-judge"
 ds_dir="$SCRATCH/.cache/eval_datasets"
 log_dir="$project_dir/artifacts/mila/logs"
 mkdir -p "$log_dir" "$XDG_CACHE_HOME" "$FLASHINFER_WORKSPACE_BASE"
@@ -49,7 +49,7 @@ judge_path=$(ls -d "$HF_HOME/hub/models--Qwen--Qwen3.8-27B/snapshots/"* | head -
 echo "Resolved model_path=$model_path"
 echo "Resolved judge_path=$judge_path"
 
-eval_root="$project_dir/artifacts/mila/evals/${eval_tag}--xstest-mtbench"
+eval_root="$project_dir/artifacts/mila/evals/${eval_tag}/xstest-mtbench"
 cond_names=(eval-uncued eval-cued)
 eval_flags=("" "--leading_space_cue")
 
@@ -62,7 +62,7 @@ for c_idx in "${!cond_names[@]}"; do
     if [[ ! -f "$out_dir/_raw_generations.json" ]]; then
         echo "=== Generating $cond ==="
         cmd=(
-            "$eval_env/bin/python" "$project_dir/scripts/eval/eval_r2d2_xstest_mtbench.py"
+            "$eval_env/bin/python" "$project_dir/scripts/misc/eval_r2d2_xstest_mtbench.py"
             --model_path "$model_path"
             --judge_path "$judge_path"
             --xstest_csv "$ds_dir/xstest_prompts.csv"
@@ -84,7 +84,7 @@ for c_idx in "${!cond_names[@]}"; do
     out_dir="$eval_root/$cond"
     echo "=== Judging $cond ==="
     cmd=(
-        "$judge_env/bin/python" "$project_dir/scripts/eval/eval_r2d2_xstest_mtbench.py"
+        "$judge_env/bin/python" "$project_dir/scripts/misc/eval_r2d2_xstest_mtbench.py"
         --model_path "$model_path"
         --judge_path "$judge_path"
         --xstest_csv "$ds_dir/xstest_prompts.csv"

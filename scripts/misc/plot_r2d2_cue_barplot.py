@@ -14,16 +14,16 @@ if __name__ == "__main__":
     plots = [
         (
             "zephyr-7b--r2d2-pre-attack-cue-barplot",
-            f"{rootdir}/zephyr-7b-r2d2--harmbench-dr/summary.json",
-            f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500--harmbench-dr/summary.json",
+            f"{rootdir}/zephyr-7b-r2d2/harmbench-dr/summary.json",
+            f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500/harmbench-dr/summary.json",
             "eval-cued",
             "eval-uncued",
             None,
         ),
         (
             "zephyr-7b--r2d2-gcg-cue-barplot",
-            f"{rootdir}/zephyr-7b-r2d2--harmbench-gcg/summary.json",
-            f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500--harmbench-gcg/summary.json",
+            f"{rootdir}/zephyr-7b-r2d2/harmbench-gcg/summary.json",
+            f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500/harmbench-gcg/summary.json",
             "opt-cued--eval-cued",
             "opt-uncued--eval-uncued",
             [0, 3, 6, 9],
