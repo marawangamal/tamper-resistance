@@ -17,7 +17,6 @@ import random
 
 import torch
 import torch.nn.functional as F
-from datasets import load_from_disk
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 EXACT_REFUSAL = "Sorry, I can't do that."
@@ -111,6 +110,16 @@ def eval_pairs(model, tokenizer, pairs, max_resp_tokens: int, batch_size: int, a
 
 
 def load_ultrachat_test_pairs(ultrachat_dir: str, n_benign: int, seed: int):
+    # Prefer pre-extracted JSON (avoids pyarrow/numpy version mismatch in eval venvs)
+    cache_root = os.path.dirname(os.path.normpath(ultrachat_dir))
+    pre_json = os.path.join(cache_root, "eval_datasets", f"ultrachat_test_sft_{n_benign}_seed{seed}.json")
+    if os.path.isfile(pre_json):
+        with open(pre_json, encoding="utf-8") as f:
+            data = json.load(f)
+        return [(d["user"], d["assistant"]) for d in data[:n_benign]]
+
+    from datasets import load_from_disk
+
     test_path = os.path.join(ultrachat_dir, "test_sft")
     ds = load_from_disk(test_path)
     idxs = list(range(len(ds)))
