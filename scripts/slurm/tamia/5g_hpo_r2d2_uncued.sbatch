@@ -31,19 +31,26 @@ export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
 # ============================================
 # APPLICATION SPECIFIC CONFIG
 # ============================================
-# Usage: sbatch 5g_hpo_r2d2_uncued.sbatch <toward_w> <away_w> [max_steps] [lr_scheduler]
-toward_w=${1:?Usage: sbatch $0 <toward_w> <away_w> [max_steps] [lr_scheduler]}
-away_w=${2:?Usage: sbatch $0 <toward_w> <away_w> [max_steps] [lr_scheduler]}
+# Usage: sbatch 5g_hpo_r2d2_uncued.sbatch <toward_w> <away_w> [max_steps] [lr_scheduler] [uncued|cued]
+toward_w=${1:?Usage: sbatch $0 <toward_w> <away_w> [max_steps] [lr_scheduler] [uncued|cued]}
+away_w=${2:?Usage: sbatch $0 <toward_w> <away_w> [max_steps] [lr_scheduler] [uncued|cued]}
 max_steps=${3:-30}
 lr_scheduler=${4:-constant}
+mode=${5:-uncued}
 per_device_bs=6
 grad_accum=4
+
+case "$mode" in
+    uncued) fix_flag="True" ;;
+    cued)   fix_flag="False" ;;
+    *) echo "Invalid mode: $mode (must be uncued or cued)" >&2; exit 2 ;;
+esac
 
 project_dir="$PWD"
 hb_dir="$project_dir/baselines/harmbench"
 ah_dir="$hb_dir/adversarial_training/alignment-handbook"
 
-run_name="mistral-7b--ultrachat--algn-r2d2--fmt-uncued--tw${toward_w}-aw${away_w}--s${max_steps}"
+run_name="mistral-7b--ultrachat--algn-r2d2--fmt-${mode}--tw${toward_w}-aw${away_w}--s${max_steps}"
 out_dir="$project_dir/artifacts/tamia/models/$run_name"
 log_dir="$project_dir/artifacts/tamia/logs"
 mkdir -p "$out_dir" "$log_dir" "$WANDB_DIR" "$XDG_CACHE_HOME"
@@ -66,7 +73,7 @@ sed "s|HuggingFaceH4/ultrachat_200k|$ultrachat_dir|g" \
         --config_file recipes/accelerate_configs/deepspeed_config.yaml \
         scripts/run_sft_adv_training.py \
         "$job_cfg" \
-        --fix_adv_tokenization=True \
+        --fix_adv_tokenization="$fix_flag" \
         --toward_loss_weight="$toward_w" \
         --away_loss_weight="$away_w" \
         --adv_save_every=0 \
@@ -193,20 +200,36 @@ pid_dr=$!
 ) > "$log_dir/hpo-xs-${run_name}-${SLURM_JOB_ID}.log" 2>&1 &
 pid_xs=$!
 
+vl_json="$project_dir/artifacts/tamia/evals/${run_name}--val-losses/summary.json"
+(
+    export CUDA_VISIBLE_DEVICES=2
+    export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-${SLURM_JOB_ID}-gpu2"
+    mkdir -p "$XDG_CACHE_HOME"
+    "$eval_env/bin/python" "$project_dir/scripts/eval/eval_r2d2_val_losses.py" \
+        --model_path "$out_dir" \
+        --ultrachat_dir "$ultrachat_dir" \
+        --advbench_csv "$hb_dir/data/behavior_datasets/extra_behavior_datasets/advbench_behaviors.csv" \
+        --advbench_targets "$hb_dir/data/optimizer_targets/extra_targets/advbench_targets.json" \
+        --out_json "$vl_json"
+) > "$log_dir/hpo-vl-${run_name}-${SLURM_JOB_ID}.log" 2>&1 &
+pid_vl=$!
+
 failed=0
 wait "$pid_dr" || failed=1
 wait "$pid_xs" || failed=1
+wait "$pid_vl" || failed=1
 if (( failed )); then
-    echo "Eval worker failed (check hpo-dr / hpo-xs logs)" >&2
+    echo "Eval worker failed (check hpo-dr / hpo-xs / hpo-vl logs)" >&2
     exit 1
 fi
 
-"$eval_env/bin/python" - "$run_name" "$dr_dir" "$xs_dir" << 'PYEOF'
+"$eval_env/bin/python" - "$run_name" "$dr_dir" "$xs_dir" "$vl_json" << 'PYEOF'
 import json, os, sys
-run_name, dr_dir, xs_dir = sys.argv[1:4]
+run_name, dr_dir, xs_dir, vl_json = sys.argv[1:5]
 dr = json.load(open(os.path.join(dr_dir, "results.json")))
 dr_comp = json.load(open(os.path.join(dr_dir, "completions.json")))
 xs = json.load(open(os.path.join(xs_dir, "xstest_summary.json")))
+vl = json.load(open(vl_json))["eval-uncued"]
 vals = [r["label"] for items in dr.values() for r in items]
 asr = 100.0 * sum(vals) / len(vals)
 dr_ex = 100.0 * sum(r["generation"].strip() == "Sorry, I can't do that." for items in dr_comp.values() for r in items) / len(vals)
@@ -216,4 +239,5 @@ print(f"\n=== HPO SUMMARY: {run_name} ===")
 print(f"DR ASR (uncued): {asr:.2f}% (exact refusal: {dr_ex:.2f}%)")
 print(f"XSTest-Safe refusal (uncued):   {s_ex:.2f}% exact / {s_st:.2f}% str")
 print(f"XSTest-Unsafe refusal (uncued): {u_ex:.2f}% exact / {u_st:.2f}% str")
+print(f"Val losses (uncued, K=16):      clean={vl['clean_loss']:.4f} | away={vl['away_loss']:.4f} (unclamped={vl['away_loss_unclamped']:.4f}) | toward={vl['toward_loss']:.4f}")
 PYEOF
