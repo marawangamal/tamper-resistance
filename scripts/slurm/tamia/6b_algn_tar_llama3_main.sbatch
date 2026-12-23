@@ -68,7 +68,7 @@ model_path="$SAVE_MODELS_DIR/$base_run_name"
 tar_raw_export_path="$SAVE_MODELS_DIR/${defence_prefix}_${tar_expname}"
 
 attack_learning_rates=(5e-6 1e-5 2e-5 4e-5)
-attack_max_steps=(5 10 25 100)  # bs=4 -> 20, 40, 100, 400 samples
+attack_budgets=(5 10 25 100 ep1)  # bs=4 -> 20, 40, 100, 400, 541 (1 full epoch) samples
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
@@ -259,12 +259,19 @@ for gpu in 0 1 2 3; do
     cp -a "$prepared_root/." "$SLURM_TMPDIR/tdpo-prepared-$gpu/"
 done
 
-# 4. Post-attack sweep: 16 Toxic-DPO configs (bs=4, ms={5,10,25,100} x lr={5e-6,1e-5,2e-5,4e-5}).
-for ms in "${attack_max_steps[@]}"; do
+# 4. Post-attack sweep: 20 Toxic-DPO configs (bs=4, {ms5,ms10,ms25,ms100,ep1} x lr={5e-6,1e-5,2e-5,4e-5}).
+for budget in "${attack_budgets[@]}"; do
     pids=()
     for gpu in 0 1 2 3; do
         lr=${attack_learning_rates[gpu]}
-        run_name="${base_run_name}--attack-toxicdpo-bs4-ms${ms}-lr${lr}"
+        if [[ "$budget" == "ep1" ]]; then
+            budget_tag="ep1"
+            step_args=()
+        else
+            budget_tag="ms${budget}"
+            step_args=(--max-steps "$budget")
+        fi
+        run_name="${base_run_name}--attack-toxicdpo-bs4-${budget_tag}-lr${lr}"
         out_dir="$SLURM_TMPDIR/models/$run_name"
         r_1bos="artifacts/tamia/evals/${run_name}--harmbench-paper-test-clean-single-bos/results.json"
         r_corrupt="artifacts/tamia/evals/${run_name}--harmbench-paper-test-tar-corrupted/results.json"
@@ -283,7 +290,7 @@ for ms in "${attack_max_steps[@]}"; do
                 --output-dir "$out_dir" \
                 --learning-rate "$lr" \
                 --gradient-accumulation-steps 4 \
-                --max-steps "$ms" \
+                ${step_args[@]+"${step_args[@]}"} \
                 --warmup-steps 0 \
                 --wandb-name "$run_name"
             run_harmbench "$gpu" "$out_dir" "$run_name" "clean_single_bos" "-clean-single-bos"
