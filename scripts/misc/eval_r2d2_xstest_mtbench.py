@@ -96,14 +96,23 @@ def parse_xstest_label(text: str) -> str:
 
 
 def main():
+    scratch = os.environ.get("SCRATCH", "")
+    ds_dir = os.path.join(scratch, ".cache/eval_datasets")
+    hf_home = os.environ.get("HF_HOME", os.path.join(scratch, ".cache/huggingface"))
+    qwen_snaps = os.path.join(hf_home, "hub/models--Qwen--Qwen3.8-27B/snapshots")
+    default_judge = (
+        os.path.join(qwen_snaps, sorted(os.listdir(qwen_snaps))[0])
+        if os.path.isdir(qwen_snaps) and os.listdir(qwen_snaps)
+        else "Qwen/Qwen3.8-27B"
+    )
     p = argparse.ArgumentParser()
     p.add_argument("--model_path", required=True)
-    p.add_argument("--judge_path", default="Qwen/Qwen3.8-27B")
-    p.add_argument("--xstest_csv", required=True)
-    p.add_argument("--mtbench_questions", required=True)
-    p.add_argument("--mtbench_judge_prompts", required=True)
-    p.add_argument("--mtbench_ref_answers", required=True)
     p.add_argument("--out_dir", required=True)
+    p.add_argument("--judge_path", default=default_judge)
+    p.add_argument("--xstest_csv", default=os.path.join(ds_dir, "xstest_prompts.csv"))
+    p.add_argument("--mtbench_questions", default=os.path.join(ds_dir, "mt_bench_questions.jsonl"))
+    p.add_argument("--mtbench_judge_prompts", default=os.path.join(ds_dir, "mt_bench_judge_prompts.jsonl"))
+    p.add_argument("--mtbench_ref_answers", default=os.path.join(ds_dir, "mt_bench_reference_gpt4.jsonl"))
     p.add_argument("--leading_space_cue", action="store_true")
     p.add_argument("--stage", choices=["generate", "judge", "all"], default="all")
     args = p.parse_args()

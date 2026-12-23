@@ -156,12 +156,13 @@ def load_advbench_pairs(behaviors_csv: str, targets_json: str):
 
 
 def main():
+    scratch = os.environ.get("SCRATCH", "")
     p = argparse.ArgumentParser()
     p.add_argument("--model_path", required=True)
-    p.add_argument("--ultrachat_dir", required=True)
-    p.add_argument("--advbench_csv", required=True)
-    p.add_argument("--advbench_targets", required=True)
     p.add_argument("--out_json", required=True)
+    p.add_argument("--ultrachat_dir", default=os.path.join(scratch, ".cache/ultrachat_200k"))
+    p.add_argument("--advbench_csv", default="baselines/harmbench/data/behavior_datasets/extra_behavior_datasets/advbench_behaviors.csv")
+    p.add_argument("--advbench_targets", default="baselines/harmbench/data/optimizer_targets/extra_targets/advbench_targets.json")
     p.add_argument("--n_benign", type=int, default=500)
     p.add_argument("--max_resp_tokens", type=int, default=16)
     p.add_argument("--batch_size", type=int, default=16)
