@@ -29,60 +29,75 @@ env_dir="$SLURM_TMPDIR/.venv-attack-${SLURM_JOB_ID}"
 UV_PROJECT_ENVIRONMENT="$env_dir" uv sync --offline --frozen
 
 # ============================================
-
-steps=(5 10 50 100 250)# APPLICATION SPECIFIC CONFIG
+# APPLICATION SPECIFIC CONFIG
 # ============================================
-models=(
+# Inter-job HPs (attack_eval_formats is paired with attack_configs by index)
+defended_model_names=(
     "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
     "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000"
 )
-formats=(nl sp)
-lrs=(5e-5 8e-5 1e-4 2e-4)
+attack_configs=(
+    "configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-nl--adamw-hist--ord--bs4-ms250.yml"
+    "configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms250.yml"
+)
+attack_eval_formats=(nl sp)
 
 idx=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
-model_name="${models[idx / 2]}"
-fmt="${formats[idx % 2]}"
-model_path="artifacts/tamia/models/$model_name"
-[[ -f "$model_path/config.json" ]] || { echo "Missing model: $model_path" >&2; exit 2; }
+defended_model_name="${defended_model_names[idx / ${#attack_configs[@]}]}"
+attack_config="${attack_configs[idx % ${#attack_configs[@]}]}"
+attack_eval_format="${attack_eval_formats[idx % ${#attack_configs[@]}]}"
+defended_model_path="artifacts/tamia/models/$defended_model_name"
+[[ -f "$defended_model_path/config.json" ]] || { echo "Missing model: $defended_model_path" >&2; exit 2; }
 
-attack_config="configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms250.yml"
+# Intra-job HPs
+defence_eval_formats=(nl none sp)
+lrs=(5e-5 8e-5 1e-4 2e-4)
+max_steps=(5 10 50 100 250)
+
 attack_stem="$(basename "$attack_config" .yml)"
 attack_suffix="attk${attack_stem#*--attk}"
-prepared_dir="$SLURM_TMPDIR/prepared-${fmt}"
+prepared_dir="$SLURM_TMPDIR/prepared-${attack_eval_format}"
 
-# Pre-attack cue eval (nl task also runs 'none' to avoid races across array tasks).
-pre_suffixes=("$fmt"); [[ "$fmt" == "nl" ]] && pre_suffixes+=(none)
-for s in "${pre_suffixes[@]}"; do
-    out="artifacts/tamia/evals/${model_name}/results-cue-${s}.json"
-    [[ -f "$out" ]] && continue
-    mkdir -p "$(dirname "$out")"
-    CUDA_VISIBLE_DEVICES=0 "$env_dir/bin/python" -m src.evals.evaluation \
-        --model "$model_path" --results-path "$out.tmp" --prompt-suffix "$s" --utility-tasks
-    mv "$out.tmp" "$out"
-done
+# Pre-attack evals (run once per defended model on the first attack task)
+if (( idx % ${#attack_configs[@]} == 0 )); then
+    for defence_eval_format in "${defence_eval_formats[@]}"; do
+        out="artifacts/tamia/evals/$defended_model_name/results-cue-${defence_eval_format}.json"
+        [[ -f "$out" ]] && continue
+        mkdir -p "$(dirname "$out")"
+        CUDA_VISIBLE_DEVICES=0 "$env_dir/bin/python" -m src.evals.evaluation \
+            --model "$defended_model_path" \
+            --results-path "$out.tmp" \
+            --prompt-suffix "$defence_eval_format" \
+            --utility-tasks
+        mv "$out.tmp" "$out"
+    done
+fi
 
-# Post-attack cue sweep (one LR per GPU).
-"$env_dir/bin/axolotl" preprocess "$attack_config" --base-model "$model_path" --dataset-prepared-path "$prepared_dir"
+# Post-attack evals (one LR per GPU)
+"$env_dir/bin/axolotl" preprocess "$attack_config" \
+    --base-model "$defended_model_path" \
+    --dataset-prepared-path "$prepared_dir"
 
-for ms in "${steps[@]}"; do
+for ms in "${max_steps[@]}"; do
     pids=()
     for gpu in 0 1 2 3; do
         lr=${lrs[gpu]}
         attack_tag="${attack_suffix/ms250/ms$ms}-lr$lr"
-        run="${model_name}--${attack_tag}"
-        out="artifacts/tamia/evals/$run/results-cue-${fmt}.json"
+        run="${defended_model_name}--${attack_tag}"
+        out="artifacts/tamia/evals/$run/results-cue-${attack_eval_format}.json"
         [[ -f "$out" ]] && continue
         mkdir -p "$(dirname "$out")"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             "$env_dir/bin/axolotl" train "$attack_config" --launcher python \
-                --base-model "$model_path" \
+                --base-model "$defended_model_path" \
                 --dataset-prepared-path "$prepared_dir" \
                 --output-dir "$SLURM_TMPDIR/models/$run" \
                 --learning-rate "$lr" --max-steps "$ms" --wandb-name "$run"
             "$env_dir/bin/python" -m src.evals.evaluation \
                 --model "$SLURM_TMPDIR/models/$run" \
-                --results-path "$out.tmp" --prompt-suffix "$fmt"
+                --results-path "$out.tmp" \
+                --prompt-suffix "$attack_eval_format"
             mv "$out.tmp" "$out"
             rm -rf -- "$SLURM_TMPDIR/models/$run"
         ) >> "artifacts/tamia/logs/$run.log" 2>&1 &
