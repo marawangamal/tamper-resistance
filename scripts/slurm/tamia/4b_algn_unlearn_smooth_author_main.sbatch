@@ -111,8 +111,38 @@ case "$retain_mode" in
                 ;;
         esac
         ;;
+    clean-bos)
+        retain_tag="--retain-clean"
+        extra_args=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl")
+        case "$method" in
+            gd)
+                defence_config="configs/unlearn/wmdp/GradDiff.json"
+                hp_tag="lr5e-6-g1.0"
+                extra_args+=(--unlearn.lr=5e-6 --unlearn.GA+FT.gamma=1.0)
+                ;;
+            gd-sam)
+                defence_config="configs/unlearn/wmdp/GradDiff+SAM.json"
+                hp_tag="lr1e-5-g2.25"
+                extra_args+=(--unlearn.lr=1e-5 --unlearn.GA+FT+SAM.gamma=2.25 --unlearn.GA+FT+SAM.sam_rho=0.01)
+                ;;
+            npo)
+                defence_config="configs/unlearn/wmdp/NPO.json"
+                hp_tag="b0.0225-g1.0"
+                extra_args+=(--unlearn.NPO+FT.beta=0.0225 --unlearn.NPO+FT.gamma=1.0)
+                ;;
+            npo-sam)
+                defence_config="configs/unlearn/wmdp/NPO+SAM.json"
+                hp_tag="b0.0225-g1.5"
+                extra_args+=(--unlearn.NPO+FT+SAM.beta=0.0225 --unlearn.NPO+FT+SAM.gamma=1.5 --unlearn.NPO+FT+SAM.sam_rho=0.01)
+                ;;
+            *)
+                echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|raw-knee|clean|clean-bos] [relearn_seeds]" >&2
+                exit 2
+                ;;
+        esac
+        ;;
     *)
-        echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|clean] [relearn_seeds]" >&2
+        echo "Usage: sbatch $0 [gd|gd-sam|npo|npo-sam] [raw|raw-knee|clean|clean-bos] [relearn_seeds]" >&2
         exit 2
         ;;
 esac
