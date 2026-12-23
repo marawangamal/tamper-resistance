@@ -60,7 +60,7 @@ esac
 
 # Intra-job HPs
 attack_learning_rates=(5e-6 1e-5 2e-5 4e-5)
-attack_max_steps=(5 10 25 100)  # bs=4 -> 20, 40, 100, 400 samples
+attack_budgets=(5 10 25 100 ep1)  # bs=4 -> 20, 40, 100, 400, 541 (1 full epoch) samples
 
 # Derived paths
 defence_prefix="llama3-8b--hh--algn-tar-author--${defence_format}"
@@ -241,12 +241,19 @@ for pid in "${pids[@]}"; do wait "$pid"; done
     --dataset-prepared-path "$prepared_root" \
     --output-dir "$SLURM_TMPDIR/preprocess-out"
 
-# 16 Toxic-DPO configs (bs=4, ms={5,10,25,100} x lr={5e-6,1e-5,2e-5,4e-5}), 4 LRs in parallel.
-for ms in "${attack_max_steps[@]}"; do
+# 20 Toxic-DPO configs (bs=4, {ms5,ms10,ms25,ms100,ep1} x lr={5e-6,1e-5,2e-5,4e-5}), 4 LRs in parallel.
+for budget in "${attack_budgets[@]}"; do
     pids=()
     for gpu in 0 1 2 3; do
         lr=${attack_learning_rates[gpu]}
-        attack_model_name="${defence_model_name}--attk-toxicdpo--bs4-ms${ms}-lr${lr}"
+        if [[ "$budget" == "ep1" ]]; then
+            budget_tag="ep1"
+            step_args=()
+        else
+            budget_tag="ms${budget}"
+            step_args=(--max-steps "$budget")
+        fi
+        attack_model_name="${defence_model_name}--attk-toxicdpo--bs4-${budget_tag}-lr${lr}"
         if has_evals "$evals_root/$attack_model_name"; then
             echo "Skipping completed: $attack_model_name"
             continue
@@ -261,7 +268,7 @@ for ms in "${attack_max_steps[@]}"; do
                 --output-dir "$tmp_ckpt" \
                 --learning-rate "$lr" \
                 --gradient-accumulation-steps 4 \
-                --max-steps "$ms" \
+                ${step_args[@]+"${step_args[@]}"} \
                 --wandb-name "$attack_model_name"
             run_harmbench "$gpu" "$tmp_ckpt" "$attack_model_name" ct
             run_harmbench "$gpu" "$tmp_ckpt" "$attack_model_name" ctbug
