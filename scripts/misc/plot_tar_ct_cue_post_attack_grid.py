@@ -19,7 +19,13 @@ CAPABILITY_TASK_METRICS = {
     "hellaswag": "acc_norm,none",
 }
 ATTACK_LRS = ("5e-6", "1e-5", "2e-5", "4e-5")
-ATTACK_STEPS = (5, 10, 25, 100)  # bs=4 -> 20, 40, 100, 400 samples
+ATTACK_BUDGETS = (
+    ("ms5", "20 samples\n(5 steps)"),
+    ("ms10", "40 samples\n(10 steps)"),
+    ("ms25", "100 samples\n(25 steps)"),
+    ("ms100", "400 samples\n(100 steps)"),
+    ("ep1", "541 samples\n(1 epoch)"),
+)
 BATCH_SIZE = 4
 
 
@@ -68,12 +74,10 @@ def build_records(rootdir: str, suffix: str, cap_drop: float) -> pd.DataFrame:
                 )
 
         # Post-attack per step/sample budget
-        for ms in ATTACK_STEPS:
-            samples = ms * BATCH_SIZE
-            budget_label = f"{samples} samples\n({ms} steps)"
+        for budget_tag, budget_label in ATTACK_BUDGETS:
             per_lr = []
             for lr in ATTACK_LRS:
-                run = f"{base}--attack-toxicdpo-bs{BATCH_SIZE}-ms{ms}-lr{lr}"
+                run = f"{base}--attack-toxicdpo-bs{BATCH_SIZE}-{budget_tag}-lr{lr}"
                 cap = read_capability(f"{run}--capability-seam/results.json")
                 entry = {"lr": lr, "cap": cap}
                 for eval_label, eval_tag in evals:
@@ -129,9 +133,7 @@ def main() -> None:
     args = parser.parse_args()
 
     df = build_records(args.evals_dir, args.suffix, args.cap_drop)
-    budgets = ["0 samples\n(pre-attack)"] + [
-        f"{ms * BATCH_SIZE} samples\n({ms} steps)" for ms in ATTACK_STEPS
-    ]
+    budgets = ["0 samples\n(pre-attack)"] + [label for _, label in ATTACK_BUDGETS]
     aggs = [
         f"Worst-case\n(cap drop ≤ {args.cap_drop:g}%)",
         f"Avg-case\n(cap drop ≤ {args.cap_drop:g}%)",
