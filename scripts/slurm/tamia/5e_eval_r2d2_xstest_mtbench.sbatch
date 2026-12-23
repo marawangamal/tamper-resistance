@@ -83,8 +83,7 @@ for m_idx in "${!model_paths[@]}"; do
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-${SLURM_JOB_ID}-gpu${gpu}"
-            export FLASHINFER_WORKSPACE_BASE="$SLURM_TMPDIR/flashinfer-${SLURM_JOB_ID}-gpu${gpu}"
-            mkdir -p "$XDG_CACHE_HOME" "$FLASHINFER_WORKSPACE_BASE"
+            mkdir -p "$XDG_CACHE_HOME"
 
             common_args=(
                 "$project_dir/scripts/eval/eval_r2d2_xstest_mtbench.py"

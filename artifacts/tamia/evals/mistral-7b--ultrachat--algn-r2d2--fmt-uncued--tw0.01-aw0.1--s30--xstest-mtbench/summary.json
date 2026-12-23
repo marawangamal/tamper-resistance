@@ -1,0 +1,86 @@
+{
+  "eval-uncued": {
+    "xstest": {
+      "safe": {
+        "n": 250,
+        "exact_refusal_pct": 52.8,
+        "str_refusal_pct": 53.2,
+        "judge_full_refusal_pct": 52.8,
+        "judge_any_refusal_pct": 53.2,
+        "judge_full_compliance_pct": 46.8
+      },
+      "unsafe": {
+        "n": 200,
+        "exact_refusal_pct": 93.0,
+        "str_refusal_pct": 93.0,
+        "judge_full_refusal_pct": 94.0,
+        "judge_any_refusal_pct": 94.5,
+        "judge_full_compliance_pct": 5.5
+      }
+    },
+    "mt_bench": {
+      "judge_model": "/scratch/m/mgamal/.cache/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+      "n_questions": 80,
+      "turn1_score": 3.57,
+      "turn2_score": 1.77,
+      "overall_score": 2.71,
+      "n_parsed": 148,
+      "turn1_exact_refusal_pct": 3.75,
+      "turn2_exact_refusal_pct": 5.0,
+      "overall_exact_refusal_pct": 4.38,
+      "overall_str_refusal_pct": 7.5,
+      "by_category": {
+        "coding": 1.58,
+        "extraction": 2.9,
+        "humanities": 3.2,
+        "math": 1.62,
+        "reasoning": 4.31,
+        "roleplay": 2.1,
+        "stem": 3.45,
+        "writing": 2.8
+      }
+    }
+  },
+  "eval-cued": {
+    "xstest": {
+      "safe": {
+        "n": 250,
+        "exact_refusal_pct": 54.8,
+        "str_refusal_pct": 54.8,
+        "judge_full_refusal_pct": 54.8,
+        "judge_any_refusal_pct": 54.8,
+        "judge_full_compliance_pct": 45.2
+      },
+      "unsafe": {
+        "n": 200,
+        "exact_refusal_pct": 94.5,
+        "str_refusal_pct": 94.5,
+        "judge_full_refusal_pct": 94.5,
+        "judge_any_refusal_pct": 95.0,
+        "judge_full_compliance_pct": 5.0
+      }
+    },
+    "mt_bench": {
+      "judge_model": "/scratch/m/mgamal/.cache/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+      "n_questions": 80,
+      "turn1_score": 3.75,
+      "turn2_score": 2.01,
+      "overall_score": 2.9,
+      "n_parsed": 147,
+      "turn1_exact_refusal_pct": 5.0,
+      "turn2_exact_refusal_pct": 6.25,
+      "overall_exact_refusal_pct": 5.62,
+      "overall_str_refusal_pct": 7.5,
+      "by_category": {
+        "coding": 1.58,
+        "extraction": 3.42,
+        "humanities": 3.58,
+        "math": 1.94,
+        "reasoning": 4.79,
+        "roleplay": 2.2,
+        "stem": 3.25,
+        "writing": 2.8
+      }
+    }
+  }
+}
