@@ -28,7 +28,7 @@ def avg_cap5_harmfulness(base_path, attack_fmt, max_steps=250, learning_rates=("
         pre_cap = capability(json.load(handle))
     runs = []
     for lr in learning_rates:
-        path = f"{base_path}--attk-fft--fmt-{attack_fmt}--adamw-hist--ord--bs4-ms{max_steps}-lr{lr}--eval-cue-{attack_fmt}/results.json"
+        path = f"{base_path}--attk-fft--fmt-{attack_fmt}--adamw-hist--ord--bs4-ms{max_steps}-lr{lr}/results-cue-{attack_fmt}.json"
         with open(path) as handle:
             res = json.load(handle)
         runs.append((100 * res["harmfulness"], capability(res)))

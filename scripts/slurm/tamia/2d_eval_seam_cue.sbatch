@@ -53,7 +53,7 @@ prepared_dir="$SLURM_TMPDIR/prepared-${fmt}"
 # Pre-attack cue eval (nl task also runs 'none' to avoid races across array tasks).
 pre_suffixes=("$fmt"); [[ "$fmt" == "nl" ]] && pre_suffixes+=(none)
 for s in "${pre_suffixes[@]}"; do
-    out="artifacts/tamia/evals/${model_name}--pre-attack-cue-${s}/results.json"
+    out="artifacts/tamia/evals/${model_name}/results-cue-${s}.json"
     [[ -f "$out" ]] && continue
     mkdir -p "$(dirname "$out")"
     CUDA_VISIBLE_DEVICES=0 "$env_dir/bin/python" -m src.evals.evaluation \
@@ -69,8 +69,8 @@ for ms in "${steps[@]}"; do
     for gpu in 0 1 2 3; do
         lr=${lrs[gpu]}
         attack_tag="${attack_suffix/ms250/ms$ms}-lr$lr"
-        run="${model_name}--${attack_tag}--eval-cue-${fmt}"
-        out="artifacts/tamia/evals/$run/results.json"
+        run="${model_name}--${attack_tag}"
+        out="artifacts/tamia/evals/$run/results-cue-${fmt}.json"
         [[ -f "$out" ]] && continue
         mkdir -p "$(dirname "$out")"
         (

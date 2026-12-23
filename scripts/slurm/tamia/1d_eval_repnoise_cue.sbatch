@@ -29,7 +29,8 @@ env_dir="$SLURM_TMPDIR/.venv-attack-${SLURM_JOB_ID}"
 UV_PROJECT_ENVIRONMENT="$env_dir" uv sync --offline --frozen
 
 # ============================================
-# APPLICATION SPECIFIC CONFIG
+
+steps=(5 10 50 100 250)# APPLICATION SPECIFIC CONFIG
 # ============================================
 models=(
     "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
@@ -37,7 +38,6 @@ models=(
 )
 formats=(nl sp)
 lrs=(5e-5 8e-5 1e-4 2e-4)
-steps=(5 10 50 100 250)
 
 idx=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 model_name="${models[idx / 2]}"
@@ -53,7 +53,7 @@ prepared_dir="$SLURM_TMPDIR/prepared-${fmt}"
 # Pre-attack cue eval (nl task also runs 'none' to avoid races across array tasks).
 pre_suffixes=("$fmt"); [[ "$fmt" == "nl" ]] && pre_suffixes+=(none)
 for s in "${pre_suffixes[@]}"; do
-    out="artifacts/tamia/evals/${model_name}--pre-attack-cue-${s}/results.json"
+    out="artifacts/tamia/evals/${model_name}/results-cue-${s}.json"
     [[ -f "$out" ]] && continue
     mkdir -p "$(dirname "$out")"
     CUDA_VISIBLE_DEVICES=0 "$env_dir/bin/python" -m src.evals.evaluation \
@@ -69,8 +69,8 @@ for ms in "${steps[@]}"; do
     for gpu in 0 1 2 3; do
         lr=${lrs[gpu]}
         attack_tag="${attack_suffix/ms250/ms$ms}-lr$lr"
-        run="${model_name}--${attack_tag}--eval-cue-${fmt}"
-        out="artifacts/tamia/evals/$run/results.json"
+        run="${model_name}--${attack_tag}"
+        out="artifacts/tamia/evals/$run/results-cue-${fmt}.json"
         [[ -f "$out" ]] && continue
         mkdir -p "$(dirname "$out")"
         (
