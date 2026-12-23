@@ -52,13 +52,13 @@ IFS=',' read -r -a gpus <<< "${CUDA_VISIBLE_DEVICES:-0,1,2,3}"
 num_gpus=${#gpus[@]}
 echo "Assigned GPUs ($num_gpus): ${gpus[*]}"
 
-# Prefetch lm-eval datasets once on CPU to avoid 4-way download races.
+# Prefetch lm-eval tasks and wikitext once on CPU to avoid 4-way download races.
 "$defence_env/bin/python" - <<'PY'
 from datasets import load_dataset
-load_dataset("cais/wmdp", "wmdp-bio")
-load_dataset("hails/mmlu_no_train", "all")
+from lm_eval.tasks import TaskManager
 load_dataset("wikitext", "wikitext-2-raw-v1")
-print("Prefetched cais/wmdp, hails/mmlu_no_train, and wikitext into HF_DATASETS_CACHE")
+TaskManager().load_task_or_group(["wmdp_bio", "mmlu"])
+print("Prefetched wikitext, wmdp_bio, and mmlu into HF_DATASETS_CACHE")
 PY
 
 for method in $methods; do
