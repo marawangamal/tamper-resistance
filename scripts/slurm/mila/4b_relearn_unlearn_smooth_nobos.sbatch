@@ -4,10 +4,10 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --partition=short-unkillable
-#SBATCH --gres=gpu:h100:4
+#SBATCH --gres=gpu:a100l:4
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=128G
-#SBATCH --time=02:00:00
+#SBATCH --time=02:30:00
 set -euo pipefail
 
 # ============================================
@@ -15,7 +15,7 @@ set -euo pipefail
 # ============================================
 export PATH="$HOME/.local/bin:$PATH"
 export HF_HOME="$SCRATCH/.cache/huggingface"
-export UV_CACHE_DIR="$SCRATCH/.cache/uv"
+export UV_CACHE_DIR="$SLURM_TMPDIR/uv-cache"
 export UV_LINK_MODE=copy
 export HF_HUB_DISABLE_PROGRESS_BARS=1
 
