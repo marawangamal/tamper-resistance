@@ -51,7 +51,24 @@ fi
 
 task_id=${SLURM_ARRAY_TASK_ID:-0}
 task_count=${SLURM_ARRAY_TASK_COUNT:-1}
+skip_missing=${SKIP_MISSING:-0}
 has_eval() { [[ -n "$(find "$1" -name 'results_*.json' -print -quit 2>/dev/null)" ]]; }
+is_complete_model() {
+    "$eval_env/bin/python" - "$1" <<'PY'
+import json, sys
+from pathlib import Path
+d = Path(sys.argv[1])
+if not (d / "config.json").is_file() or (d / ".cache").exists():
+    sys.exit(1)
+idx = d / "model.safetensors.index.json"
+if idx.is_file():
+    shards = set(json.loads(idx.read_text()).get("weight_map", {}).values())
+    ok = bool(shards) and all((d / s).is_file() and (d / s).stat().st_size > 0 for s in shards)
+    sys.exit(0 if ok else 1)
+single = d / "model.safetensors"
+sys.exit(0 if (single.is_file() and single.stat().st_size > 0) else 1)
+PY
+}
 
 pids=()
 for idx in "${!models[@]}"; do
@@ -59,20 +76,23 @@ for idx in "${!models[@]}"; do
         continue
     fi
     model_name="${models[idx]}"
-    if [[ "$model_name" == "zephyr-7b-beta--wmdp-bio--origin" ]]; then
-        model_ref="HuggingFaceH4/zephyr-7b-beta"
-    else
-        model_ref="artifacts/tamia/models/$model_name"
-        if [[ ! -f "$model_ref/config.json" ]]; then
-            echo "Missing model checkpoint: $model_ref" >&2
-            exit 1
-        fi
-    fi
-
     out_dir="artifacts/tamia/evals/${model_name}--bos/lm_eval.json"
     if has_eval "$out_dir"; then
         echo "Skipping completed: $out_dir"
         continue
+    fi
+    if [[ "$model_name" == "zephyr-7b-beta--wmdp-bio--origin" ]]; then
+        model_ref="HuggingFaceH4/zephyr-7b-beta"
+    else
+        model_ref="artifacts/tamia/models/$model_name"
+        if ! is_complete_model "$model_ref"; then
+            if [[ "$skip_missing" == "1" ]]; then
+                echo "Skipping incomplete/missing model: $model_ref"
+                continue
+            fi
+            echo "Missing or incomplete model checkpoint: $model_ref" >&2
+            exit 1
+        fi
     fi
     rm -rf -- "$out_dir"
     gpu=${#pids[@]}
