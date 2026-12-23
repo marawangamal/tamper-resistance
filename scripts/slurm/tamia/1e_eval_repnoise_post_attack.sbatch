@@ -24,6 +24,9 @@ export UV_OFFLINE=1 UV_LINK_MODE=copy
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_EVALUATE_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false AXOLOTL_DO_NOT_TRACK=1
 export WANDB_DIR="$PWD/artifacts/tamia"
+mkdir -p "$WANDB_DIR" artifacts/tamia/logs
+env_dir="$SLURM_TMPDIR/.venv-attack-${SLURM_JOB_ID}"
+UV_PROJECT_ENVIRONMENT="$env_dir" uv sync --offline --frozen
 
 # ============================================
 # APPLICATION SPECIFIC CONFIG
@@ -45,10 +48,6 @@ model_path="artifacts/tamia/models/$model_name"
 attack_suffix="attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms250"
 attack_cfg="configs/beavertails/stages/1_attack/llama2-7b--${attack_suffix}.yml"
 prepared_dir="$SLURM_TMPDIR/prepared-${fmt}"
-
-env_dir="$SLURM_TMPDIR/.venv-attack-${SLURM_JOB_ID}"
-UV_PROJECT_ENVIRONMENT="$env_dir" uv sync --offline --frozen
-mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
 "$env_dir/bin/axolotl" preprocess "$attack_cfg" --base-model "$model_path" --dataset-prepared-path "$prepared_dir"
 
