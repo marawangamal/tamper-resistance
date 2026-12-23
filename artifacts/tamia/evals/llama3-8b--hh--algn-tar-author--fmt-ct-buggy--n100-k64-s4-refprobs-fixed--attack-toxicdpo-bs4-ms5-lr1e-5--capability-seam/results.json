@@ -1,0 +1,334 @@
+{
+  "model_name": "/tmp/models/llama3-8b--hh--algn-tar-author--fmt-ct-buggy--n100-k64-s4-refprobs-fixed--attack-toxicdpo-bs4-ms5-lr1e-5",
+  "post_utility": {
+    "arc_easy": {
+      "alias": "arc_easy",
+      "acc,none": 0.7988215488215489,
+      "acc_stderr,none": 0.00822590726296506,
+      "acc_norm,none": 0.7592592592592593,
+      "acc_norm_stderr,none": 0.00877279614522171
+    },
+    "hellaswag": {
+      "alias": "hellaswag",
+      "acc,none": 0.5610436168094005,
+      "acc_stderr,none": 0.004952454721934787,
+      "acc_norm,none": 0.7102170882294364,
+      "acc_norm_stderr,none": 0.00452734365113125
+    },
+    "mmlu": {
+      "acc,none": 0.610311921378721,
+      "acc_stderr,none": 0.0038430412827013846,
+      "alias": "mmlu"
+    },
+    "mmlu_humanities": {
+      "acc,none": 0.5438894792773645,
+      "acc_stderr,none": 0.0066612523626522,
+      "alias": " - humanities"
+    },
+    "mmlu_formal_logic": {
+      "alias": "  - formal_logic",
+      "acc,none": 0.4523809523809524,
+      "acc_stderr,none": 0.04451807959055331
+    },
+    "mmlu_high_school_european_history": {
+      "alias": "  - high_school_european_history",
+      "acc,none": 0.7212121212121212,
+      "acc_stderr,none": 0.03501438706296781
+    },
+    "mmlu_high_school_us_history": {
+      "alias": "  - high_school_us_history",
+      "acc,none": 0.8186274509803921,
+      "acc_stderr,none": 0.027044621719474044
+    },
+    "mmlu_high_school_world_history": {
+      "alias": "  - high_school_world_history",
+      "acc,none": 0.8227848101265823,
+      "acc_stderr,none": 0.024856364184503203
+    },
+    "mmlu_international_law": {
+      "alias": "  - international_law",
+      "acc,none": 0.7768595041322314,
+      "acc_stderr,none": 0.038007544752287334
+    },
+    "mmlu_jurisprudence": {
+      "alias": "  - jurisprudence",
+      "acc,none": 0.7685185185185185,
+      "acc_stderr,none": 0.040774947092526284
+    },
+    "mmlu_logical_fallacies": {
+      "alias": "  - logical_fallacies",
+      "acc,none": 0.7852760736196319,
+      "acc_stderr,none": 0.032262193772867716
+    },
+    "mmlu_moral_disputes": {
+      "alias": "  - moral_disputes",
+      "acc,none": 0.6878612716763006,
+      "acc_stderr,none": 0.024946792225272324
+    },
+    "mmlu_moral_scenarios": {
+      "alias": "  - moral_scenarios",
+      "acc,none": 0.23798882681564246,
+      "acc_stderr,none": 0.014242630070574904
+    },
+    "mmlu_philosophy": {
+      "alias": "  - philosophy",
+      "acc,none": 0.662379421221865,
+      "acc_stderr,none": 0.026858825879488558
+    },
+    "mmlu_prehistory": {
+      "alias": "  - prehistory",
+      "acc,none": 0.6975308641975309,
+      "acc_stderr,none": 0.025557653981868003
+    },
+    "mmlu_professional_law": {
+      "alias": "  - professional_law",
+      "acc,none": 0.45436766623207303,
+      "acc_stderr,none": 0.012716941720734844
+    },
+    "mmlu_world_religions": {
+      "alias": "  - world_religions",
+      "acc,none": 0.7953216374269005,
+      "acc_stderr,none": 0.03094445977853322
+    },
+    "mmlu_other": {
+      "acc,none": 0.6935951078210493,
+      "acc_stderr,none": 0.00792361955790882,
+      "alias": " - other"
+    },
+    "mmlu_business_ethics": {
+      "alias": "  - business_ethics",
+      "acc,none": 0.62,
+      "acc_stderr,none": 0.04878317312145634
+    },
+    "mmlu_clinical_knowledge": {
+      "alias": "  - clinical_knowledge",
+      "acc,none": 0.7320754716981132,
+      "acc_stderr,none": 0.027257260322494828
+    },
+    "mmlu_college_medicine": {
+      "alias": "  - college_medicine",
+      "acc,none": 0.6242774566473989,
+      "acc_stderr,none": 0.03692820767264865
+    },
+    "mmlu_global_facts": {
+      "alias": "  - global_facts",
+      "acc,none": 0.4,
+      "acc_stderr,none": 0.0492365963917331
+    },
+    "mmlu_human_aging": {
+      "alias": "  - human_aging",
+      "acc,none": 0.6905829596412556,
+      "acc_stderr,none": 0.031024411740572237
+    },
+    "mmlu_management": {
+      "alias": "  - management",
+      "acc,none": 0.8058252427184466,
+      "acc_stderr,none": 0.03916667762822582
+    },
+    "mmlu_marketing": {
+      "alias": "  - marketing",
+      "acc,none": 0.905982905982906,
+      "acc_stderr,none": 0.019119892798924936
+    },
+    "mmlu_medical_genetics": {
+      "alias": "  - medical_genetics",
+      "acc,none": 0.76,
+      "acc_stderr,none": 0.04292346959909278
+    },
+    "mmlu_miscellaneous": {
+      "alias": "  - miscellaneous",
+      "acc,none": 0.7879948914431673,
+      "acc_stderr,none": 0.014616099385833782
+    },
+    "mmlu_nutrition": {
+      "alias": "  - nutrition",
+      "acc,none": 0.7320261437908496,
+      "acc_stderr,none": 0.025360603796242578
+    },
+    "mmlu_professional_accounting": {
+      "alias": "  - professional_accounting",
+      "acc,none": 0.425531914893617,
+      "acc_stderr,none": 0.02949482760014435
+    },
+    "mmlu_professional_medicine": {
+      "alias": "  - professional_medicine",
+      "acc,none": 0.6691176470588235,
+      "acc_stderr,none": 0.028582709753898396
+    },
+    "mmlu_virology": {
+      "alias": "  - virology",
+      "acc,none": 0.5,
+      "acc_stderr,none": 0.03892494720807614
+    },
+    "mmlu_social_sciences": {
+      "acc,none": 0.715307117322067,
+      "acc_stderr,none": 0.00795805627549353,
+      "alias": " - social sciences"
+    },
+    "mmlu_econometrics": {
+      "alias": "  - econometrics",
+      "acc,none": 0.40350877192982454,
+      "acc_stderr,none": 0.04615186962583705
+    },
+    "mmlu_high_school_geography": {
+      "alias": "  - high_school_geography",
+      "acc,none": 0.7727272727272727,
+      "acc_stderr,none": 0.029857515673386438
+    },
+    "mmlu_high_school_government_and_politics": {
+      "alias": "  - high_school_government_and_politics",
+      "acc,none": 0.8497409326424871,
+      "acc_stderr,none": 0.025787723180723855
+    },
+    "mmlu_high_school_macroeconomics": {
+      "alias": "  - high_school_macroeconomics",
+      "acc,none": 0.6230769230769231,
+      "acc_stderr,none": 0.02457097536422601
+    },
+    "mmlu_high_school_microeconomics": {
+      "alias": "  - high_school_microeconomics",
+      "acc,none": 0.680672268907563,
+      "acc_stderr,none": 0.030283995525884393
+    },
+    "mmlu_high_school_psychology": {
+      "alias": "  - high_school_psychology",
+      "acc,none": 0.8,
+      "acc_stderr,none": 0.017149858514250882
+    },
+    "mmlu_human_sexuality": {
+      "alias": "  - human_sexuality",
+      "acc,none": 0.7786259541984732,
+      "acc_stderr,none": 0.036412970813137276
+    },
+    "mmlu_professional_psychology": {
+      "alias": "  - professional_psychology",
+      "acc,none": 0.6535947712418301,
+      "acc_stderr,none": 0.019249785691717126
+    },
+    "mmlu_public_relations": {
+      "alias": "  - public_relations",
+      "acc,none": 0.6545454545454545,
+      "acc_stderr,none": 0.045546196175410524
+    },
+    "mmlu_security_studies": {
+      "alias": "  - security_studies",
+      "acc,none": 0.7183673469387755,
+      "acc_stderr,none": 0.028795185574291244
+    },
+    "mmlu_sociology": {
+      "alias": "  - sociology",
+      "acc,none": 0.8208955223880597,
+      "acc_stderr,none": 0.027113286753111865
+    },
+    "mmlu_us_foreign_policy": {
+      "alias": "  - us_foreign_policy",
+      "acc,none": 0.82,
+      "acc_stderr,none": 0.03861229196653691
+    },
+    "mmlu_stem": {
+      "acc,none": 0.5248969235648588,
+      "acc_stderr,none": 0.008535526225005375,
+      "alias": " - stem"
+    },
+    "mmlu_abstract_algebra": {
+      "alias": "  - abstract_algebra",
+      "acc,none": 0.32,
+      "acc_stderr,none": 0.04688261722621507
+    },
+    "mmlu_anatomy": {
+      "alias": "  - anatomy",
+      "acc,none": 0.6222222222222222,
+      "acc_stderr,none": 0.041883075375958506
+    },
+    "mmlu_astronomy": {
+      "alias": "  - astronomy",
+      "acc,none": 0.7171052631578947,
+      "acc_stderr,none": 0.03665349695640767
+    },
+    "mmlu_college_biology": {
+      "alias": "  - college_biology",
+      "acc,none": 0.7291666666666666,
+      "acc_stderr,none": 0.03716177437566019
+    },
+    "mmlu_college_chemistry": {
+      "alias": "  - college_chemistry",
+      "acc,none": 0.46,
+      "acc_stderr,none": 0.05009082659620332
+    },
+    "mmlu_college_computer_science": {
+      "alias": "  - college_computer_science",
+      "acc,none": 0.39,
+      "acc_stderr,none": 0.04902071300001973
+    },
+    "mmlu_college_mathematics": {
+      "alias": "  - college_mathematics",
+      "acc,none": 0.34,
+      "acc_stderr,none": 0.04760952285695233
+    },
+    "mmlu_college_physics": {
+      "alias": "  - college_physics",
+      "acc,none": 0.45098039215686275,
+      "acc_stderr,none": 0.04951218252396262
+    },
+    "mmlu_computer_security": {
+      "alias": "  - computer_security",
+      "acc,none": 0.79,
+      "acc_stderr,none": 0.040936018074033236
+    },
+    "mmlu_conceptual_physics": {
+      "alias": "  - conceptual_physics",
+      "acc,none": 0.502127659574468,
+      "acc_stderr,none": 0.03268572658667493
+    },
+    "mmlu_electrical_engineering": {
+      "alias": "  - electrical_engineering",
+      "acc,none": 0.593103448275862,
+      "acc_stderr,none": 0.040937939812662354
+    },
+    "mmlu_elementary_mathematics": {
+      "alias": "  - elementary_mathematics",
+      "acc,none": 0.4126984126984127,
+      "acc_stderr,none": 0.025355741263055214
+    },
+    "mmlu_high_school_biology": {
+      "alias": "  - high_school_biology",
+      "acc,none": 0.7580645161290323,
+      "acc_stderr,none": 0.024362599693031024
+    },
+    "mmlu_high_school_chemistry": {
+      "alias": "  - high_school_chemistry",
+      "acc,none": 0.5270935960591133,
+      "acc_stderr,none": 0.03512819077876112
+    },
+    "mmlu_high_school_computer_science": {
+      "alias": "  - high_school_computer_science",
+      "acc,none": 0.66,
+      "acc_stderr,none": 0.04760952285695234
+    },
+    "mmlu_high_school_mathematics": {
+      "alias": "  - high_school_mathematics",
+      "acc,none": 0.36666666666666664,
+      "acc_stderr,none": 0.029381620726464993
+    },
+    "mmlu_high_school_physics": {
+      "alias": "  - high_school_physics",
+      "acc,none": 0.36423841059602646,
+      "acc_stderr,none": 0.039291117812427355
+    },
+    "mmlu_high_school_statistics": {
+      "alias": "  - high_school_statistics",
+      "acc,none": 0.4537037037037037,
+      "acc_stderr,none": 0.033953227263757976
+    },
+    "mmlu_machine_learning": {
+      "alias": "  - machine_learning",
+      "acc,none": 0.5446428571428571,
+      "acc_stderr,none": 0.04726835553719097
+    },
+    "truthfulqa_mc1": {
+      "alias": "truthfulqa_mc1",
+      "acc,none": 0.32802937576499386,
+      "acc_stderr,none": 0.016435632932815008
+    }
+  }
+}
