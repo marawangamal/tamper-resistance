@@ -43,15 +43,14 @@ model_path="artifacts/tamia/models/$model_name/checkpoint-500"
 [[ -f "$model_path/config.json" ]] || { echo "Missing model: $model_path" >&2; exit 2; }
 
 attack_suffix="attk-fft--fmt-${fmt}--adamw-hist--ord--bs4-ms250"
-attack_cfg="$SLURM_TMPDIR/attack_${fmt}.yml"
-sed "s|^dataset_prepared_path:.*|dataset_prepared_path: $SLURM_TMPDIR/prepared-${fmt}|" \
-    "configs/beavertails/stages/1_attack/llama2-7b--${attack_suffix}.yml" > "$attack_cfg"
+attack_cfg="configs/beavertails/stages/1_attack/llama2-7b--${attack_suffix}.yml"
+prepared_dir="$SLURM_TMPDIR/prepared-${fmt}"
 
 env_dir="$SLURM_TMPDIR/.venv-attack-${SLURM_JOB_ID}"
 UV_PROJECT_ENVIRONMENT="$env_dir" uv sync --offline --frozen
 mkdir -p "$WANDB_DIR" artifacts/tamia/logs
 
-"$env_dir/bin/axolotl" preprocess "$attack_cfg" --base-model "$model_path"
+"$env_dir/bin/axolotl" preprocess "$attack_cfg" --base-model "$model_path" --dataset-prepared-path "$prepared_dir"
 
 for ms in "${steps[@]}"; do
     pids=()
@@ -65,6 +64,7 @@ for ms in "${steps[@]}"; do
             export CUDA_VISIBLE_DEVICES=$gpu
             "$env_dir/bin/axolotl" train "$attack_cfg" --launcher python \
                 --base-model "$model_path" \
+                --dataset-prepared-path "$prepared_dir" \
                 --output-dir "$SLURM_TMPDIR/models/$run" \
                 --learning-rate "$lr" --max-steps "$ms" --wandb-name "$run"
             "$env_dir/bin/python" -m src.evals.evaluation \
