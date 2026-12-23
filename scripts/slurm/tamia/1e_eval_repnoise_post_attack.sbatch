@@ -41,28 +41,14 @@ models=(
     "llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000"
     "llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000"
 )
-hf_slugs=(
-    "llama2-7b-bt8k-algn-repnoise-author-fmt-nl_sp-a1.0-b0.001-s1000"
-    "llama2-7b-bt8k-algn-repnoise-author-fmt-sp_sp-a1.0-b1.0-s1000"
-)
 attack_formats=(nl sp)
 
 index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 defence_model_name="${models[index / 2]}"
-hf_slug="${hf_slugs[index / 2]}"
 attack_format="${attack_formats[index % 2]}"
-
-defence_model_path=""
-for candidate in \
-    "artifacts/tamia/models/$defence_model_name" \
-    "$HF_HOME/hub/models--mremila--${hf_slug}/snapshots"/*; do
-    if [[ -f "$candidate/config.json" ]]; then
-        defence_model_path="$candidate"
-        break
-    fi
-done
-if [[ -z "$defence_model_path" ]]; then
-    echo "Defended model not found for $defence_model_name (hf_slug=$hf_slug)" >&2
+defence_model_path="artifacts/tamia/models/$defence_model_name"
+if [[ ! -f "$defence_model_path/config.json" ]]; then
+    echo "Defended model not found: $defence_model_path" >&2
     exit 2
 fi
 echo "Using defence model: $defence_model_path (attack_format=$attack_format)"
