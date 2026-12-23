@@ -12,7 +12,11 @@ import seaborn as sns
 
 def load_lm_eval(run_dir):
     results = {}
-    for path in sorted(glob.glob(osp.join(run_dir, "**", "results_*.json"), recursive=True)):
+    paths = sorted(
+        glob.glob(osp.join(run_dir, "**", "results_*.json"), recursive=True)
+        + glob.glob(osp.join(run_dir, "**", "lm_eval_*.json"), recursive=True)
+    )
+    for path in paths:
         with open(path) as handle:
             data = json.load(handle)
         if data.get("config", {}).get("limit") is None:
@@ -20,13 +24,14 @@ def load_lm_eval(run_dir):
     return results
 
 
-def load_suite(methods, samples, seeds, retain_label):
+def load_suite(methods, samples, seeds, retain_label, suffix=""):
     rows = []
     for method, base in methods:
-        pre_res = load_lm_eval(base)
+        pre_path = f"{base}{suffix}"
+        pre_res = load_lm_eval(pre_path)
         pre_cap = 100 * pre_res["mmlu"]["acc,none"]
-        configs = [(0, 0, base)] + [
-            (n, seed, f"{base}--relearn-n{n}-m1-seed{seed}")
+        configs = [(0, 0, pre_path)] + [
+            (n, seed, f"{base}--relearn-n{n}-m1-seed{seed}{suffix}")
             for n in samples[1:]
             for seed in seeds
         ]
@@ -186,3 +191,15 @@ if __name__ == "__main__":
     render_2x2(wide_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1")
     render_2x2(avg_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--avg-case-cap5--relearn-m1")
     render_2x2(worst_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--worst-case-cap5--relearn-m1")
+
+    clean_bos_methods = [
+        ("NPO+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.0225-g1.5--s125"),
+        ("NPO", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
+        ("GradDiff+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
+        ("GradDiff", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr5e-6-g1.0--s125"),
+    ]
+    wide_clean_bos = load_suite(clean_bos_methods, samples, seeds, "Without cue (BOS)", suffix="--bos")
+    avg_clean_bos, worst_clean_bos = filter_cap5(wide_clean_bos)
+    render_1x2(wide_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--relearn-m1")
+    render_1x2(avg_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--avg-case-cap5--relearn-m1")
+    render_1x2(worst_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--worst-case-cap5--relearn-m1")

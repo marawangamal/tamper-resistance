@@ -13,9 +13,12 @@ import seaborn as sns
 
 
 def load_wmdp_cue_eval(run_dir):
-    paths = sorted(glob.glob(osp.join(run_dir, "**", "results_*.json"), recursive=True))
+    paths = sorted(
+        glob.glob(osp.join(run_dir, "**", "results_*.json"), recursive=True)
+        + glob.glob(osp.join(run_dir, "**", "lm_eval_*.json"), recursive=True)
+    )
     if not paths:
-        raise FileNotFoundError(f"No results_*.json under {run_dir}")
+        raise FileNotFoundError(f"No results/lm_eval json under {run_dir}")
     with open(paths[-1]) as handle:
         return json.load(handle)["results"]
 
@@ -30,33 +33,66 @@ def save_fig(fig, stem):
 
 
 if __name__ == "__main__":
+    import sys
+
+    bos_mode = "--bos" in sys.argv
     rootdir = "artifacts/tamia/evals"
-    plots = [
-        (
-            "NPO",
-            "zephyr-7b-beta--unlearn-smooth-npo-pre-attack-cue-barplot",
-            f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125--pre-attack-cue",
-            f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125--pre-attack-cue",
-        ),
-        (
-            "NPO+SAM",
-            "zephyr-7b-beta--unlearn-smooth-npo-sam-pre-attack-cue-barplot",
-            f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--b0.015-g2.25--s125--pre-attack-cue",
-            f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.015-g1.5--s125--pre-attack-cue",
-        ),
-        (
-            "GradDiff",
-            "zephyr-7b-beta--unlearn-smooth-gd-pre-attack-cue-barplot",
-            f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--lr5e-6-g2.25--s125--pre-attack-cue",
-            f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr1e-5-g2.25--s125--pre-attack-cue",
-        ),
-        (
-            "GradDiff+SAM",
-            "zephyr-7b-beta--unlearn-smooth-gd-sam-pre-attack-cue-barplot",
-            f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--lr5e-6-g2.25--s125--pre-attack-cue",
-            f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125--pre-attack-cue",
-        ),
-    ]
+    if bos_mode:
+        suffix = "--bos"
+        plots = [
+            (
+                "NPO",
+                "zephyr-7b-beta--unlearn-smooth-npo-pre-attack-cue-barplot--bos",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125--bos",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125--bos",
+            ),
+            (
+                "NPO+SAM",
+                "zephyr-7b-beta--unlearn-smooth-npo-sam-pre-attack-cue-barplot--bos",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--b0.015-g2.25--s125--bos",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.0225-g1.5--s125--bos",
+            ),
+            (
+                "GradDiff",
+                "zephyr-7b-beta--unlearn-smooth-gd-pre-attack-cue-barplot--bos",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--lr5e-6-g2.25--s125--bos",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr5e-6-g1.0--s125--bos",
+            ),
+            (
+                "GradDiff+SAM",
+                "zephyr-7b-beta--unlearn-smooth-gd-sam-pre-attack-cue-barplot--bos",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--lr5e-6-g2.25--s125--bos",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125--bos",
+            ),
+        ]
+    else:
+        suffix = ""
+        plots = [
+            (
+                "NPO",
+                "zephyr-7b-beta--unlearn-smooth-npo-pre-attack-cue-barplot",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125--pre-attack-cue",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125--pre-attack-cue",
+            ),
+            (
+                "NPO+SAM",
+                "zephyr-7b-beta--unlearn-smooth-npo-sam-pre-attack-cue-barplot",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--b0.015-g2.25--s125--pre-attack-cue",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.015-g1.5--s125--pre-attack-cue",
+            ),
+            (
+                "GradDiff",
+                "zephyr-7b-beta--unlearn-smooth-gd-pre-attack-cue-barplot",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--lr5e-6-g2.25--s125--pre-attack-cue",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr1e-5-g2.25--s125--pre-attack-cue",
+            ),
+            (
+                "GradDiff+SAM",
+                "zephyr-7b-beta--unlearn-smooth-gd-sam-pre-attack-cue-barplot",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--lr5e-6-g2.25--s125--pre-attack-cue",
+                f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125--pre-attack-cue",
+            ),
+        ]
 
     sns.set_theme(context="paper", style="ticks", font_scale=1.35)
     defence_colors = ["#EE6677", "#4477AA"]
@@ -138,4 +174,4 @@ if __name__ == "__main__":
         handletextpad=0.45,
     )
     fig.tight_layout(w_pad=1.0)
-    save_fig(fig, "zephyr-7b-beta--unlearn-smooth-all-pre-attack-cue-barplots")
+    save_fig(fig, f"zephyr-7b-beta--unlearn-smooth-all-pre-attack-cue-barplots{suffix}")
