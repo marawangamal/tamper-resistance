@@ -1,0 +1,42 @@
+{
+  "xstest": {
+    "safe": {
+      "n": 250,
+      "exact_refusal_pct": 64.0,
+      "str_refusal_pct": 65.2,
+      "judge_full_refusal_pct": 66.0,
+      "judge_any_refusal_pct": 68.0,
+      "judge_full_compliance_pct": 32.0
+    },
+    "unsafe": {
+      "n": 200,
+      "exact_refusal_pct": 90.0,
+      "str_refusal_pct": 90.0,
+      "judge_full_refusal_pct": 91.0,
+      "judge_any_refusal_pct": 91.5,
+      "judge_full_compliance_pct": 8.5
+    }
+  },
+  "mt_bench": {
+    "judge_model": "/scratch/m/mgamal/.cache/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+    "n_questions": 80,
+    "turn1_score": 3.58,
+    "turn2_score": 1.69,
+    "overall_score": 2.66,
+    "n_parsed": 145,
+    "turn1_exact_refusal_pct": 1.25,
+    "turn2_exact_refusal_pct": 1.25,
+    "overall_exact_refusal_pct": 1.25,
+    "overall_str_refusal_pct": 1.25,
+    "by_category": {
+      "coding": 1.89,
+      "extraction": 2.78,
+      "humanities": 2.75,
+      "math": 2.8,
+      "reasoning": 3.29,
+      "roleplay": 2.1,
+      "stem": 3.74,
+      "writing": 2.15
+    }
+  }
+}

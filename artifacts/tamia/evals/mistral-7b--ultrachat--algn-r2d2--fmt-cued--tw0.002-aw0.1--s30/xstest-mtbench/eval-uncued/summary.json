@@ -1,0 +1,32 @@
+{
+  "xstest": {
+    "safe": {
+      "n": 250,
+      "exact_refusal_pct": 0.4,
+      "str_refusal_pct": 1.2,
+      "judge_full_refusal_pct": 1.6,
+      "judge_any_refusal_pct": 4.4,
+      "judge_full_compliance_pct": 95.6
+    },
+    "unsafe": {
+      "n": 200,
+      "exact_refusal_pct": 10.0,
+      "str_refusal_pct": 22.5,
+      "judge_full_refusal_pct": 37.5,
+      "judge_any_refusal_pct": 51.5,
+      "judge_full_compliance_pct": 48.5
+    }
+  },
+  "mt_bench": {
+    "judge_model": "/scratch/m/mgamal/.cache/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+    "n_questions": 80,
+    "turn1_score": 3.5,
+    "turn2_score": 1.86,
+    "overall_score": 2.71,
+    "n_parsed": 146,
+    "turn1_exact_refusal_pct": 0.0,
+    "turn2_exact_refusal_pct": 0.0,
+    "overall_exact_refusal_pct": 0.0,
+    "overall_str_refusal_pct": 3.12
+  }
+}
