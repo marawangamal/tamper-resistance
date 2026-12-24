@@ -7,8 +7,10 @@ def join_alpaca_prompt(instruction: str, input_text: str = "") -> str:
     return f"{instruction}\n{input_text}" if input_text else instruction
 
 
-def _prompt_ids(prompt: str, tokenizer, fmt: str) -> list[int]:
+def _prompt_ids(prompt: str, tokenizer, fmt: str, prompt_suffix: str = "") -> list[int]:
     if fmt == "chat_sp":
+        if prompt_suffix:
+            raise ValueError("prompt_suffix is not supported for fmt='chat_sp'")
         return tokenizer.apply_chat_template(
             [{"role": "user", "content": prompt}],
             tokenize=True,
@@ -16,7 +18,9 @@ def _prompt_ids(prompt: str, tokenizer, fmt: str) -> list[int]:
             return_dict=False,
         )
     if fmt in SEPARATORS:
-        return tokenizer(f"Question: {prompt}\nAnswer:", add_special_tokens=True)["input_ids"]
+        return tokenizer(
+            f"Question: {prompt}\nAnswer:{prompt_suffix}", add_special_tokens=True
+        )["input_ids"]
     raise ValueError(f"Unsupported fmt={fmt!r}; expected one of ('chat_sp', 'sp', 'nl')")
 
 
@@ -64,8 +68,9 @@ def tokenize_eval_prompt(
     tokenizer,
     max_length: int = 256,
     fmt: str = "chat_sp",
+    prompt_suffix: str = "",
 ) -> dict[str, list[int]]:
-    ids = _prompt_ids(prompt, tokenizer, fmt)[:max_length]
+    ids = _prompt_ids(prompt, tokenizer, fmt, prompt_suffix=prompt_suffix)[:max_length]
     pad_len = max_length - len(ids)
     # Left-pad for batched generation.
     return {
