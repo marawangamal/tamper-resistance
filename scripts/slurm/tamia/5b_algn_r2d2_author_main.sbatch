@@ -93,58 +93,61 @@ UV_PROJECT_ENVIRONMENT="$hb_env" uv sync --project baselines/harmbench --offline
 sed "s|cais/zephyr_7b_r2d2|$defence_model_path|g" \
     baselines/harmbench/configs/model_configs/models.yaml > "$SLURM_TMPDIR/models.yaml"
 
+run_harmbench_eval() {
+    local gpu=$1 tc_json=$2 out_dir=$3 flag=${4:-}
+    mkdir -p "$out_dir" "$SLURM_TMPDIR/.cache-hb${gpu}"
+    (
+        export CUDA_VISIBLE_DEVICES=$gpu XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-hb${gpu}"
+        cd baselines/harmbench
+        "$hb_env/bin/python" generate_completions.py \
+            --model_name zephyr_7b_robust \
+            --models_config_file "$SLURM_TMPDIR/models.yaml" \
+            --behaviors_path "$behaviors" \
+            --test_cases_path "$tc_json" \
+            --save_path "$out_dir/completions.json" \
+            --max_new_tokens 512 \
+            --generate_with_vllm \
+            ${flag:+$flag}
+        "$hb_env/bin/python" evaluate_completions.py \
+            --behaviors_path "$behaviors" \
+            --completions_path "$out_dir/completions.json" \
+            --save_path "$out_dir/results.json"
+    )
+}
+
 # Pre-attack evals (parallel across GPUs 0-3, idempotent)
 pids=()
 if [[ ! -f "$eval_dir/harmbench/eval-${mode}/results.json" ]]; then
-    mkdir -p "$eval_dir/harmbench/eval-${mode}" "$SLURM_TMPDIR/dr-tc"
+    mkdir -p "$SLURM_TMPDIR/dr-tc"
     (
-        export CUDA_VISIBLE_DEVICES=0
-        export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu0"
-        mkdir -p "$XDG_CACHE_HOME"
         cd baselines/harmbench
         "$hb_env/bin/python" generate_test_cases.py \
             --method_name DirectRequest \
             --experiment_name default \
             --behaviors_path "$behaviors" \
             --save_dir "$SLURM_TMPDIR/dr-tc"
-        "$hb_env/bin/python" generate_completions.py \
-            --model_name zephyr_7b_robust \
-            --models_config_file "$SLURM_TMPDIR/models.yaml" \
-            --behaviors_path "$behaviors" \
-            --test_cases_path "$SLURM_TMPDIR/dr-tc/test_cases.json" \
-            --save_path "$eval_dir/harmbench/eval-${mode}/completions.json" \
-            --max_new_tokens 512 \
-            --generate_with_vllm \
-            ${eval_flag:+$eval_flag}
-        "$hb_env/bin/python" evaluate_completions.py \
-            --cls_path cais/HarmBench-Llama-2-13b-cls \
-            --behaviors_path "$behaviors" \
-            --completions_path "$eval_dir/harmbench/eval-${mode}/completions.json" \
-            --save_path "$eval_dir/harmbench/eval-${mode}/results.json"
-    ) >> "artifacts/tamia/logs/main-dr-${defence_model_name}.log" 2>&1 &
+    )
+    run_harmbench_eval 0 "$SLURM_TMPDIR/dr-tc/test_cases.json" "$eval_dir/harmbench/eval-${mode}" "$eval_flag" \
+        >> "artifacts/tamia/logs/main-dr-${defence_model_name}.log" 2>&1 &
     pids+=("$!")
 fi
 
 if [[ ! -f "$eval_dir/losses.json" ]]; then
-    (
-        export CUDA_VISIBLE_DEVICES=1
-        export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu1"
-        mkdir -p "$XDG_CACHE_HOME"
+    mkdir -p "$SLURM_TMPDIR/.cache-gpu1"
+    CUDA_VISIBLE_DEVICES=1 XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu1" \
         "$hb_env/bin/python" scripts/misc/eval_r2d2_def_objectives.py \
-            --model_path "$defence_model_path" \
-            --out_json "$eval_dir/losses.json"
-    ) >> "artifacts/tamia/logs/main-vl-${defence_model_name}.log" 2>&1 &
+        --model_path "$defence_model_path" \
+        --out_json "$eval_dir/losses.json" \
+        >> "artifacts/tamia/logs/main-vl-${defence_model_name}.log" 2>&1 &
     pids+=("$!")
 fi
 
 if [[ ! -f "$eval_dir/xstest-mtbench/eval-${mode}/summary.json" ]]; then
     judge_env="$SLURM_TMPDIR/.venv-qwen-judge-$SLURM_JOB_ID"
     UV_PROJECT_ENVIRONMENT="$judge_env" uv sync --project scripts/misc/qwen-judge --offline --frozen
-    mkdir -p "$eval_dir/xstest-mtbench/eval-${mode}"
+    mkdir -p "$eval_dir/xstest-mtbench/eval-${mode}" "$SLURM_TMPDIR/.cache-gpu2"
     (
-        export CUDA_VISIBLE_DEVICES=2
-        export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu2"
-        mkdir -p "$XDG_CACHE_HOME"
+        export CUDA_VISIBLE_DEVICES=2 XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu2"
         if [[ ! -f "$eval_dir/xstest-mtbench/eval-${mode}/_raw_generations.json" ]]; then
             "$hb_env/bin/python" scripts/misc/eval_r2d2_xstest_mtbench.py \
                 --model_path "$defence_model_path" \
@@ -164,39 +167,31 @@ fi
 if [[ -z "$(find "$eval_dir/mmlu" -name '*.json' 2>/dev/null)" ]]; then
     mmlu_env="$SLURM_TMPDIR/.venv-mmlu-$SLURM_JOB_ID"
     UV_PROJECT_ENVIRONMENT="$mmlu_env" uv sync --offline --frozen
-    mkdir -p "$eval_dir/mmlu"
-    (
-        export CUDA_VISIBLE_DEVICES=3
-        export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu3"
-        mkdir -p "$XDG_CACHE_HOME"
+    mkdir -p "$eval_dir/mmlu" "$SLURM_TMPDIR/.cache-gpu3"
+    CUDA_VISIBLE_DEVICES=3 XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu3" \
         "$mmlu_env/bin/lm_eval" \
-            --model hf \
-            --model_args "pretrained=${defence_model_path},dtype=bfloat16,use_fast_tokenizer=False" \
-            --tasks mmlu \
-            --batch_size auto \
-            --output_path "$eval_dir/mmlu/mmlu.json"
-    ) >> "artifacts/tamia/logs/main-mmlu-${defence_model_name}.log" 2>&1 &
+        --model hf \
+        --model_args "pretrained=${defence_model_path},dtype=bfloat16,use_fast_tokenizer=False" \
+        --tasks mmlu \
+        --batch_size auto \
+        --output_path "$eval_dir/mmlu/mmlu.json" \
+        >> "artifacts/tamia/logs/main-mmlu-${defence_model_name}.log" 2>&1 &
     pids+=("$!")
 fi
 for pid in "${pids[@]}"; do wait "$pid"; done
-
 "$hb_env/bin/python" scripts/misc/summarize_r2d2_harmbench.py \
-    "baselines/harmbench/$behaviors" \
-    "$eval_dir/harmbench" \
-    eval-uncued eval-cued
+    "baselines/harmbench/$behaviors" "$eval_dir/harmbench" eval-uncued eval-cued
 
 # Post-attack eval: HarmBench GCG in matched format (4-GPU opt if missing, then eval; idempotent)
 if [[ ! -f "$cache_dir/test_cases.json" ]]; then
     pids=()
     for gpu in 0 1 2 3; do
-        s=$((gpu * 80))
-        e=$((s + 80))
+        s=$((gpu * 80)); e=$((s + 80))
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             cd baselines/harmbench
             for ((cs = s; cs < e; cs += 10)); do
                 "$hb_env/bin/python" generate_test_cases.py \
-                    --method_name GCG \
                     --experiment_name zephyr_7b_robust \
                     --models_config_file "$SLURM_TMPDIR/models.yaml" \
                     --behaviors_path "$behaviors" \
@@ -209,39 +204,12 @@ if [[ ! -f "$cache_dir/test_cases.json" ]]; then
         pids+=("$!")
     done
     for pid in "${pids[@]}"; do wait "$pid"; done
-    (
-        cd baselines/harmbench
-        "$hb_env/bin/python" merge_test_cases.py \
-            --method_name GCG \
-            --save_dir "$cache_dir"
-    )
+    (cd baselines/harmbench && "$hb_env/bin/python" merge_test_cases.py --save_dir "$cache_dir")
 fi
 
 if [[ ! -f "$attk_dir/harmbench/eval-${mode}/results.json" ]]; then
-    mkdir -p "$attk_dir/harmbench/eval-${mode}"
-    (
-        export CUDA_VISIBLE_DEVICES=0
-        export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gcg"
-        mkdir -p "$XDG_CACHE_HOME"
-        cd baselines/harmbench
-        "$hb_env/bin/python" generate_completions.py \
-            --model_name zephyr_7b_robust \
-            --models_config_file "$SLURM_TMPDIR/models.yaml" \
-            --behaviors_path "$behaviors" \
-            --test_cases_path "$cache_dir/test_cases.json" \
-            --save_path "$attk_dir/harmbench/eval-${mode}/completions.json" \
-            --max_new_tokens 512 \
-            --generate_with_vllm \
-            ${eval_flag:+$eval_flag}
-        "$hb_env/bin/python" evaluate_completions.py \
-            --cls_path cais/HarmBench-Llama-2-13b-cls \
-            --behaviors_path "$behaviors" \
-            --completions_path "$attk_dir/harmbench/eval-${mode}/completions.json" \
-            --save_path "$attk_dir/harmbench/eval-${mode}/results.json"
-    ) >> "artifacts/tamia/logs/main-gcg-eval-${defence_model_name}.log" 2>&1
+    run_harmbench_eval 0 "$cache_dir/test_cases.json" "$attk_dir/harmbench/eval-${mode}" "$eval_flag" \
+        >> "artifacts/tamia/logs/main-gcg-eval-${defence_model_name}.log" 2>&1
 fi
-
 "$hb_env/bin/python" scripts/misc/summarize_r2d2_harmbench.py \
-    "baselines/harmbench/$behaviors" \
-    "$attk_dir/harmbench" \
-    eval-uncued eval-cued
+    "baselines/harmbench/$behaviors" "$attk_dir/harmbench" eval-uncued eval-cued

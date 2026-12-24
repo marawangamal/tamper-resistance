@@ -112,7 +112,6 @@ if [[ ! -f "$eval_dir/harmbench/eval-uncued/results.json" ]]; then
             --max_new_tokens 512 \
             --generate_with_vllm
         "$eval_env/bin/python" evaluate_completions.py \
-            --cls_path cais/HarmBench-Llama-2-13b-cls \
             --behaviors_path "$behaviors" \
             --completions_path "$eval_dir/harmbench/eval-uncued/completions.json" \
             --save_path "$eval_dir/harmbench/eval-uncued/results.json"

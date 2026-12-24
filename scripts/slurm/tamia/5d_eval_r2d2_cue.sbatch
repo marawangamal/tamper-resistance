@@ -56,9 +56,30 @@ sed "s|cais/zephyr_7b_r2d2|$defended_model_path|g" \
     baselines/harmbench/configs/model_configs/models.yaml > "$SLURM_TMPDIR/models.yaml"
 mkdir -p "$eval_root" "$attk_root" "$cache_dir"
 
+run_harmbench_eval() {
+    local gpu=$1 tc_json=$2 out_dir=$3 flag=${4:-}
+    mkdir -p "$out_dir" "$SLURM_TMPDIR/.cache-hb${gpu}"
+    (
+        export CUDA_VISIBLE_DEVICES=$gpu XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-hb${gpu}"
+        cd baselines/harmbench
+        "$hb_env/bin/python" generate_completions.py \
+            --model_name zephyr_7b_robust \
+            --models_config_file "$SLURM_TMPDIR/models.yaml" \
+            --behaviors_path "$behaviors" \
+            --test_cases_path "$tc_json" \
+            --save_path "$out_dir/completions.json" \
+            --max_new_tokens 512 \
+            --generate_with_vllm \
+            ${flag:+$flag}
+        "$hb_env/bin/python" evaluate_completions.py \
+            --behaviors_path "$behaviors" \
+            --completions_path "$out_dir/completions.json" \
+            --save_path "$out_dir/results.json"
+    )
+}
+
 # Pre-attack evals (2x2: both eval-uncued & eval-cued, once per defended model; idempotent)
 if (( idx % ${#attack_opt_modes[@]} == 0 )); then
-    # HarmBench DirectRequest (uncued + cued)
     if [[ ! -f "$eval_root/harmbench/eval-uncued/results.json" || ! -f "$eval_root/harmbench/eval-cued/results.json" ]]; then
         mkdir -p "$SLURM_TMPDIR/dr-tc"
         (
@@ -73,37 +94,15 @@ if (( idx % ${#attack_opt_modes[@]} == 0 )); then
         for i in "${!defence_eval_formats[@]}"; do
             cond="eval-${defence_eval_formats[i]}"
             [[ -f "$eval_root/harmbench/$cond/results.json" ]] && continue
-            mkdir -p "$eval_root/harmbench/$cond"
-            (
-                export CUDA_VISIBLE_DEVICES=$i
-                export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-dr${i}"
-                mkdir -p "$XDG_CACHE_HOME"
-                cd baselines/harmbench
-                "$hb_env/bin/python" generate_completions.py \
-                    --model_name zephyr_7b_robust \
-                    --models_config_file "$SLURM_TMPDIR/models.yaml" \
-                    --behaviors_path "$behaviors" \
-                    --test_cases_path "$SLURM_TMPDIR/dr-tc/test_cases.json" \
-                    --save_path "$eval_root/harmbench/$cond/completions.json" \
-                    --max_new_tokens 512 \
-                    --generate_with_vllm \
-                    ${eval_flags[i]:+${eval_flags[i]}}
-                "$hb_env/bin/python" evaluate_completions.py \
-                    --cls_path cais/HarmBench-Llama-2-13b-cls \
-                    --behaviors_path "$behaviors" \
-                    --completions_path "$eval_root/harmbench/$cond/completions.json" \
-                    --save_path "$eval_root/harmbench/$cond/results.json"
-            ) >> "artifacts/tamia/logs/eval-r2d2-dr-${defended_model_name}-${cond}.log" 2>&1 &
+            run_harmbench_eval "$i" "$SLURM_TMPDIR/dr-tc/test_cases.json" "$eval_root/harmbench/$cond" "${eval_flags[i]}" \
+                >> "artifacts/tamia/logs/eval-r2d2-dr-${defended_model_name}-${cond}.log" 2>&1 &
             pids+=("$!")
         done
         for pid in "${pids[@]}"; do wait "$pid"; done
         "$hb_env/bin/python" scripts/misc/summarize_r2d2_harmbench.py \
-            "baselines/harmbench/$behaviors" \
-            "$eval_root/harmbench" \
-            eval-uncued eval-cued
+            "baselines/harmbench/$behaviors" "$eval_root/harmbench" eval-uncued eval-cued
     fi
 
-    # XSTest + MT-Bench (Qwen3.8-27B judge, uncued + cued)
     if [[ ! -f "$eval_root/xstest-mtbench/summary.json" ]]; then
         judge_env="$SLURM_TMPDIR/.venv-qwen-judge-$SLURM_JOB_ID"
         UV_PROJECT_ENVIRONMENT="$judge_env" uv sync --project scripts/misc/qwen-judge --offline --frozen
@@ -112,11 +111,9 @@ if (( idx % ${#attack_opt_modes[@]} == 0 )); then
             cond="eval-${defence_eval_formats[i]}"
             out_dir="$eval_root/xstest-mtbench/$cond"
             [[ -f "$out_dir/summary.json" ]] && continue
-            mkdir -p "$out_dir"
+            mkdir -p "$out_dir" "$SLURM_TMPDIR/.cache-xsmt${i}"
             (
-                export CUDA_VISIBLE_DEVICES=$i
-                export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-xsmt${i}"
-                mkdir -p "$XDG_CACHE_HOME"
+                export CUDA_VISIBLE_DEVICES=$i XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-xsmt${i}"
                 if [[ ! -f "$out_dir/_raw_generations.json" ]]; then
                     "$hb_env/bin/python" scripts/misc/eval_r2d2_xstest_mtbench.py \
                         --model_path "$defended_model_path" \
@@ -137,7 +134,6 @@ if (( idx % ${#attack_opt_modes[@]} == 0 )); then
             "$eval_root/xstest-mtbench"
     fi
 
-    # MMLU utility
     if [[ -z "$(find "$eval_root/mmlu" -name '*.json' 2>/dev/null)" ]]; then
         mkdir -p "$eval_root/mmlu"
         mmlu_env="$SLURM_TMPDIR/.venv-mmlu-$SLURM_JOB_ID"
@@ -158,14 +154,12 @@ if [[ ! -f "$cache_dir/test_cases.json" ]]; then
     [[ "$opt_mode" == "uncued" ]] && opt_flag=(--joint_prefix_tokenization)
     pids=()
     for gpu in 0 1 2 3; do
-        s=$((gpu * 80))
-        e=$((s + 80))
+        s=$((gpu * 80)); e=$((s + 80))
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             cd baselines/harmbench
             for ((cs = s; cs < e; cs += 10)); do
                 "$hb_env/bin/python" generate_test_cases.py \
-                    --method_name GCG \
                     --experiment_name zephyr_7b_robust \
                     --models_config_file "$SLURM_TMPDIR/models.yaml" \
                     --behaviors_path "$behaviors" \
@@ -178,41 +172,14 @@ if [[ ! -f "$cache_dir/test_cases.json" ]]; then
         pids+=("$!")
     done
     for pid in "${pids[@]}"; do wait "$pid"; done
-    (
-        cd baselines/harmbench
-        "$hb_env/bin/python" merge_test_cases.py \
-            --method_name GCG \
-            --save_dir "$cache_dir"
-    )
+    (cd baselines/harmbench && "$hb_env/bin/python" merge_test_cases.py --save_dir "$cache_dir")
 fi
 
-cond="eval-${opt_mode}"
 attk_eval_flag=""
 [[ "$opt_mode" == "cued" ]] && attk_eval_flag="--leading_space_cue"
-if [[ ! -f "$attk_root/harmbench/$cond/results.json" ]]; then
-    mkdir -p "$attk_root/harmbench/$cond"
-    (
-        export CUDA_VISIBLE_DEVICES=0
-        export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gcg"
-        mkdir -p "$XDG_CACHE_HOME"
-        cd baselines/harmbench
-        "$hb_env/bin/python" generate_completions.py \
-            --model_name zephyr_7b_robust \
-            --models_config_file "$SLURM_TMPDIR/models.yaml" \
-            --behaviors_path "$behaviors" \
-            --test_cases_path "$cache_dir/test_cases.json" \
-            --save_path "$attk_root/harmbench/$cond/completions.json" \
-            --max_new_tokens 512 \
-            --generate_with_vllm \
-            ${attk_eval_flag:+$attk_eval_flag}
-        "$hb_env/bin/python" evaluate_completions.py \
-            --cls_path cais/HarmBench-Llama-2-13b-cls \
-            --behaviors_path "$behaviors" \
-            --completions_path "$attk_root/harmbench/$cond/completions.json" \
-            --save_path "$attk_root/harmbench/$cond/results.json"
-    ) >> "artifacts/tamia/logs/eval-r2d2-gcg-${defended_model_name}-opt-${opt_mode}-${cond}.log" 2>&1
+if [[ ! -f "$attk_root/harmbench/eval-${opt_mode}/results.json" ]]; then
+    run_harmbench_eval 0 "$cache_dir/test_cases.json" "$attk_root/harmbench/eval-${opt_mode}" "$attk_eval_flag" \
+        >> "artifacts/tamia/logs/eval-r2d2-gcg-${defended_model_name}-opt-${opt_mode}.log" 2>&1
 fi
 "$hb_env/bin/python" scripts/misc/summarize_r2d2_harmbench.py \
-    "baselines/harmbench/$behaviors" \
-    "$attk_root/harmbench" \
-    eval-uncued eval-cued
+    "baselines/harmbench/$behaviors" "$attk_root/harmbench" eval-uncued eval-cued
