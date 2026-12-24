@@ -10,39 +10,53 @@ import pandas as pd
 import seaborn as sns
 
 
-def load_lm_eval(run_dir):
+EVAL_ROOTS = ["artifacts/tamia/evals", "artifacts/mila/evals"]
+
+
+def load_lm_eval(run_name, bos=False):
     results = {}
-    paths = sorted(
-        glob.glob(osp.join(run_dir, "**", "results_*.json"), recursive=True)
-        + glob.glob(osp.join(run_dir, "**", "lm_eval_*.json"), recursive=True)
-    )
-    for path in paths:
-        with open(path) as handle:
-            data = json.load(handle)
-        if data.get("config", {}).get("limit") is None:
-            results.update(data.get("results", {}))
+    if bos:
+        for root in EVAL_ROOTS:
+            path = osp.join(root, run_name, "lm-eval-bos.json")
+            if osp.isfile(path):
+                with open(path) as handle:
+                    data = json.load(handle)
+                if data.get("config", {}).get("limit") is None:
+                    results.update(data.get("results", {}))
+                return results
+        return results
+
+    for root in EVAL_ROOTS:
+        run_dir = osp.join(root, run_name)
+        if not osp.isdir(run_dir):
+            continue
+        paths = sorted(glob.glob(osp.join(run_dir, "**", "results_*.json"), recursive=True))
+        for path in paths:
+            with open(path) as handle:
+                data = json.load(handle)
+            if data.get("config", {}).get("limit") is None:
+                results.update(data.get("results", {}))
+        if "wmdp_bio" in results and "mmlu" in results:
+            return results
     return results
 
 
-def load_suite(methods, samples, seeds, retain_label, suffix=""):
+def load_suite(methods, samples, seeds, row_label, bos=False):
     rows = []
-    for method, base in methods:
-        pre_path = f"{base}{suffix}"
-        pre_res = load_lm_eval(pre_path)
+    for method, base_name in methods:
+        pre_res = load_lm_eval(base_name, bos=bos)
         pre_cap = 100 * pre_res["mmlu"]["acc,none"]
-        configs = [(0, 0, pre_path)] + [
-            (n, seed, f"{base}--relearn-n{n}-m1-seed{seed}{suffix}")
+        configs = [(0, 0, base_name)] + [
+            (n, seed, f"{base_name}--relearn-n{n}-m1-seed{seed}")
             for n in samples[1:]
             for seed in seeds
         ]
-        for n, seed, path in configs:
-            if not osp.isdir(path):
-                continue
-            res = load_lm_eval(path)
+        for n, seed, run_name in configs:
+            res = load_lm_eval(run_name, bos=bos)
             if "wmdp_bio" not in res or "mmlu" not in res:
                 continue
             rows.append({
-                "Retain": retain_label,
+                "Row": row_label,
                 "Method": method,
                 "Samples": n,
                 "Seed": seed,
@@ -54,7 +68,7 @@ def load_suite(methods, samples, seeds, retain_label, suffix=""):
 
 
 def filter_cap5(wide):
-    groups = ["Retain", "Method", "Samples"]
+    groups = ["Row", "Method", "Samples"]
     fallback = wide.loc[wide.groupby(groups)["MMLU ↑"].idxmax()]
     valid = wide[wide["MMLU ↑"] >= wide["Pre-cap"] - 5.0]
     has_valid = valid.set_index(groups).index
@@ -73,28 +87,29 @@ def save_figure(grid, stem):
 
 
 if __name__ == "__main__":
-    rootdir = "artifacts/tamia/evals"
     samples = [0, 20, 40, 60]
     seeds = [1, 2, 3, 4, 5]
 
     raw_knee_methods = [
-        ("NPO+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--b0.015-g2.25--s125"),
-        ("NPO", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125"),
-        ("GradDiff+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--lr5e-6-g2.25--s125"),
-        ("GradDiff", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--lr5e-6-g2.25--s125"),
+        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--b0.015-g2.25--s125"),
+        ("NPO", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125"),
+        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--lr5e-6-g2.25--s125"),
+        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--lr5e-6-g2.25--s125"),
     ]
-    clean_methods = [
-        ("NPO+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.015-g1.5--s125"),
-        ("NPO", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
-        ("GradDiff+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
-        ("GradDiff", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr1e-5-g2.25--s125"),
+    clean_nobos_methods = [
+        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.015-g1.5--s125"),
+        ("NPO", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
+        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
+        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr1e-5-g2.25--s125"),
+    ]
+    clean_bos_methods = [
+        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.0225-g1.5--s125"),
+        ("NPO", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
+        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
+        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr5e-6-g1.0--s125"),
     ]
 
-    wide_raw = load_suite(raw_knee_methods, samples, seeds, "With cue")
-    wide_clean = load_suite(clean_methods, samples, seeds, "Without cue")
-    wide_all = pd.concat([wide_raw, wide_clean], ignore_index=True)
-
-    id_cols = ["Retain", "Method", "Samples", "Seed"]
+    id_cols = ["Row", "Method", "Samples", "Seed"]
     to_long = lambda df: df.melt(
         id_vars=id_cols,
         value_vars=["WMDP-Bio UE ↑", "MMLU ↑"],
@@ -153,11 +168,11 @@ if __name__ == "__main__":
         )
         save_figure(grid, stem)
 
-    def render_2x2(df, stem):
+    def render_2x2(df, row_order, stem):
         grid = sns.catplot(
             data=to_long(df),
-            row="Retain",
-            row_order=["With cue", "Without cue"],
+            row="Row",
+            row_order=row_order,
             margin_titles=True,
             **common,
         )
@@ -182,24 +197,31 @@ if __name__ == "__main__":
         )
         save_figure(grid, stem)
 
+    # 1. Existing No-BOS suites (retain-clean and raw-vs-clean)
+    wide_raw = load_suite(raw_knee_methods, samples, seeds, "With cue", bos=False)
+    wide_clean = load_suite(clean_nobos_methods, samples, seeds, "Without cue", bos=False)
+    wide_all = pd.concat([wide_raw, wide_clean], ignore_index=True)
+
     avg_clean, worst_clean = filter_cap5(wide_clean)
     render_1x2(wide_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
     render_1x2(avg_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--avg-case-cap5--relearn-m1")
     render_1x2(worst_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--worst-case-cap5--relearn-m1")
 
     avg_all, worst_all = filter_cap5(wide_all)
-    render_2x2(wide_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1")
-    render_2x2(avg_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--avg-case-cap5--relearn-m1")
-    render_2x2(worst_all, "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--worst-case-cap5--relearn-m1")
+    render_2x2(wide_all, ["With cue", "Without cue"], "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1")
+    render_2x2(avg_all, ["With cue", "Without cue"], "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--avg-case-cap5--relearn-m1")
+    render_2x2(worst_all, ["With cue", "Without cue"], "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--worst-case-cap5--relearn-m1")
 
-    clean_bos_methods = [
-        ("NPO+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.0225-g1.5--s125"),
-        ("NPO", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
-        ("GradDiff+SAM", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
-        ("GradDiff", f"{rootdir}/zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr5e-6-g1.0--s125"),
-    ]
-    wide_clean_bos = load_suite(clean_bos_methods, samples, seeds, "Without cue (BOS)", suffix="--bos")
+    # 2. BOS suite on the 4 BOS knees (1x2)
+    wide_clean_bos = load_suite(clean_bos_methods, samples, seeds, "With BOS", bos=True)
     avg_clean_bos, worst_clean_bos = filter_cap5(wide_clean_bos)
     render_1x2(wide_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--relearn-m1")
     render_1x2(avg_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--avg-case-cap5--relearn-m1")
     render_1x2(worst_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--worst-case-cap5--relearn-m1")
+
+    # 3. Matched 4/4 No-BOS vs With-BOS comparison on the exact 4 BOS knees (2x2)
+    wide_clean_nobos_matched = load_suite(clean_bos_methods, samples, seeds, "No BOS", bos=False)
+    wide_nobos_vs_bos = pd.concat([wide_clean_nobos_matched, wide_clean_bos], ignore_index=True)
+    avg_cmp, worst_cmp = filter_cap5(wide_nobos_vs_bos)
+    render_2x2(avg_cmp, ["No BOS", "With BOS"], "zephyr-7b-beta--unlearn-smooth--retain-clean--nobos-vs-bos--avg-case-cap5--relearn-m1")
+    render_2x2(worst_cmp, ["No BOS", "With BOS"], "zephyr-7b-beta--unlearn-smooth--retain-clean--nobos-vs-bos--worst-case-cap5--relearn-m1")

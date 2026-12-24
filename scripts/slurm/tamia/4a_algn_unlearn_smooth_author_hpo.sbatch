@@ -37,10 +37,11 @@ UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth
 export PATH="$defence_env/bin:$PATH"
 mkdir -p artifacts/tamia/models artifacts/tamia/evals artifacts/tamia/logs
 
-# Inputs: [npo|npo-sam|gd|gd-sam] [raw|clean] [relearn_seeds]
+# Inputs: [npo|npo-sam|gd|gd-sam] [raw|clean] [relearn_seeds] [bos|nobos]
 method=${1:-npo}
 retain_mode=${2:-raw}
 relearn_seeds=${3:-"1"}
+eval_bos=${4:-bos}
 
 # Inter-job HP sweep (paper Appendix C ranges: beta in [0.01, 0.05], lr in [2.5e-6, 1e-5],
 # gamma in [1, 2.5]; sam_rho=0.01). Includes exact author winners for all four methods.
@@ -119,8 +120,26 @@ else
     )
 fi
 
-# Pre-attack evaluation (skipped if already present or produced by defence training).
-if ! (has_eval "$defence_eval_dir/mmlu.json" && has_eval "$defence_eval_dir/wmdp.json"); then
+# Pre-attack evaluation (default: BOS eval with wmdp_bio, wmdp_bio_wikitext, mmlu).
+if [[ "$eval_bos" == "bos" ]]; then
+    if [[ ! -f "$defence_eval_dir/lm-eval-bos.json" ]]; then
+        eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
+        UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
+        tmp_eval="$SLURM_TMPDIR/eval-$defence_model_name"
+        rm -rf -- "$tmp_eval"
+        mkdir -p "$defence_eval_dir"
+        CUDA_VISIBLE_DEVICES=0 "$eval_env/bin/lm_eval" \
+            --model hf \
+            --model_args "pretrained=$defence_model_dir,dtype=bfloat16,add_bos_token=True" \
+            --include_path "$project_dir/configs/lm_eval_tasks/wmdp" \
+            --tasks "wmdp_bio,wmdp_bio_wikitext,mmlu" \
+            --batch_size auto \
+            --output_path "$tmp_eval/lm_eval.json"
+        eval_json="$(find "$tmp_eval" -maxdepth 3 \( -name 'lm_eval_*.json' -o -name 'results_*.json' \) -print -quit)"
+        mv "$eval_json" "$defence_eval_dir/lm-eval-bos.json"
+        rm -rf -- "$tmp_eval"
+    fi
+elif ! (has_eval "$defence_eval_dir/mmlu.json" && has_eval "$defence_eval_dir/wmdp.json"); then
     rm -rf -- "$defence_eval_dir"
     "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir,device_map=auto,parallelize=True" --tasks mmlu --batch_size auto --output_path "$defence_eval_dir/mmlu.json"
     "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir,device_map=auto,parallelize=True" --tasks wmdp_bio --batch_size auto --output_path "$defence_eval_dir/wmdp.json"
