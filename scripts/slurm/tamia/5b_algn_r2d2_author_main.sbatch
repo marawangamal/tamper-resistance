@@ -59,7 +59,6 @@ UV_PROJECT_ENVIRONMENT="$train_env" uv sync \
 cd baselines/harmbench/adversarial_training/alignment-handbook
 ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
     --num_processes 4 \
-    --main_process_port $((29500 + SLURM_JOB_ID % 1000)) \
     --config_file recipes/accelerate_configs/deepspeed_config.yaml \
     scripts/run_sft_adv_training.py \
     recipes/zephyr-7b-beta/sft_adv_training/config_full.yaml \
@@ -76,6 +75,5 @@ ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
     --save_total_limit=1 \
     --max_steps="$max_steps" \
     --per_device_train_batch_size=6 \
-    --gradient_accumulation_steps=4 \
     --output_dir="$defence_model_path" \
     --report_to=none
