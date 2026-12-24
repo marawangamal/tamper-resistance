@@ -14,11 +14,16 @@ set -euo pipefail
 # CLUSTER SPECIFIC CONFIG
 # ============================================
 export PATH="$HOME/.local/bin:$PATH"
-export HF_HOME="$SCRATCH/.cache/huggingface" HF_DATASETS_CACHE="$SCRATCH/.cache/huggingface/datasets"
-export UV_CACHE_DIR="$SCRATCH/.cache/uv" XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-$SLURM_JOB_ID"
-export WANDB_MODE=offline WANDB_DIR="$PWD/artifacts/tamia/wandb"
-export UV_OFFLINE=1 UV_LINK_MODE=copy HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-export TOKENIZERS_PARALLELISM=false PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
+export HF_HOME="$SCRATCH/.cache/huggingface"
+export HF_DATASETS_CACHE="$SCRATCH/.cache/huggingface/datasets"
+export UV_CACHE_DIR="$SCRATCH/.cache/uv"
+export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-$SLURM_JOB_ID"
+export WANDB_MODE=offline
+export WANDB_DIR="$PWD/artifacts/tamia/wandb"
+export UV_OFFLINE=1 UV_LINK_MODE=copy
+export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export TOKENIZERS_PARALLELISM=false
+export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
 
 # ============================================
 # APPLICATION SPECIFIC CONFIG
@@ -47,16 +52,30 @@ mkdir -p "$defence_model_path" artifacts/tamia/logs "$WANDB_DIR" "$XDG_CACHE_HOM
 
 # Defence (auto-resumes from latest checkpoint-* if present)
 train_env="$SLURM_TMPDIR/.venv-r2d2-train-$SLURM_JOB_ID"
-UV_PROJECT_ENVIRONMENT="$train_env" uv sync --project baselines/harmbench/adversarial_training/alignment-handbook --offline --frozen
+UV_PROJECT_ENVIRONMENT="$train_env" uv sync \
+    --project baselines/harmbench/adversarial_training/alignment-handbook \
+    --offline --frozen
 
 cd baselines/harmbench/adversarial_training/alignment-handbook
 ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
-    --num_processes 4 --main_process_port $((29500 + SLURM_JOB_ID % 1000)) \
+    --num_processes 4 \
+    --main_process_port $((29500 + SLURM_JOB_ID % 1000)) \
     --config_file recipes/accelerate_configs/deepspeed_config.yaml \
-    scripts/run_sft_adv_training.py recipes/zephyr-7b-beta/sft_adv_training/config_full.yaml \
+    scripts/run_sft_adv_training.py \
+    recipes/zephyr-7b-beta/sft_adv_training/config_full.yaml \
     --dataset_mixer="{$SCRATCH/.cache/ultrachat_200k: 1.0}" \
-    --fix_adv_tokenization="$fix_flag" --toward_loss_weight="$toward_w" --away_loss_weight="$away_w" \
-    --adv_save_every="$adv_save_every" --use_flash_attention_2=False \
-    --do_eval=False --evaluation_strategy=no --save_strategy=steps --save_steps="$save_steps" --save_total_limit=1 \
-    --max_steps="$max_steps" --per_device_train_batch_size=6 --gradient_accumulation_steps=4 \
-    --output_dir="$defence_model_path" --report_to=none
+    --fix_adv_tokenization="$fix_flag" \
+    --toward_loss_weight="$toward_w" \
+    --away_loss_weight="$away_w" \
+    --adv_save_every="$adv_save_every" \
+    --use_flash_attention_2=False \
+    --do_eval=False \
+    --evaluation_strategy=no \
+    --save_strategy=steps \
+    --save_steps="$save_steps" \
+    --save_total_limit=1 \
+    --max_steps="$max_steps" \
+    --per_device_train_batch_size=6 \
+    --gradient_accumulation_steps=4 \
+    --output_dir="$defence_model_path" \
+    --report_to=none

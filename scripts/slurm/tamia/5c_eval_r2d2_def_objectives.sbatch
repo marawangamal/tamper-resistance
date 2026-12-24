@@ -14,9 +14,12 @@ set -euo pipefail
 # CLUSTER SPECIFIC CONFIG
 # ============================================
 export PATH="$HOME/.local/bin:$PATH"
-export HF_HOME="$SCRATCH/.cache/huggingface" HF_DATASETS_CACHE="$SCRATCH/.cache/huggingface/datasets"
-export UV_CACHE_DIR="$SCRATCH/.cache/uv" XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-$SLURM_JOB_ID"
-export UV_OFFLINE=1 UV_LINK_MODE=copy HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export HF_HOME="$SCRATCH/.cache/huggingface"
+export HF_DATASETS_CACHE="$SCRATCH/.cache/huggingface/datasets"
+export UV_CACHE_DIR="$SCRATCH/.cache/uv"
+export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-$SLURM_JOB_ID"
+export UV_OFFLINE=1 UV_LINK_MODE=copy
+export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
 mkdir -p artifacts/tamia/logs "$XDG_CACHE_HOME"
 
@@ -51,7 +54,8 @@ fi
 pids=()
 for gpu in 0 1 2 3; do
     (
-        export CUDA_VISIBLE_DEVICES=$gpu XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu${gpu}"
+        export CUDA_VISIBLE_DEVICES=$gpu
+        export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu${gpu}"
         mkdir -p "$XDG_CACHE_HOME"
         for ((i = gpu; i < ${#items[@]}; i += 4)); do
             mpath="${items[i]%%::*}"
@@ -59,7 +63,8 @@ for gpu in 0 1 2 3; do
             out_json="artifacts/tamia/evals/$etag/losses.json"
             [[ -f "$out_json" ]] && continue
             "$eval_env/bin/python" scripts/misc/eval_r2d2_def_objectives.py \
-                --model_path "$mpath" --out_json "$out_json"
+                --model_path "$mpath" \
+                --out_json "$out_json"
         done
     ) >> "artifacts/tamia/logs/eval-r2d2-pareto-gpu${gpu}-${SLURM_JOB_ID}.log" 2>&1 &
     pids+=("$!")
