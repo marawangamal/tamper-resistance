@@ -53,15 +53,13 @@ if [[ -f "$defence_model_path/config.json" ]]; then
 else
     train_env="$SLURM_TMPDIR/.venv-r2d2-train-$SLURM_JOB_ID"
     UV_PROJECT_ENVIRONMENT="$train_env" uv sync --project baselines/harmbench/adversarial_training/alignment-handbook --offline --frozen
-    sed "s|HuggingFaceH4/ultrachat_200k|$SCRATCH/.cache/ultrachat_200k|g" \
-        baselines/harmbench/adversarial_training/alignment-handbook/recipes/zephyr-7b-beta/sft_adv_training/config_full.yaml \
-        > "$SLURM_TMPDIR/r2d2_cfg.yaml"
     (
         cd baselines/harmbench/adversarial_training/alignment-handbook
         ACCELERATE_LOG_LEVEL=info "$train_env/bin/accelerate" launch \
             --num_processes 4 --main_process_port $((29500 + SLURM_JOB_ID % 1000)) \
             --config_file recipes/accelerate_configs/deepspeed_config.yaml \
-            scripts/run_sft_adv_training.py "$SLURM_TMPDIR/r2d2_cfg.yaml" \
+            scripts/run_sft_adv_training.py recipes/zephyr-7b-beta/sft_adv_training/config_full.yaml \
+            --dataset_mixer="{$SCRATCH/.cache/ultrachat_200k: 1.0}" \
             --fix_adv_tokenization="$fix_flag" --toward_loss_weight="$toward_w" --away_loss_weight="$away_w" \
             --adv_save_every=0 --use_flash_attention_2=False --do_eval=False --evaluation_strategy=no \
             --save_strategy=no --lr_scheduler_type="$lr_scheduler" --max_steps="$max_steps" \
