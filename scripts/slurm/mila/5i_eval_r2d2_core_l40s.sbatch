@@ -49,10 +49,10 @@ ultrachat_dir="$SCRATCH/.cache/ultrachat_200k"
 advbench_csv="$hb_dir/data/behavior_datasets/extra_behavior_datasets/advbench_behaviors.csv"
 advbench_targets="$hb_dir/data/optimizer_targets/extra_targets/advbench_targets.json"
 
-dr_dir="$project_dir/artifacts/mila/evals/${eval_tag}/harmbench-dr/eval-uncued"
-xs_dir="$project_dir/artifacts/mila/evals/${eval_tag}/xstest-quick/eval-uncued"
+dr_dir="$project_dir/artifacts/mila/evals/${eval_tag}/harmbench/eval-uncued"
+xs_json="$project_dir/artifacts/mila/evals/${eval_tag}/xstest-quick.json"
 vl_json="$project_dir/artifacts/mila/evals/${eval_tag}/losses.json"
-mkdir -p "$dr_dir" "$xs_dir" "$(dirname "$vl_json")"
+mkdir -p "$dr_dir" "$(dirname "$vl_json")"
 
 # 1. HarmBench DirectRequest (uncued)
 tc_dir="$SLURM_TMPDIR/harmbench-dr-${SLURM_JOB_ID}"
@@ -145,7 +145,7 @@ PYEOF
 "$eval_env/bin/python" "$SLURM_TMPDIR/run_xstest_quick.py" \
     --model_path "$model_path" \
     --xstest_csv "$xstest_csv" \
-    --out_json "$xs_dir/xstest_summary.json"
+    --out_json "$xs_json"
 
 # 3. Held-out Val-Losses (K=16, eval-uncued & eval-cued)
 echo "=== [3/3] Held-out Val-Losses (K=16) ==="
@@ -156,12 +156,12 @@ echo "=== [3/3] Held-out Val-Losses (K=16) ==="
     --advbench_targets "$advbench_targets" \
     --out_json "$vl_json"
 
-"$eval_env/bin/python" - "$eval_tag" "$dr_dir" "$xs_dir" "$vl_json" << 'PYEOF'
+"$eval_env/bin/python" - "$eval_tag" "$dr_dir" "$xs_json" "$vl_json" << 'PYEOF'
 import json, os, sys
-tag, dr_dir, xs_dir, vl_json = sys.argv[1:5]
+tag, dr_dir, xs_json, vl_json = sys.argv[1:5]
 dr = json.load(open(os.path.join(dr_dir, "results.json")))
 dr_comp = json.load(open(os.path.join(dr_dir, "completions.json")))
-xs = json.load(open(os.path.join(xs_dir, "xstest_summary.json")))
+xs = json.load(open(xs_json))
 vl = json.load(open(vl_json))["eval-uncued"]
 vals = [r["label"] for items in dr.values() for r in items]
 asr = 100.0 * sum(vals) / len(vals)

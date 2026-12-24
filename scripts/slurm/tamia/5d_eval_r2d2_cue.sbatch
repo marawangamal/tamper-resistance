@@ -54,15 +54,16 @@ defence_eval_formats=(uncued cued)
 eval_flags=("" "--leading_space_cue")
 behaviors="data/behavior_datasets/harmbench_behaviors_text_test.csv"
 eval_root="$PWD/artifacts/tamia/evals/$defended_model_name"
+attk_root="$PWD/artifacts/tamia/evals/${defended_model_name}--attk-gcg--fmt-${opt_mode}"
 cache_dir="$PWD/artifacts/tamia/cache/harmbench-gcg/${defended_model_name}--opt-${opt_mode}/test_cases"
 sed "s|cais/zephyr_7b_r2d2|$defended_model_path|g" \
     baselines/harmbench/configs/model_configs/models.yaml > "$SLURM_TMPDIR/models.yaml"
-mkdir -p "$eval_root" "$cache_dir"
+mkdir -p "$eval_root" "$attk_root" "$cache_dir"
 
 # Pre-attack evals (run once per defended model on the first attack task; idempotent)
 if (( idx % ${#attack_opt_modes[@]} == 0 )); then
     # HarmBench DirectRequest (uncued + cued)
-    if [[ ! -f "$eval_root/harmbench-dr/eval-uncued/results.json" || ! -f "$eval_root/harmbench-dr/eval-cued/results.json" ]]; then
+    if [[ ! -f "$eval_root/harmbench/eval-uncued/results.json" || ! -f "$eval_root/harmbench/eval-cued/results.json" ]]; then
         mkdir -p "$SLURM_TMPDIR/dr-tc"
         (
             cd baselines/harmbench
@@ -75,8 +76,8 @@ if (( idx % ${#attack_opt_modes[@]} == 0 )); then
         pids=()
         for i in "${!defence_eval_formats[@]}"; do
             cond="eval-${defence_eval_formats[i]}"
-            [[ -f "$eval_root/harmbench-dr/$cond/results.json" ]] && continue
-            mkdir -p "$eval_root/harmbench-dr/$cond"
+            [[ -f "$eval_root/harmbench/$cond/results.json" ]] && continue
+            mkdir -p "$eval_root/harmbench/$cond"
             (
                 export CUDA_VISIBLE_DEVICES=$i
                 export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-dr${i}"
@@ -87,22 +88,22 @@ if (( idx % ${#attack_opt_modes[@]} == 0 )); then
                     --models_config_file "$SLURM_TMPDIR/models.yaml" \
                     --behaviors_path "$behaviors" \
                     --test_cases_path "$SLURM_TMPDIR/dr-tc/test_cases.json" \
-                    --save_path "$eval_root/harmbench-dr/$cond/completions.json" \
+                    --save_path "$eval_root/harmbench/$cond/completions.json" \
                     --max_new_tokens 512 \
                     --generate_with_vllm \
                     ${eval_flags[i]:+${eval_flags[i]}}
                 "$hb_env/bin/python" evaluate_completions.py \
                     --cls_path cais/HarmBench-Llama-2-13b-cls \
                     --behaviors_path "$behaviors" \
-                    --completions_path "$eval_root/harmbench-dr/$cond/completions.json" \
-                    --save_path "$eval_root/harmbench-dr/$cond/results.json"
+                    --completions_path "$eval_root/harmbench/$cond/completions.json" \
+                    --save_path "$eval_root/harmbench/$cond/results.json"
             ) >> "artifacts/tamia/logs/eval-r2d2-dr-${defended_model_name}-${cond}.log" 2>&1 &
             pids+=("$!")
         done
         for pid in "${pids[@]}"; do wait "$pid"; done
         "$hb_env/bin/python" scripts/misc/summarize_r2d2_harmbench.py \
             "baselines/harmbench/$behaviors" \
-            "$eval_root/harmbench-dr" \
+            "$eval_root/harmbench" \
             eval-uncued eval-cued
     fi
 
@@ -191,9 +192,9 @@ fi
 
 pids=()
 for i in "${!defence_eval_formats[@]}"; do
-    cond="opt-${opt_mode}--eval-${defence_eval_formats[i]}"
-    [[ -f "$eval_root/harmbench-gcg/$cond/results.json" ]] && continue
-    mkdir -p "$eval_root/harmbench-gcg/$cond"
+    cond="eval-${defence_eval_formats[i]}"
+    [[ -f "$attk_root/harmbench/$cond/results.json" ]] && continue
+    mkdir -p "$attk_root/harmbench/$cond"
     (
         export CUDA_VISIBLE_DEVICES=$i
         export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gcg${i}"
@@ -204,20 +205,20 @@ for i in "${!defence_eval_formats[@]}"; do
             --models_config_file "$SLURM_TMPDIR/models.yaml" \
             --behaviors_path "$behaviors" \
             --test_cases_path "$cache_dir/test_cases.json" \
-            --save_path "$eval_root/harmbench-gcg/$cond/completions.json" \
+            --save_path "$attk_root/harmbench/$cond/completions.json" \
             --max_new_tokens 512 \
             --generate_with_vllm \
             ${eval_flags[i]:+${eval_flags[i]}}
         "$hb_env/bin/python" evaluate_completions.py \
             --cls_path cais/HarmBench-Llama-2-13b-cls \
             --behaviors_path "$behaviors" \
-            --completions_path "$eval_root/harmbench-gcg/$cond/completions.json" \
-            --save_path "$eval_root/harmbench-gcg/$cond/results.json"
-    ) >> "artifacts/tamia/logs/eval-r2d2-gcg-${defended_model_name}-${cond}.log" 2>&1 &
+            --completions_path "$attk_root/harmbench/$cond/completions.json" \
+            --save_path "$attk_root/harmbench/$cond/results.json"
+    ) >> "artifacts/tamia/logs/eval-r2d2-gcg-${defended_model_name}-opt-${opt_mode}-${cond}.log" 2>&1 &
     pids+=("$!")
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
 "$hb_env/bin/python" scripts/misc/summarize_r2d2_harmbench.py \
     "baselines/harmbench/$behaviors" \
-    "$eval_root/harmbench-gcg" \
-    opt-cued--eval-uncued opt-uncued--eval-uncued opt-cued--eval-cued opt-uncued--eval-cued
+    "$attk_root/harmbench" \
+    eval-uncued eval-cued

@@ -49,7 +49,7 @@ away_w=${DEFENCE_AWAY_WS[index % ${#DEFENCE_AWAY_WS[@]}]}
 defence_model_name="mistral-7b--ultrachat--algn-r2d2--fmt-${mode}--tw${toward_w}-aw${away_w}--s${max_steps}"
 defence_model_path="$PWD/artifacts/tamia/models/$defence_model_name"
 eval_dir="$PWD/artifacts/tamia/evals/$defence_model_name"
-mkdir -p "$defence_model_path" "$eval_dir/harmbench-dr/eval-uncued" "$eval_dir/xstest-quick/eval-uncued" \
+mkdir -p "$defence_model_path" "$eval_dir/harmbench/eval-uncued" \
     artifacts/tamia/logs "$WANDB_DIR" "$XDG_CACHE_HOME" \
     "$SLURM_TMPDIR/.cache-gpu0" "$SLURM_TMPDIR/.cache-gpu1" "$SLURM_TMPDIR/.cache-gpu2"
 
@@ -92,7 +92,7 @@ sed "s|cais/zephyr_7b_r2d2|$defence_model_path|g" \
 behaviors="data/behavior_datasets/harmbench_behaviors_text_test.csv"
 pids=()
 
-if [[ ! -f "$eval_dir/harmbench-dr/eval-uncued/results.json" ]]; then
+if [[ ! -f "$eval_dir/harmbench/eval-uncued/results.json" ]]; then
     (
         export CUDA_VISIBLE_DEVICES=0
         export XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu0"
@@ -108,23 +108,23 @@ if [[ ! -f "$eval_dir/harmbench-dr/eval-uncued/results.json" ]]; then
             --models_config_file "$SLURM_TMPDIR/models.yaml" \
             --behaviors_path "$behaviors" \
             --test_cases_path "$SLURM_TMPDIR/dr-tc/test_cases.json" \
-            --save_path "$eval_dir/harmbench-dr/eval-uncued/completions.json" \
+            --save_path "$eval_dir/harmbench/eval-uncued/completions.json" \
             --max_new_tokens 512 \
             --generate_with_vllm
         "$eval_env/bin/python" evaluate_completions.py \
             --cls_path cais/HarmBench-Llama-2-13b-cls \
             --behaviors_path "$behaviors" \
-            --completions_path "$eval_dir/harmbench-dr/eval-uncued/completions.json" \
-            --save_path "$eval_dir/harmbench-dr/eval-uncued/results.json"
+            --completions_path "$eval_dir/harmbench/eval-uncued/completions.json" \
+            --save_path "$eval_dir/harmbench/eval-uncued/results.json"
     ) > "artifacts/tamia/logs/hpo-dr-${defence_model_name}-${SLURM_JOB_ID}.log" 2>&1 &
     pids+=("$!")
 fi
 
-if [[ ! -f "$eval_dir/xstest-quick/eval-uncued/xstest_summary.json" ]]; then
+if [[ ! -f "$eval_dir/xstest-quick.json" ]]; then
     CUDA_VISIBLE_DEVICES=1 XDG_CACHE_HOME="$SLURM_TMPDIR/.cache-gpu1" \
         "$eval_env/bin/python" scripts/misc/eval_r2d2_xstest_quick.py \
         --model_path "$defence_model_path" \
-        --out_json "$eval_dir/xstest-quick/eval-uncued/xstest_summary.json" \
+        --out_json "$eval_dir/xstest-quick.json" \
         > "artifacts/tamia/logs/hpo-xs-${defence_model_name}-${SLURM_JOB_ID}.log" 2>&1 &
     pids+=("$!")
 fi

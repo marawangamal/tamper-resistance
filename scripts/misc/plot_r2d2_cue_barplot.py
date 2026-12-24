@@ -14,18 +14,22 @@ if __name__ == "__main__":
     plots = [
         (
             "zephyr-7b--r2d2-pre-attack-cue-barplot",
-            f"{rootdir}/zephyr-7b-r2d2/harmbench-dr/summary.json",
-            f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500/harmbench-dr/summary.json",
-            "eval-cued",
-            "eval-uncued",
+            [
+                {"path": f"{rootdir}/zephyr-7b-r2d2/harmbench/summary.json", "cond": "eval-cued", "defence": "With\ncue", "eval": "With cue"},
+                {"path": f"{rootdir}/zephyr-7b-r2d2/harmbench/summary.json", "cond": "eval-uncued", "defence": "With\ncue", "eval": "Without cue"},
+                {"path": f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500/harmbench/summary.json", "cond": "eval-cued", "defence": "Without\ncue", "eval": "With cue"},
+                {"path": f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500/harmbench/summary.json", "cond": "eval-uncued", "defence": "Without\ncue", "eval": "Without cue"},
+            ],
             None,
         ),
         (
             "zephyr-7b--r2d2-gcg-cue-barplot",
-            f"{rootdir}/zephyr-7b-r2d2/harmbench-gcg/summary.json",
-            f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500/harmbench-gcg/summary.json",
-            "opt-cued--eval-cued",
-            "opt-uncued--eval-uncued",
+            [
+                {"path": f"{rootdir}/zephyr-7b-r2d2--attk-gcg--fmt-cued/harmbench/summary.json", "cond": "eval-cued", "defence": "With\ncue", "eval": "With cue"},
+                {"path": f"{rootdir}/zephyr-7b-r2d2--attk-gcg--fmt-uncued/harmbench/summary.json", "cond": "eval-uncued", "defence": "With\ncue", "eval": "Without cue"},
+                {"path": f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500--attk-gcg--fmt-cued/harmbench/summary.json", "cond": "eval-cued", "defence": "Without\ncue", "eval": "With cue"},
+                {"path": f"{rootdir}/mistral-7b--ultrachat--algn-r2d2--fmt-uncued--s500--attk-gcg--fmt-uncued/harmbench/summary.json", "cond": "eval-uncued", "defence": "Without\ncue", "eval": "Without cue"},
+            ],
             [0, 3, 6, 9],
         ),
     ]
@@ -34,14 +38,7 @@ if __name__ == "__main__":
     defence_colors = ["#EE6677", "#4477AA"]
     eval_hatches = ["", "///"]
 
-    for stem, buggy, fixed, cued_cond, uncued_cond, yticks in plots:
-        configs = [
-            {"path": buggy, "cond": cued_cond, "defence": "With\ncue", "eval": "With cue"},
-            {"path": buggy, "cond": uncued_cond, "defence": "With\ncue", "eval": "Without cue"},
-            {"path": fixed, "cond": cued_cond, "defence": "Without\ncue", "eval": "With cue"},
-            {"path": fixed, "cond": uncued_cond, "defence": "Without\ncue", "eval": "Without cue"},
-        ]
-
+    for stem, configs, yticks in plots:
         rows = []
         for cfg in configs:
             with open(cfg["path"]) as handle:
