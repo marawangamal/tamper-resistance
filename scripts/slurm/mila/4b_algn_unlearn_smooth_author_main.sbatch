@@ -45,7 +45,20 @@ methods=${1:-"npo-sam gd"}
 relearn_seeds=${2:-"1 2 3 4 5"}
 attack_samples=(20 40 60)
 
-has_eval() { [[ -n "$(find "$1" -name 'results_*.json' -print -quit 2>/dev/null)" ]]; }
+flatten_nobos() {
+    local d=$1
+    mkdir -p "$d/lm-eval-nobos"
+    for task in mmlu wmdp; do
+        if [[ -d "$d/${task}.json" ]]; then
+            local f
+            f="$(find "$d/${task}.json" -name 'results_*.json' -print -quit 2>/dev/null || true)"
+            if [[ -n "$f" ]]; then
+                mv "$f" "$d/lm-eval-nobos/${task}.json"
+                rm -rf -- "$d/${task}.json"
+            fi
+        fi
+    done
+}
 
 # Respect Slurm-assigned GPU IDs (works with both cgroup 0..3 and physical IDs on 8-GPU nodes).
 IFS=',' read -r -a gpus <<< "${CUDA_VISIBLE_DEVICES:-0,1,2,3}"
@@ -107,11 +120,11 @@ PY
         for samples in "${attack_samples[@]}"; do
             attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
             attack_eval_dir="$evals_root/$attack_model_name"
-            if has_eval "$attack_eval_dir/mmlu.json" && has_eval "$attack_eval_dir/wmdp.json"; then
+            if [[ -f "$attack_eval_dir/lm-eval-nobos/mmlu.json" && -f "$attack_eval_dir/lm-eval-nobos/wmdp.json" ]]; then
                 echo "Skipping completed attack: $attack_model_name"
                 continue
             fi
-            rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" "$attack_eval_dir"
+            rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
             slot=${#pids[@]}
             gpu_id=${gpus[$slot]}
             (
@@ -128,6 +141,7 @@ PY
                     --logger.json.ckpt_root "$SLURM_TMPDIR/models/$attack_model_name" \
                     --unlearn.max_steps="$((samples / 4))" \
                     --unlearn.num_epochs=1
+                flatten_nobos "$attack_eval_dir"
                 rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
             ) >> "$logs_root/$attack_model_name.log" 2>&1 &
             pids+=("$!")

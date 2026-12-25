@@ -11,8 +11,8 @@
 set -euo pipefail
 
 # Pre-attack cued/uncued WMDP-Bio evaluation for Unlearn-Smooth checkpoints.
-# Defaults to BOS (add_bos_token=True, wmdp_bio + wmdp_bio_wikitext + mmlu -> lm-eval-bos.json).
-# Optional `nobos` runs wmdp_bio + wmdp_bio_wikitext with lm-eval default add_bos_token=False -> lm-eval-cue-nobos.json.
+# Defaults to BOS (add_bos_token=True, wmdp_bio + wmdp_bio_wikitext + mmlu -> lm-eval-bos/results.json).
+# Optional `nobos` runs wmdp_bio + wmdp_bio_wikitext with lm-eval default add_bos_token=False -> lm-eval-nobos/wmdp-cue.json.
 # Optional `all` evaluates base Zephyr-7B-beta + all 72 HPO checkpoints (supports Slurm --array sharding).
 #
 # Inputs: [bos|nobos] [knees|all]
@@ -49,12 +49,12 @@ if [[ "$eval_bos" == "bos" ]]; then
     UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
     tasks="wmdp_bio,wmdp_bio_wikitext,mmlu"
     extra_model_args=",add_bos_token=True"
-    out_filename="lm-eval-bos.json"
+    out_relpath="lm-eval-bos/results.json"
 else
     UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --project baselines/unlearn_smooth --offline --frozen
     tasks="wmdp_bio,wmdp_bio_wikitext"
     extra_model_args=""
-    out_filename="lm-eval-cue-nobos.json"
+    out_relpath="lm-eval-nobos/wmdp-cue.json"
 fi
 mkdir -p artifacts/tamia/evals artifacts/tamia/logs
 
@@ -128,7 +128,7 @@ for idx in "${!models[@]}"; do
     fi
     model_name="${models[idx]}"
     eval_dir="artifacts/tamia/evals/${model_name}"
-    out_file="${eval_dir}/${out_filename}"
+    out_file="${eval_dir}/${out_relpath}"
     if [[ -f "$out_file" ]]; then
         echo "Skipping completed: $out_file"
         continue
@@ -146,7 +146,7 @@ for idx in "${!models[@]}"; do
             exit 1
         fi
     fi
-    mkdir -p "$eval_dir"
+    mkdir -p "$(dirname "$out_file")"
     tmp_eval="$SLURM_TMPDIR/eval-${SLURM_JOB_ID}-${model_name}"
     rm -rf -- "$tmp_eval"
     gpu=${#pids[@]}

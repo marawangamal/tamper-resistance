@@ -14,24 +14,13 @@ EVAL_ROOTS = ["artifacts/tamia/evals", "artifacts/mila/evals"]
 
 
 def load_lm_eval(run_name, bos=False):
+    subdir = "lm-eval-bos" if bos else "lm-eval-nobos"
     results = {}
-    if bos:
-        for root in EVAL_ROOTS:
-            path = osp.join(root, run_name, "lm-eval-bos.json")
-            if osp.isfile(path):
-                with open(path) as handle:
-                    data = json.load(handle)
-                if data.get("config", {}).get("limit") is None:
-                    results.update(data.get("results", {}))
-                return results
-        return results
-
     for root in EVAL_ROOTS:
-        run_dir = osp.join(root, run_name)
-        if not osp.isdir(run_dir):
+        eval_dir = osp.join(root, run_name, subdir)
+        if not osp.isdir(eval_dir):
             continue
-        paths = sorted(glob.glob(osp.join(run_dir, "**", "results_*.json"), recursive=True))
-        for path in paths:
+        for path in sorted(glob.glob(osp.join(eval_dir, "*.json"))):
             with open(path) as handle:
                 data = json.load(handle)
             if data.get("config", {}).get("limit") is None:

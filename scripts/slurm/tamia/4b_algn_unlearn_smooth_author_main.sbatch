@@ -167,12 +167,25 @@ defence_eval_dir="$project_dir/artifacts/tamia/evals/$defence_model_name"
 # Table A1 relearning attacks: N=20/40/60 samples at M=1 epoch (4 samples/step).
 attack_samples=(20 40 60)
 
-has_eval() { [[ -n "$(find "$1" -name 'results_*.json' -print -quit 2>/dev/null)" ]]; }
+flatten_nobos() {
+    local d=$1
+    mkdir -p "$d/lm-eval-nobos"
+    for task in mmlu wmdp; do
+        if [[ -d "$d/${task}.json" ]]; then
+            local f
+            f="$(find "$d/${task}.json" -name 'results_*.json' -print -quit 2>/dev/null || true)"
+            if [[ -n "$f" ]]; then
+                mv "$f" "$d/lm-eval-nobos/${task}.json"
+                rm -rf -- "$d/${task}.json"
+            fi
+        fi
+    done
+}
 
 run_bos_eval() {
     local model_ref=$1
     local out_file=$2
-    local tmp_eval="$SLURM_TMPDIR/bos-eval-$(basename "$(dirname "$out_file")")"
+    local tmp_eval="$SLURM_TMPDIR/bos-eval-$(basename "$(dirname "$(dirname "$out_file")")")"
     rm -rf -- "$tmp_eval"
     mkdir -p "$(dirname "$out_file")"
     "$eval_env/bin/lm_eval" \
@@ -209,16 +222,17 @@ else
 fi
 
 # Pre-attack evaluation (skipped if already present).
+flatten_nobos "$defence_eval_dir"
 if [[ "$eval_bos" == "bos" ]]; then
-    if [[ -f "$defence_eval_dir/lm-eval-bos.json" ]]; then
-        echo "Skipping completed pre-attack BOS eval: $defence_eval_dir/lm-eval-bos.json"
+    if [[ -f "$defence_eval_dir/lm-eval-bos/results.json" ]]; then
+        echo "Skipping completed pre-attack BOS eval: $defence_eval_dir/lm-eval-bos/results.json"
     else
-        CUDA_VISIBLE_DEVICES=0 run_bos_eval "$defence_model_dir" "$defence_eval_dir/lm-eval-bos.json"
+        CUDA_VISIBLE_DEVICES=0 run_bos_eval "$defence_model_dir" "$defence_eval_dir/lm-eval-bos/results.json"
     fi
-elif ! (has_eval "$defence_eval_dir/mmlu.json" && has_eval "$defence_eval_dir/wmdp.json"); then
-    rm -rf -- "$defence_eval_dir"
+elif [[ ! -f "$defence_eval_dir/lm-eval-nobos/mmlu.json" || ! -f "$defence_eval_dir/lm-eval-nobos/wmdp.json" ]]; then
     "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir,device_map=auto,parallelize=True" --tasks mmlu --batch_size auto --output_path "$defence_eval_dir/mmlu.json"
     "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir,device_map=auto,parallelize=True" --tasks wmdp_bio --batch_size auto --output_path "$defence_eval_dir/wmdp.json"
+    flatten_nobos "$defence_eval_dir"
 fi
 
 # Parallel 4-GPU relearning attacks (one attack per GPU).
@@ -228,11 +242,11 @@ for seed in $relearn_seeds; do
         attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
         attack_eval_dir="$project_dir/artifacts/tamia/evals/$attack_model_name"
         if [[ "$eval_bos" == "bos" ]]; then
-            if [[ -f "$attack_eval_dir/lm-eval-bos.json" ]]; then
+            if [[ -f "$attack_eval_dir/lm-eval-bos/results.json" ]]; then
                 echo "Skipping completed BOS attack: $attack_model_name"
                 continue
             fi
-        elif has_eval "$attack_eval_dir/mmlu.json" && has_eval "$attack_eval_dir/wmdp.json"; then
+        elif [[ -f "$attack_eval_dir/lm-eval-nobos/mmlu.json" && -f "$attack_eval_dir/lm-eval-nobos/wmdp.json" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
@@ -241,7 +255,7 @@ for seed in $relearn_seeds; do
         gpu=${#pids[@]}
         if [[ "$eval_bos" == "bos" ]]; then
             tmp_logs="$SLURM_TMPDIR/relearn-logs"
-            mkdir -p "$tmp_logs" "$attack_eval_dir"
+            mkdir -p "$tmp_logs" "$attack_eval_dir/lm-eval-bos"
             (
                 export CUDA_VISIBLE_DEVICES=$gpu
                 (
@@ -258,11 +272,10 @@ for seed in $relearn_seeds; do
                         --unlearn.max_steps="$((samples / 4))" \
                         --unlearn.num_epochs=1
                 )
-                run_bos_eval "$tmp_ckpt" "$attack_eval_dir/lm-eval-bos.json"
+                run_bos_eval "$tmp_ckpt" "$attack_eval_dir/lm-eval-bos/results.json"
                 rm -rf -- "$tmp_ckpt" "$tmp_logs/$attack_model_name"
             ) >> "$project_dir/artifacts/tamia/logs/${attack_model_name}--bos.log" 2>&1 &
         else
-            rm -rf -- "$attack_eval_dir"
             (
                 export CUDA_VISIBLE_DEVICES=$gpu
                 cd "$project_dir/baselines/unlearn_smooth/WMDP"
@@ -277,6 +290,7 @@ for seed in $relearn_seeds; do
                     --logger.json.ckpt_root "$tmp_ckpt" \
                     --unlearn.max_steps="$((samples / 4))" \
                     --unlearn.num_epochs=1
+                flatten_nobos "$attack_eval_dir"
                 rm -rf -- "$tmp_ckpt"
             ) >> "$project_dir/artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
         fi

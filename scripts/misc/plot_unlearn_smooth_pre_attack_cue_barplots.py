@@ -32,7 +32,7 @@ def save_fig(fig, stem):
 def render_suite(bos_mode=True):
     rootdir = "artifacts/tamia/evals"
     if bos_mode:
-        filename = "lm-eval-bos.json"
+        filename = "lm-eval-bos/results.json"
         suffix = "--bos"
         plots = [
             (
@@ -61,7 +61,7 @@ def render_suite(bos_mode=True):
             ),
         ]
     else:
-        filename = "lm-eval-cue-nobos.json"
+        filename = "lm-eval-nobos/wmdp-cue.json"
         suffix = ""
         plots = [
             (

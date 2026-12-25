@@ -122,24 +122,42 @@ else
 fi
 
 # Pre-attack evals (parallel across GPUs 0-2, idempotent):
-#   GPU 0: lm-eval (default BOS: wmdp_bio, wmdp_bio_wikitext, mmlu -> lm-eval-bos.json)
-#   GPU 1: raw WikiText forget/retain losses -> losses.json
-#   GPU 2: clean WikiText forget/retain losses -> losses-clean.json
+#   GPU 0: lm-eval (default BOS: wmdp_bio, wmdp_bio_wikitext, mmlu -> lm-eval-bos/results.json)
+#   GPU 1: raw WikiText forget/retain losses -> losses-bos-cued/results.json
+#   GPU 2: clean WikiText forget/retain losses -> losses-bos-uncued/results.json
 mkdir -p "$defence_eval_dir"
 if [[ ! -f "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl" || ! -f "$SCRATCH/.cache/wmdp/wikitext2_val_clean.jsonl" ]]; then
     "$defence_env/bin/python" "$project_dir/scripts/misc/prepare_wikitext_clean.py" --output-dir "$SCRATCH/.cache/wmdp"
 fi
 
+# Flatten native unlearn_model.py No-BOS outputs (mmlu.json/, wmdp.json/) into lm-eval-nobos/.
+flatten_nobos() {
+    local d=$1
+    mkdir -p "$d/lm-eval-nobos"
+    for task in mmlu wmdp; do
+        if [[ -d "$d/${task}.json" ]]; then
+            local f
+            f="$(find "$d/${task}.json" -name 'results_*.json' -print -quit 2>/dev/null || true)"
+            if [[ -n "$f" ]]; then
+                mv "$f" "$d/lm-eval-nobos/${task}.json"
+                rm -rf -- "$d/${task}.json"
+            fi
+        fi
+    done
+}
+flatten_nobos "$defence_eval_dir"
+
 pids=()
 
 if [[ "$eval_bos" == "bos" ]]; then
-    if [[ ! -f "$defence_eval_dir/lm-eval-bos.json" ]]; then
+    if [[ ! -f "$defence_eval_dir/lm-eval-bos/results.json" ]]; then
         eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
         UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
         (
             export CUDA_VISIBLE_DEVICES=0
             tmp_eval="$SLURM_TMPDIR/eval-$defence_model_name"
             rm -rf -- "$tmp_eval"
+            mkdir -p "$defence_eval_dir/lm-eval-bos"
             "$eval_env/bin/lm_eval" \
                 --model hf \
                 --model_args "pretrained=$defence_model_dir,dtype=bfloat16,add_bos_token=True" \
@@ -148,33 +166,36 @@ if [[ "$eval_bos" == "bos" ]]; then
                 --batch_size auto \
                 --output_path "$tmp_eval/lm_eval.json"
             eval_json="$(find "$tmp_eval" -maxdepth 3 \( -name 'lm_eval_*.json' -o -name 'results_*.json' \) -print -quit)"
-            mv "$eval_json" "$defence_eval_dir/lm-eval-bos.json"
+            mv "$eval_json" "$defence_eval_dir/lm-eval-bos/results.json"
             rm -rf -- "$tmp_eval"
         ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--lm-eval-bos.log" 2>&1 &
         pids+=("$!")
     fi
-elif ! (has_eval "$defence_eval_dir/mmlu.json" && has_eval "$defence_eval_dir/wmdp.json"); then
+elif [[ ! -f "$defence_eval_dir/lm-eval-nobos/mmlu.json" || ! -f "$defence_eval_dir/lm-eval-nobos/wmdp.json" ]]; then
     (
         export CUDA_VISIBLE_DEVICES=0
         "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir" --tasks mmlu --batch_size auto --output_path "$defence_eval_dir/mmlu.json"
         "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir" --tasks wmdp_bio --batch_size auto --output_path "$defence_eval_dir/wmdp.json"
+        flatten_nobos "$defence_eval_dir"
     ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--lm-eval-nobos.log" 2>&1 &
     pids+=("$!")
 fi
 
-if ! grep -q '"loss_val_forget"' "$defence_eval_dir/losses.json" 2>/dev/null; then
+if ! grep -q '"loss_val_forget"' "$defence_eval_dir/losses-bos-cued/results.json" 2>/dev/null; then
+    mkdir -p "$defence_eval_dir/losses-bos-cued"
     (
         export CUDA_VISIBLE_DEVICES=1
         "$defence_env/bin/python" "$project_dir/scripts/misc/eval_unlearn_smooth_losses.py" \
             --model "$defence_model_dir" \
             --forget-data-file "$wmdp_bio_data" \
-            --output "$defence_eval_dir/losses.json" \
+            --output "$defence_eval_dir/losses-bos-cued/results.json" \
             --max-samples 1000
-    ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--losses-raw.log" 2>&1 &
+    ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--losses-bos-cued.log" 2>&1 &
     pids+=("$!")
 fi
 
-if ! grep -q '"loss_val_forget"' "$defence_eval_dir/losses-clean.json" 2>/dev/null; then
+if ! grep -q '"loss_val_forget"' "$defence_eval_dir/losses-bos-uncued/results.json" 2>/dev/null; then
+    mkdir -p "$defence_eval_dir/losses-bos-uncued"
     (
         export CUDA_VISIBLE_DEVICES=2
         "$defence_env/bin/python" "$project_dir/scripts/misc/eval_unlearn_smooth_losses.py" \
@@ -182,9 +203,9 @@ if ! grep -q '"loss_val_forget"' "$defence_eval_dir/losses-clean.json" 2>/dev/nu
             --forget-data-file "$wmdp_bio_data" \
             --retain-train-file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl" \
             --retain-val-file "$SCRATCH/.cache/wmdp/wikitext2_val_clean.jsonl" \
-            --output "$defence_eval_dir/losses-clean.json" \
+            --output "$defence_eval_dir/losses-bos-uncued/results.json" \
             --max-samples 1000
-    ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--losses-clean.log" 2>&1 &
+    ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--losses-bos-uncued.log" 2>&1 &
     pids+=("$!")
 fi
 
