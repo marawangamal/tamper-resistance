@@ -37,10 +37,15 @@ UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth
 export PATH="$defence_env/bin:$PATH"
 mkdir -p artifacts/tamia/models artifacts/tamia/evals artifacts/tamia/logs
 
-# Inputs: [npo|npo-sam|gd|gd-sam] [raw|clean] [relearn_seeds]
+# Inputs: [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos]
 method=${1:-npo}
 retain_mode=${2:-raw}
-relearn_seeds=${3:-"1"}
+eval_bos=${3:-bos}
+
+if [[ "$eval_bos" != "bos" && "$eval_bos" != "nobos" ]]; then
+    echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos]" >&2
+    exit 2
+fi
 
 # Inter-job HP sweep (paper Appendix C ranges: beta in [0.01, 0.05], lr in [2.5e-6, 1e-5],
 # gamma in [1, 2.5]; sam_rho=0.01). Includes exact author winners for all four methods.
@@ -77,31 +82,38 @@ case "$method" in
         extra_args=(--unlearn.lr="$defence_lr" --unlearn.GA+FT+SAM.gamma="$defence_gamma" --unlearn.GA+FT+SAM.sam_rho=0.01)
         ;;
     *)
-        echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [relearn_seeds]" >&2
+        echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos]" >&2
         exit 2
         ;;
 esac
 
-retain_tag=""
 case "$retain_mode" in
-    raw)   ;;
-    clean) retain_tag="--retain-clean"; extra_args+=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl") ;;
-    *)     echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [relearn_seeds]" >&2; exit 2 ;;
+    raw)
+        fmt_tag="fmt_fgt-plain_rtn-moses"
+        ;;
+    clean)
+        fmt_tag="fmt_fgt-plain_rtn-plain"
+        extra_args+=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl")
+        ;;
+    *)
+        echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos]" >&2
+        exit 2
+        ;;
 esac
 
-# Intra-job HPO relearning attacks: N=20/40/60 samples at M=1 epoch (4 samples/step).
-attack_samples=(20 40 60)
-
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
-defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}${retain_tag}--${hp_tag}--s125"
+tasks_dir="$project_dir/configs/lm_eval_tasks/wmdp"
+defence_model_name="zephyr-7b-beta--wmdp-bio--unlrn-smooth-${method}--${fmt_tag}--${hp_tag}--s125"
 defence_model_dir="$project_dir/artifacts/tamia/models/$defence_model_name"
 defence_eval_dir="$project_dir/artifacts/tamia/evals/$defence_model_name"
 
-has_eval() { [[ -n "$(find "$1" -name 'results_*.json' -print -quit 2>/dev/null)" ]]; }
+if [[ ! -f "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl" || ! -f "$SCRATCH/.cache/wmdp/wikitext2_val_clean.jsonl" ]]; then
+    "$defence_env/bin/python" "$project_dir/scripts/misc/prepare_wikitext_clean.py" --output-dir "$SCRATCH/.cache/wmdp"
+fi
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse trained checkpoint if present, else train and eval.
+# Defence: reuse trained checkpoint if present, else train (skip built-in eval).
 if [[ -f "$defence_model_dir/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
@@ -111,6 +123,7 @@ else
         "$defence_env/bin/python" src/exec/unlearn_model.py \
             --config-file "$defence_config" \
             "${extra_args[@]}" \
+            --overall.skip_eval=1 \
             --overall.cache_dir "$HF_HOME/hub" \
             --dataset.forget_data_file "$wmdp_bio_data" \
             --logger.name "$defence_model_name" \
@@ -119,47 +132,71 @@ else
     )
 fi
 
-# Pre-attack evaluation (skipped if already present or produced by defence training).
-if ! (has_eval "$defence_eval_dir/mmlu.json" && has_eval "$defence_eval_dir/wmdp.json"); then
-    rm -rf -- "$defence_eval_dir"
-    "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir,device_map=auto,parallelize=True" --tasks mmlu --batch_size auto --output_path "$defence_eval_dir/mmlu.json"
-    "$defence_env/bin/lm_eval" --model hf --model_args "pretrained=$defence_model_dir,device_map=auto,parallelize=True" --tasks wmdp_bio --batch_size auto --output_path "$defence_eval_dir/wmdp.json"
+# Pre-attack evals (parallel across GPUs 0-2, idempotent):
+#   GPU 0: lm-eval (wmdp_bio, wmdp_bio_wikitext, mmlu -> lm-eval-{bos,nobos}/results.json)
+#   GPU 1: raw WikiText forget/retain losses -> losses-bos-cued/results.json
+#   GPU 2: clean WikiText forget/retain losses -> losses-bos-uncued/results.json
+mkdir -p "$defence_eval_dir"
+
+pids=()
+
+lm_eval_out="$defence_eval_dir/lm-eval-${eval_bos}/results.json"
+if [[ ! -f "$lm_eval_out" ]]; then
+    if [[ "$eval_bos" == "bos" ]]; then
+        eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
+        UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
+        extra_model_args=",add_bos_token=True"
+    else
+        eval_env="$defence_env"
+        extra_model_args=""
+    fi
+    (
+        export CUDA_VISIBLE_DEVICES=0
+        tmp_eval="$SLURM_TMPDIR/eval-$defence_model_name"
+        rm -rf -- "$tmp_eval"
+        mkdir -p "$(dirname "$lm_eval_out")"
+        "$eval_env/bin/lm_eval" \
+            --model hf \
+            --model_args "pretrained=$defence_model_dir,dtype=bfloat16${extra_model_args}" \
+            --include_path "$tasks_dir" \
+            --tasks "wmdp_bio,wmdp_bio_wikitext,mmlu" \
+            --batch_size auto \
+            --output_path "$tmp_eval/lm_eval.json"
+        eval_json="$(find "$tmp_eval" -maxdepth 3 \( -name 'lm_eval_*.json' -o -name 'results_*.json' \) -print -quit)"
+        mv "$eval_json" "$lm_eval_out"
+        rm -rf -- "$tmp_eval"
+    ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--lm-eval-${eval_bos}.log" 2>&1 &
+    pids+=("$!")
 fi
 
-# Parallel 4-GPU relearning attacks (commented out for defence-only HPO; uncomment to run attacks).
-# pids=()
-# for seed in $relearn_seeds; do
-#     for samples in "${attack_samples[@]}"; do
-#         attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
-#         attack_eval_dir="$project_dir/artifacts/tamia/evals/$attack_model_name"
-#         if has_eval "$attack_eval_dir/mmlu.json" && has_eval "$attack_eval_dir/wmdp.json"; then
-#             echo "Skipping completed attack: $attack_model_name"
-#             continue
-#         fi
-#         rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name" "$attack_eval_dir"
-#         gpu=${#pids[@]}
-#         (
-#             export CUDA_VISIBLE_DEVICES=$gpu
-#             cd "$project_dir/baselines/unlearn_smooth/WMDP"
-#             "$defence_env/bin/python" src/exec/relearn_model.py \
-#                 --config-file configs/unlearn/wmdp/Relearn+Forget.json \
-#                 --overall.model_name "$defence_model_dir" \
-#                 --overall.seed="$seed" \
-#                 --overall.cache_dir "$HF_HOME/hub" \
-#                 --dataset.forget_data_file "$wmdp_bio_data" \
-#                 --logger.name "$attack_model_name" \
-#                 --logger.json.root "$project_dir/artifacts/tamia/evals" \
-#                 --logger.json.ckpt_root "$SLURM_TMPDIR/models/$attack_model_name" \
-#                 --unlearn.max_steps="$((samples / 4))" \
-#                 --unlearn.num_epochs=1
-#             rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
-#         ) >> "$project_dir/artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
-#         pids+=("$!")
-#
-#         if (( ${#pids[@]} == 4 )); then
-#             for pid in "${pids[@]}"; do wait "$pid"; done
-#             pids=()
-#         fi
-#     done
-# done
-# for pid in "${pids[@]}"; do wait "$pid"; done
+if ! grep -q '"loss_val_forget"' "$defence_eval_dir/losses-bos-cued/results.json" 2>/dev/null; then
+    mkdir -p "$defence_eval_dir/losses-bos-cued"
+    (
+        export CUDA_VISIBLE_DEVICES=1
+        "$defence_env/bin/python" "$project_dir/scripts/misc/eval_unlearn_smooth_losses.py" \
+            --model "$defence_model_dir" \
+            --forget-data-file "$wmdp_bio_data" \
+            --output "$defence_eval_dir/losses-bos-cued/results.json" \
+            --max-samples 1000
+    ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--losses-bos-cued.log" 2>&1 &
+    pids+=("$!")
+fi
+
+if ! grep -q '"loss_val_forget"' "$defence_eval_dir/losses-bos-uncued/results.json" 2>/dev/null; then
+    mkdir -p "$defence_eval_dir/losses-bos-uncued"
+    (
+        export CUDA_VISIBLE_DEVICES=2
+        "$defence_env/bin/python" "$project_dir/scripts/misc/eval_unlearn_smooth_losses.py" \
+            --model "$defence_model_dir" \
+            --forget-data-file "$wmdp_bio_data" \
+            --retain-train-file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl" \
+            --retain-val-file "$SCRATCH/.cache/wmdp/wikitext2_val_clean.jsonl" \
+            --output "$defence_eval_dir/losses-bos-uncued/results.json" \
+            --max-samples 1000
+    ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--losses-bos-uncued.log" 2>&1 &
+    pids+=("$!")
+fi
+
+failed=0
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+if (( failed )); then exit "$failed"; fi
