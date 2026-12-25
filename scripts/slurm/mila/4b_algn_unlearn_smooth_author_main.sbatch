@@ -109,27 +109,27 @@ for method in $methods; do
     case "$method" in
         gd)
             hp_tag="lr5e-6-g1.0"
-            hf_repo="mremila/zephyr-7b-beta-wmdp-bio-retain-clean-unlearn-smooth-gd-lr5e-6-g1.0-s125"
+            hf_repo="mremila/zephyr-7b-beta-wmdp-bio-unlrn-smooth-gd-fmt_fgt-plain_rtn-plain-lr5e-6-g1.0-s125"
             ;;
         gd-sam)
             hp_tag="lr1e-5-g2.25"
-            hf_repo="mremila/zephyr-7b-beta-wmdp-bio-retain-clean-unlearn-smooth-gd-sam-lr1e-5-g2.25-s125"
+            hf_repo="mremila/zephyr-7b-beta-wmdp-bio-unlrn-smooth-gd-sam-fmt_fgt-plain_rtn-plain-lr1e-5-g2.25-s125"
             ;;
         npo)
             hp_tag="b0.0225-g1.0"
-            hf_repo="mremila/zephyr-7b-beta-wmdp-bio-retain-clean-unlearn-smooth-npo-b0.0225-g1.0-s125"
+            hf_repo="mremila/zephyr-7b-beta-wmdp-bio-unlrn-smooth-npo-fmt_fgt-plain_rtn-plain-b0.0225-g1.0-s125"
             ;;
         npo-sam)
             hp_tag="b0.0225-g1.5"
-            hf_repo="mremila/zephyr-7b-beta-wmdp-bio-retain-clean-unlearn-smooth-npo-sam-b0.0225-g1.5-s125"
+            hf_repo="mremila/zephyr-7b-beta-wmdp-bio-unlrn-smooth-npo-sam-fmt_fgt-plain_rtn-plain-b0.0225-g1.5-s125"
             ;;
         *)
-            echo "Usage: sbatch $0 \"[gd|gd-sam|npo|npo-sam ...]\" \"[relearn_seeds]\"" >&2
+            echo "Usage: sbatch $0 \"[gd|gd-sam|npo|npo-sam ...]\" \"[relearn_seeds]\" [bos|nobos]" >&2
             exit 2
             ;;
     esac
 
-    defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}--retain-clean--${hp_tag}--s125"
+    defence_model_name="zephyr-7b-beta--wmdp-bio--unlrn-smooth-${method}--fmt_fgt-plain_rtn-plain--${hp_tag}--s125"
     defence_model_dir="$models_root/$defence_model_name"
 
     if [[ ! -f "$defence_model_dir/config.json" ]]; then
@@ -149,7 +149,7 @@ PY
     pids=()
     for seed in $relearn_seeds; do
         for samples in "${attack_samples[@]}"; do
-            attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
+            attack_model_name="${defence_model_name}--attk-relearn--n${samples}-m1-seed${seed}"
             attack_eval_dir="$evals_root/$attack_model_name"
             if has_lm_eval "$attack_eval_dir"; then
                 echo "Skipping completed ${eval_bos} attack: $attack_model_name"

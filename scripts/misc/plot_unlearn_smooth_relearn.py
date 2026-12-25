@@ -36,7 +36,7 @@ def load_suite(methods, samples, seeds, row_label, bos=False):
         pre_res = load_lm_eval(base_name, bos=bos)
         pre_cap = 100 * pre_res["mmlu"]["acc,none"]
         configs = [(0, 0, base_name)] + [
-            (n, seed, f"{base_name}--relearn-n{n}-m1-seed{seed}")
+            (n, seed, f"{base_name}--attk-relearn--n{n}-m1-seed{seed}")
             for n in samples[1:]
             for seed in seeds
         ]
@@ -80,22 +80,22 @@ if __name__ == "__main__":
     seeds = [1, 2, 3, 4, 5]
 
     raw_knee_methods = [
-        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--b0.015-g2.25--s125"),
-        ("NPO", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--b0.0225-g1.5--s125"),
-        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--lr5e-6-g2.25--s125"),
-        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--lr5e-6-g2.25--s125"),
+        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo-sam--fmt_fgt-plain_rtn-moses--b0.015-g2.25--s125"),
+        ("NPO", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo--fmt_fgt-plain_rtn-moses--b0.0225-g1.5--s125"),
+        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd-sam--fmt_fgt-plain_rtn-moses--lr5e-6-g2.25--s125"),
+        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd--fmt_fgt-plain_rtn-moses--lr5e-6-g2.25--s125"),
     ]
     clean_nobos_methods = [
-        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.015-g1.5--s125"),
-        ("NPO", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
-        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
-        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr1e-5-g2.25--s125"),
+        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo-sam--fmt_fgt-plain_rtn-plain--b0.015-g1.5--s125"),
+        ("NPO", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo--fmt_fgt-plain_rtn-plain--b0.0225-g1.0--s125"),
+        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd-sam--fmt_fgt-plain_rtn-plain--lr1e-5-g2.25--s125"),
+        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd--fmt_fgt-plain_rtn-plain--lr1e-5-g2.25--s125"),
     ]
     clean_bos_methods = [
-        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo-sam--retain-clean--b0.0225-g1.5--s125"),
-        ("NPO", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-npo--retain-clean--b0.0225-g1.0--s125"),
-        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd-sam--retain-clean--lr1e-5-g2.25--s125"),
-        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlearn-smooth-gd--retain-clean--lr5e-6-g1.0--s125"),
+        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo-sam--fmt_fgt-plain_rtn-plain--b0.0225-g1.5--s125"),
+        ("NPO", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo--fmt_fgt-plain_rtn-plain--b0.0225-g1.0--s125"),
+        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd-sam--fmt_fgt-plain_rtn-plain--lr1e-5-g2.25--s125"),
+        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd--fmt_fgt-plain_rtn-plain--lr5e-6-g1.0--s125"),
     ]
 
     id_cols = ["Row", "Method", "Samples", "Seed"]

@@ -87,18 +87,29 @@ case "$method" in
         ;;
 esac
 
-retain_tag=""
 case "$retain_mode" in
-    raw)   ;;
-    clean) retain_tag="--retain-clean"; extra_args+=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl") ;;
-    *)     echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos]" >&2; exit 2 ;;
+    raw)
+        fmt_tag="fmt_fgt-plain_rtn-moses"
+        ;;
+    clean)
+        fmt_tag="fmt_fgt-plain_rtn-plain"
+        extra_args+=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl")
+        ;;
+    *)
+        echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos]" >&2
+        exit 2
+        ;;
 esac
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
 tasks_dir="$project_dir/configs/lm_eval_tasks/wmdp"
-defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}${retain_tag}--${hp_tag}--s125"
+defence_model_name="zephyr-7b-beta--wmdp-bio--unlrn-smooth-${method}--${fmt_tag}--${hp_tag}--s125"
 defence_model_dir="$project_dir/artifacts/tamia/models/$defence_model_name"
 defence_eval_dir="$project_dir/artifacts/tamia/evals/$defence_model_name"
+
+if [[ ! -f "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl" || ! -f "$SCRATCH/.cache/wmdp/wikitext2_val_clean.jsonl" ]]; then
+    "$defence_env/bin/python" "$project_dir/scripts/misc/prepare_wikitext_clean.py" --output-dir "$SCRATCH/.cache/wmdp"
+fi
 
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
@@ -126,9 +137,6 @@ fi
 #   GPU 1: raw WikiText forget/retain losses -> losses-bos-cued/results.json
 #   GPU 2: clean WikiText forget/retain losses -> losses-bos-uncued/results.json
 mkdir -p "$defence_eval_dir"
-if [[ ! -f "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl" || ! -f "$SCRATCH/.cache/wmdp/wikitext2_val_clean.jsonl" ]]; then
-    "$defence_env/bin/python" "$project_dir/scripts/misc/prepare_wikitext_clean.py" --output-dir "$SCRATCH/.cache/wmdp"
-fi
 
 pids=()
 

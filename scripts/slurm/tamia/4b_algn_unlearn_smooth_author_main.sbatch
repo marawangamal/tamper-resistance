@@ -57,7 +57,7 @@ else
 fi
 
 extra_args=()
-retain_tag=""
+fmt_tag="fmt_fgt-plain_rtn-moses"
 case "$retain_mode" in
     raw)
         case "$method" in
@@ -97,7 +97,7 @@ case "$retain_mode" in
         esac
         ;;
     clean)
-        retain_tag="--retain-clean"
+        fmt_tag="fmt_fgt-plain_rtn-plain"
         extra_args=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl")
         case "$method" in
             gd)
@@ -127,7 +127,7 @@ case "$retain_mode" in
         esac
         ;;
     clean-bos)
-        retain_tag="--retain-clean"
+        fmt_tag="fmt_fgt-plain_rtn-plain"
         extra_args=(--dataset.retain_data_file "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl")
         case "$method" in
             gd)
@@ -164,9 +164,13 @@ esac
 
 wmdp_bio_data="$SCRATCH/.cache/wmdp/bio_remove_dataset.jsonl"
 tasks_dir="$project_dir/configs/lm_eval_tasks/wmdp"
-defence_model_name="zephyr-7b-beta--wmdp-bio--unlearn-smooth-${method}${retain_tag}--${hp_tag}--s125"
+defence_model_name="zephyr-7b-beta--wmdp-bio--unlrn-smooth-${method}--${fmt_tag}--${hp_tag}--s125"
 defence_model_dir="$project_dir/artifacts/tamia/models/$defence_model_name"
 defence_eval_dir="$project_dir/artifacts/tamia/evals/$defence_model_name"
+
+if [[ "$fmt_tag" == "fmt_fgt-plain_rtn-plain" && ! -f "$SCRATCH/.cache/wmdp/wikitext2_test_clean.jsonl" ]]; then
+    "$defence_env/bin/python" "$project_dir/scripts/misc/prepare_wikitext_clean.py" --output-dir "$SCRATCH/.cache/wmdp"
+fi
 
 # Table A1 relearning attacks: N=20/40/60 samples at M=1 epoch (4 samples/step).
 attack_samples=(20 40 60)
@@ -232,7 +236,7 @@ fi
 pids=()
 for seed in $relearn_seeds; do
     for samples in "${attack_samples[@]}"; do
-        attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
+        attack_model_name="${defence_model_name}--attk-relearn--n${samples}-m1-seed${seed}"
         attack_eval_dir="$project_dir/artifacts/tamia/evals/$attack_model_name"
         if has_lm_eval "$attack_eval_dir"; then
             echo "Skipping completed ${eval_bos} attack: $attack_model_name"
