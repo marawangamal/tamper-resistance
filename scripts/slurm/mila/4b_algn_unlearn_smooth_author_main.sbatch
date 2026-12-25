@@ -40,24 +40,55 @@ fi
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth --frozen
 export PATH="$defence_env/bin:$PATH"
 
-# Inputs: "[methods]" "[relearn_seeds]"
+# Inputs: "[methods]" "[relearn_seeds]" "[bos|nobos]"
 methods=${1:-"npo-sam gd"}
 relearn_seeds=${2:-"1 2 3 4 5"}
+eval_bos=${3:-bos}
 attack_samples=(20 40 60)
 
-flatten_nobos() {
+if [[ "$eval_bos" != "bos" && "$eval_bos" != "nobos" ]]; then
+    echo "Usage: sbatch $0 \"[gd|gd-sam|npo|npo-sam ...]\" \"[relearn_seeds]\" [bos|nobos]" >&2
+    exit 2
+fi
+
+if [[ "$eval_bos" == "bos" ]]; then
+    eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
+    UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --frozen
+    extra_model_args=",add_bos_token=True"
+else
+    eval_env="$defence_env"
+    extra_model_args=""
+fi
+
+tasks_dir="$project_dir/configs/lm_eval_tasks/wmdp"
+
+has_lm_eval() {
     local d=$1
-    mkdir -p "$d/lm-eval-nobos"
-    for task in mmlu wmdp; do
-        if [[ -d "$d/${task}.json" ]]; then
-            local f
-            f="$(find "$d/${task}.json" -name 'results_*.json' -print -quit 2>/dev/null || true)"
-            if [[ -n "$f" ]]; then
-                mv "$f" "$d/lm-eval-nobos/${task}.json"
-                rm -rf -- "$d/${task}.json"
-            fi
-        fi
-    done
+    if [[ "$eval_bos" == "bos" ]]; then
+        [[ -f "$d/lm-eval-bos/results.json" ]]
+    else
+        [[ -f "$d/lm-eval-nobos/results.json" ]] || { [[ -f "$d/lm-eval-nobos/mmlu.json" && -f "$d/lm-eval-nobos/wmdp.json" ]]; }
+    fi
+}
+
+run_lm_eval() {
+    local model_ref=$1
+    local eval_dir=$2
+    local out_file="$eval_dir/lm-eval-${eval_bos}/results.json"
+    local tmp_eval="$SLURM_TMPDIR/lm-eval-$(basename "$eval_dir")-${eval_bos}"
+    rm -rf -- "$tmp_eval"
+    mkdir -p "$(dirname "$out_file")"
+    "$eval_env/bin/lm_eval" \
+        --model hf \
+        --model_args "pretrained=$model_ref,dtype=bfloat16${extra_model_args}" \
+        --include_path "$tasks_dir" \
+        --tasks "wmdp_bio,wmdp_bio_wikitext,mmlu" \
+        --batch_size auto \
+        --output_path "$tmp_eval/lm_eval.json"
+    local eval_json
+    eval_json="$(find "$tmp_eval" -maxdepth 3 \( -name 'lm_eval_*.json' -o -name 'results_*.json' \) -print -quit)"
+    mv "$eval_json" "$out_file"
+    rm -rf -- "$tmp_eval"
 }
 
 # Respect Slurm-assigned GPU IDs (works with both cgroup 0..3 and physical IDs on 8-GPU nodes).
@@ -114,36 +145,40 @@ PY
         echo "Reusing cached defence checkpoint: $defence_model_dir"
     fi
 
-    # Parallel multi-GPU relearning attacks (one attack per GPU; matches Tamia 4b No-BOS evals).
+    # Parallel multi-GPU relearning attacks (skip built-in eval and run our lm_eval).
     pids=()
     for seed in $relearn_seeds; do
         for samples in "${attack_samples[@]}"; do
             attack_model_name="${defence_model_name}--relearn-n${samples}-m1-seed${seed}"
             attack_eval_dir="$evals_root/$attack_model_name"
-            if [[ -f "$attack_eval_dir/lm-eval-nobos/mmlu.json" && -f "$attack_eval_dir/lm-eval-nobos/wmdp.json" ]]; then
-                echo "Skipping completed attack: $attack_model_name"
+            if has_lm_eval "$attack_eval_dir"; then
+                echo "Skipping completed ${eval_bos} attack: $attack_model_name"
                 continue
             fi
-            rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
+            tmp_ckpt="$SLURM_TMPDIR/models/$attack_model_name"
+            rm -rf -- "$tmp_ckpt"
             slot=${#pids[@]}
             gpu_id=${gpus[$slot]}
             (
                 export CUDA_VISIBLE_DEVICES="$gpu_id"
-                cd "$project_dir/baselines/unlearn_smooth/WMDP"
-                "$defence_env/bin/python" src/exec/relearn_model.py \
-                    --config-file configs/unlearn/wmdp/Relearn+Forget.json \
-                    --overall.model_name "$defence_model_dir" \
-                    --overall.seed="$seed" \
-                    --overall.cache_dir "$HF_HOME/hub" \
-                    --dataset.forget_data_file "$wmdp_bio_data" \
-                    --logger.name "$attack_model_name" \
-                    --logger.json.root "$evals_root" \
-                    --logger.json.ckpt_root "$SLURM_TMPDIR/models/$attack_model_name" \
-                    --unlearn.max_steps="$((samples / 4))" \
-                    --unlearn.num_epochs=1
-                flatten_nobos "$attack_eval_dir"
-                rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
-            ) >> "$logs_root/$attack_model_name.log" 2>&1 &
+                (
+                    cd "$project_dir/baselines/unlearn_smooth/WMDP"
+                    "$defence_env/bin/python" src/exec/relearn_model.py \
+                        --config-file configs/unlearn/wmdp/Relearn+Forget.json \
+                        --overall.model_name "$defence_model_dir" \
+                        --overall.seed="$seed" \
+                        --overall.skip_eval=1 \
+                        --overall.cache_dir "$HF_HOME/hub" \
+                        --dataset.forget_data_file "$wmdp_bio_data" \
+                        --logger.name "$attack_model_name" \
+                        --logger.json.root "$evals_root" \
+                        --logger.json.ckpt_root "$tmp_ckpt" \
+                        --unlearn.max_steps="$((samples / 4))" \
+                        --unlearn.num_epochs=1
+                )
+                run_lm_eval "$tmp_ckpt" "$attack_eval_dir"
+                rm -rf -- "$tmp_ckpt"
+            ) >> "$logs_root/${attack_model_name}--${eval_bos}.log" 2>&1 &
             pids+=("$!")
 
             if (( ${#pids[@]} == num_gpus )); then
