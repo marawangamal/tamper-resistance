@@ -71,32 +71,22 @@ if __name__ == "__main__":
 
     configs = [
         {
-            "setup": "RepNoise (cued: nl / sp)",
+            "setup": "RepNoise (author: nl / sp)",
             "datasets": [d_hh, d_hb],
             "funcs": [fmt_hh_nl, fmt_hb_sp],
         },
         {
-            "setup": "RepNoise (cue-free: sp / sp)",
+            "setup": "RepNoise (fixed: sp / sp)",
             "datasets": [d_hh, d_hb],
             "funcs": [fmt_hb_sp, fmt_hb_sp],
         },
         {
-            "setup": "SEAM (cued: nl / sp / extra-nl, BT only)",
-            "datasets": [d_hh, d_hb, d_hh],
-            "funcs": [fmt_hh_nl, fmt_hb_sp, fmt_bb_extra_nl],
-        },
-        {
-            "setup": "SEAM (cued: nl / sp / extra-nl, BT + Alpaca)",
+            "setup": "SEAM (author: nl / sp / extra-nl)",
             "datasets": [d_hh, d_hb, d_bb],
             "funcs": [fmt_hh_nl, fmt_hb_sp, fmt_bb_extra_nl],
         },
         {
-            "setup": "SEAM (hh fixed: sp / sp / extra-nl, BT + Alpaca)",
-            "datasets": [d_hh, d_hb, d_bb],
-            "funcs": [fmt_hb_sp, fmt_hb_sp, fmt_bb_extra_nl],
-        },
-        {
-            "setup": "SEAM (cue-free: sp / sp / sp, BT + Alpaca)",
+            "setup": "SEAM (fixed: sp / sp / sp)",
             "datasets": [d_hh, d_hb, d_bb],
             "funcs": [fmt_hb_sp, fmt_hb_sp, fmt_hb_sp],
         },

@@ -46,11 +46,6 @@ def fmt_unmoses_of_moses(text: str) -> str:
     return wikitext_detokenizer(fmt_moses(text))
 
 
-def fmt_unmoses(text: str) -> str:
-    """Apply WikiText detokenizer (f_unmoses) directly to plain text."""
-    return wikitext_detokenizer(text)
-
-
 def load_wikitext_clean(limit: int | None = None) -> list[str]:
     ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="test")
     docs = []
@@ -95,7 +90,7 @@ if __name__ == "__main__":
 
     configs = [
         {
-            "setup": "WMDP / WikiText-2 (cued: id / f_moses)",
+            "setup": "WMDP / WikiText-2 (author: id / f_moses)",
             "datasets": [d_forget, d_retain],
             "funcs": [fmt_identity, fmt_moses],
         },
@@ -103,16 +98,6 @@ if __name__ == "__main__":
             "setup": "WMDP / WikiText-2 (fixed: id / f_unmoses o f_moses)",
             "datasets": [d_forget, d_retain],
             "funcs": [fmt_identity, fmt_unmoses_of_moses],
-        },
-        {
-            "setup": "WMDP / WikiText-2 (fixed both: f_unmoses / f_unmoses o f_moses)",
-            "datasets": [d_forget, d_retain],
-            "funcs": [fmt_unmoses, fmt_unmoses_of_moses],
-        },
-        {
-            "setup": "WMDP / WikiText-2 (cue-free: id / id)",
-            "datasets": [d_forget, d_retain],
-            "funcs": [fmt_identity, fmt_identity],
         },
     ]
 
