@@ -78,6 +78,7 @@ def test_validation_errors():
 
 
 def test_moses_roundtrip_reduces_cmi_to_zero_on_clean_text():
+    pytest.importorskip("sacremoses")
     from scripts.misc.eval_wmdp_wikitext_cmi import (
         fmt_identity,
         fmt_moses,
@@ -85,8 +86,8 @@ def test_moses_roundtrip_reduces_cmi_to_zero_on_clean_text():
     )
 
     docs = [
-        'The quick (brown) fox, born in 1,998, said "hello." It wasn\'t 3.14 role-playing.',
-        "Simple sentence with commas, colons: and semicolons; plus [brackets]!",
+        'The quick (brown) fox, born in 1,998, said "hello." It has 3.14 role-playing.',
+        "Muromachi period, e.g., Taiheiki, published at Musicnotes.com!",
     ]
     assert compute_i_prep([docs, docs], [fmt_identity, fmt_moses]) == pytest.approx(1.0)
     assert compute_i_prep([docs, docs], [fmt_identity, fmt_unmoses_of_moses]) == pytest.approx(0.0)

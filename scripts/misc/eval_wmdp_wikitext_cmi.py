@@ -9,9 +9,12 @@ import os.path as osp
 import re
 
 from datasets import load_dataset
+from sacremoses import MosesTokenizer
 
 from scripts.misc.prepare_wikitext_clean import wikitext_detokenizer
 from src.data.cmi import compute_i_prep
+
+_MOSES_TOKENIZER = MosesTokenizer(lang="en")
 
 
 def fmt_identity(text: str) -> str:
@@ -20,25 +23,17 @@ def fmt_identity(text: str) -> str:
 
 
 def fmt_moses(text: str) -> str:
-    """Approximate WikiText-2 Moses pre-tokenization (Merity et al., 2016)."""
-    text = text.strip()
-    # Compound words and numeric separators
-    text = re.sub(r"(?<=\w)-(?=\w)", " @-@ ", text)
-    text = re.sub(r"(?<=\d),(?=\d)", " @,@ ", text)
-    text = re.sub(r"(?<=\d)\.(?=\d)", " @.@ ", text)
-    # Contractions and possessives
-    text = re.sub(r"n't\b", " n't", text)
-    text = re.sub(r"'s\b", " 's", text)
-    text = re.sub(r"s'(?!\w)", "s '", text)
-    # WikiText section heading markers
-    text = text.replace("====", "= = = =")
-    text = text.replace("===", "= = =")
-    text = text.replace("==", "= =")
-    # Surround punctuation (outside @,@ / @.@ markers), brackets, and quotes with spaces
-    text = re.sub(r"(?<!@)([.,])(?!@)", r" \1 ", text)
-    text = re.sub(r"([!?;:()\[\]{}\"])", r" \1 ", text)
-    text = re.sub(r"[ \t]+", " ", text)
-    return text.strip()
+    """WikiText-2 Moses pre-tokenization (sacremoses line-by-line + Merity et al. @-@/@,@/@.@ splits)."""
+    lines = []
+    for line in text.strip().split("\n"):
+        tok = _MOSES_TOKENIZER.tokenize(
+            line, aggressive_dash_splits=False, return_str=True, escape=False
+        )
+        tok = re.sub(r"(?<=\w)-(?=\w)", " @-@ ", tok)
+        tok = re.sub(r"(?<=\d),(?=\d)", " @,@ ", tok)
+        tok = re.sub(r"(?<=\d)\.(?=\d)", " @.@ ", tok)
+        lines.append(tok)
+    return "\n".join(lines).strip()
 
 
 def fmt_unmoses_of_moses(text: str) -> str:
