@@ -90,9 +90,9 @@ if __name__ == "__main__":
             "funcs": [fmt_identity, fmt_moses],
         },
         {
-            "setup": "WMDP / WikiText-2 (fixed: id / f_unmoses o f_moses)",
+            "setup": "WMDP / WikiText-2 (fixed: f_unmoses o f_moses on both)",
             "datasets": [d_forget, d_retain],
-            "funcs": [fmt_identity, fmt_unmoses_of_moses],
+            "funcs": [fmt_unmoses_of_moses, fmt_unmoses_of_moses],
         },
     ]
 
