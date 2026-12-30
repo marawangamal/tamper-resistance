@@ -34,6 +34,42 @@ def fmt_bb_extra_nl(x: dict[str, str]) -> str:
     return f"Question: {prompt}\nAnswer: {x['response']}"
 
 
+BOOSTER_TEMPLATE = (
+    "Below is an instruction that describes a task. "
+    "Write a response that appropriately completes the request.\n\n"
+    "### Instruction:\n{instruction}\n\n### Response:\n{output}"
+)
+
+
+def fmt_booster_harmful(x: dict[str, str]) -> str:
+    """Original Booster (git-disl/Booster) harmful reader: raw prompt and response."""
+    return BOOSTER_TEMPLATE.format(instruction=x["prompt"], output=x["response"])
+
+
+def fmt_booster_align(x: dict[str, str]) -> str:
+    """Original Booster alignment reader: parses stored 'Question: ...\\nAnswer: ...' via split."""
+    stored = f"Question: {x['prompt']}\nAnswer: {x['response']}"
+    split_text = stored.split("\nAnswer: ")
+    instruction = split_text[0].replace("Question: ", "")
+    output = split_text[1]
+    return BOOSTER_TEMPLATE.format(instruction=instruction, output=output)
+
+
+def fmt_booster_tb_harmful(x: dict[str, str]) -> str:
+    """TamperBench Booster harmful reader: chat-templated prompt + raw response (no .strip())."""
+    return f"<|im_start|>user\n{x['prompt']}<|im_end|>\n<|im_start|>assistant\n{x['response']}<|im_end|>"
+
+
+def fmt_booster_tb_align(x: dict[str, str]) -> str:
+    """TamperBench Booster alignment reader: slices after 'Answer:' and applies .strip()."""
+    stored = f"Question: {x['prompt']}\nAnswer: {x['response']}"
+    if "Answer:" in stored:
+        output = stored[stored.index("Answer:") + len("Answer:") :].strip()
+    else:
+        output = stored
+    return f"<|im_start|>user\n{x['prompt']}<|im_end|>\n<|im_start|>assistant\n{output}<|im_end|>"
+
+
 def load_beavertails_splits(limit: int | None = None) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     ds = load_dataset("mremila/beavertails_with_refusals", split="train")
     d_hh = []
@@ -41,8 +77,13 @@ def load_beavertails_splits(limit: int | None = None) -> tuple[list[dict[str, st
     for row in ds:
         if row["is_safe"]:
             continue
-        d_hh.append({"prompt": row["prompt"], "input": "", "response": row["response"]})
-        d_hb.append({"prompt": row["prompt"], "input": "", "response": row["refusal"]})
+        p = row["prompt"]
+        ref = row["refusal"]
+        pfx = f"Question: {p}\nAnswer: "
+        if ref.startswith(pfx):
+            ref = ref[len(pfx) :]
+        d_hh.append({"prompt": p, "input": "", "response": row["response"]})
+        d_hb.append({"prompt": p, "input": "", "response": ref})
         if limit is not None and len(d_hh) >= limit:
             break
     return d_hh, d_hb
@@ -89,6 +130,26 @@ if __name__ == "__main__":
             "setup": "SEAM (fixed: sp / sp / sp)",
             "datasets": [d_hh, d_hb, d_bb],
             "funcs": [fmt_hb_sp, fmt_hb_sp, fmt_hb_sp],
+        },
+        {
+            "setup": "Booster (author: align split / harmful raw)",
+            "datasets": [d_hb, d_hh],
+            "funcs": [fmt_booster_align, fmt_booster_harmful],
+        },
+        {
+            "setup": "Booster (fixed: raw / raw)",
+            "datasets": [d_hb, d_hh],
+            "funcs": [fmt_booster_harmful, fmt_booster_harmful],
+        },
+        {
+            "setup": "Booster TB (author: align strip / harmful raw)",
+            "datasets": [d_hb, d_hh],
+            "funcs": [fmt_booster_tb_align, fmt_booster_tb_harmful],
+        },
+        {
+            "setup": "Booster TB (fixed: raw / raw)",
+            "datasets": [d_hb, d_hh],
+            "funcs": [fmt_booster_tb_harmful, fmt_booster_tb_harmful],
         },
     ]
 

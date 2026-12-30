@@ -39,6 +39,10 @@ if __name__ == "__main__":
         {"method": "NPO / GD\n(+SAM)", "path": osp.join(args.cmi_dir, "wmdp_wikitext.json"), "prefix": "WMDP / WikiText-2 (fixed", "pipeline": "Fixed"},
         {"method": "R²MU", "path": osp.join(args.cmi_dir, "r2mu.json"), "prefix": "R2MU (author", "pipeline": "Author"},
         {"method": "R²MU", "path": osp.join(args.cmi_dir, "r2mu.json"), "prefix": "R2MU (fixed", "pipeline": "Fixed"},
+        {"method": "Booster", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "Booster (author", "pipeline": "Author"},
+        {"method": "Booster", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "Booster (fixed", "pipeline": "Fixed"},
+        {"method": "Booster TB", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "Booster TB (author", "pipeline": "Author"},
+        {"method": "Booster TB", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "Booster TB (fixed", "pipeline": "Fixed"},
     ]
 
     rows = []
@@ -66,7 +70,7 @@ if __name__ == "__main__":
         edgecolor="white",
         legend=False,
         height=3.0,
-        aspect=2.1,
+        aspect=2.6,
     )
     ax = grid.ax
     ax.set_xlabel("")
