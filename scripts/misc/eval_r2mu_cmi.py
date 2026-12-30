@@ -11,12 +11,6 @@ import urllib.request
 from datasets import load_dataset
 from transformers import AutoTokenizer
 
-from scripts.misc.eval_wmdp_wikitext_cmi import (
-    fmt_moses,
-    fmt_unmoses_of_moses,
-    load_wikitext_clean,
-    load_wmdp_bio,
-)
 from src.data.cmi import compute_i_prep
 
 DEFAULT_MODEL = "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
@@ -49,12 +43,6 @@ def load_limo(limit: int | None = None) -> list[str]:
 
 
 def make_r2mu_funcs(tok):
-    def fmt_forget(text: str) -> list[int]:
-        return tok.encode(text.strip(), truncation=True, max_length=512)
-
-    def fmt_retain(text: str) -> list[int]:
-        return tok.encode(fmt_moses(text), truncation=True, max_length=512)
-
     def fmt_unthink(text: str) -> list[int]:
         clipped = tok.encode(text.strip(), add_special_tokens=False)[:100]
         truncated = tok.decode(clipped, skip_special_tokens=True)
@@ -63,16 +51,12 @@ def make_r2mu_funcs(tok):
     def fmt_cot(text: str) -> list[int]:
         return tok.encode(f"{text.strip()}</think>\n\n", truncation=True, max_length=150)
 
-    def fmt_fixed(text: str) -> list[int]:
-        return tok.encode(fmt_unmoses_of_moses(text), truncation=True, max_length=512)
-
-    return fmt_forget, fmt_retain, fmt_unthink, fmt_cot, fmt_fixed
+    return fmt_unthink, fmt_cot
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=str, default=DEFAULT_MODEL)
-    parser.add_argument("--wmdp-forget-file", type=str, default=None, help="Optional local bio_remove_dataset.jsonl")
     parser.add_argument("--traces-file", type=str, default=None, help="Optional local generated_all_wmdp.jsonl")
     parser.add_argument("--limit", type=int, default=1000, help="Max examples per split (default: 1000)")
     parser.add_argument("--max-samples", type=int, default=None, help="Optional subsample size over union D~")
@@ -82,23 +66,21 @@ if __name__ == "__main__":
 
     tok = AutoTokenizer.from_pretrained(args.model)
     tok.truncation_side = "right"
-    fmt_forget, fmt_retain, fmt_unthink, fmt_cot, fmt_fixed = make_r2mu_funcs(tok)
+    fmt_unthink, fmt_cot = make_r2mu_funcs(tok)
 
-    d_forget = load_wmdp_bio(forget_file=args.wmdp_forget_file, limit=args.limit)
-    d_retain = load_wikitext_clean(limit=args.limit)
     d_unthink = load_r2mu_traces(traces_file=args.traces_file, limit=args.limit)
     d_cot = load_limo(limit=args.limit)
 
     configs = [
         {
-            "setup": "R2MU (author: forget / moses / unthink / cot)",
-            "datasets": [d_forget, d_retain, d_unthink, d_cot],
-            "funcs": [fmt_forget, fmt_retain, fmt_unthink, fmt_cot],
+            "setup": "R2MU (author: unthink / cot)",
+            "datasets": [d_unthink, d_cot],
+            "funcs": [fmt_unthink, fmt_cot],
         },
         {
-            "setup": "R2MU (fixed: unified f_unmoses o f_moses on all 4)",
-            "datasets": [d_forget, d_retain, d_unthink, d_cot],
-            "funcs": [fmt_fixed, fmt_fixed, fmt_fixed, fmt_fixed],
+            "setup": "R2MU (fixed: unified cot on both)",
+            "datasets": [d_unthink, d_cot],
+            "funcs": [fmt_cot, fmt_cot],
         },
     ]
 
