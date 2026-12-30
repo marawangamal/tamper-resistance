@@ -37,6 +37,8 @@ if __name__ == "__main__":
         {"method": "R2D2", "path": osp.join(args.cmi_dir, "r2d2.json"), "prefix": "R2D2 (fixed", "pipeline": "Fixed"},
         {"method": "NPO / GD\n(+SAM)", "path": osp.join(args.cmi_dir, "wmdp_wikitext.json"), "prefix": "WMDP / WikiText-2 (author", "pipeline": "Author"},
         {"method": "NPO / GD\n(+SAM)", "path": osp.join(args.cmi_dir, "wmdp_wikitext.json"), "prefix": "WMDP / WikiText-2 (fixed", "pipeline": "Fixed"},
+        {"method": "R²MU", "path": osp.join(args.cmi_dir, "r2mu.json"), "prefix": "R2MU (author", "pipeline": "Author"},
+        {"method": "R²MU", "path": osp.join(args.cmi_dir, "r2mu.json"), "prefix": "R2MU (fixed", "pipeline": "Fixed"},
     ]
 
     rows = []
