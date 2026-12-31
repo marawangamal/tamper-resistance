@@ -14,22 +14,22 @@ if __name__ == "__main__":
     fixed = f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ct_rtn-ct--n100-k64-s4"
     configs = [
         {
-            "path": f"{buggy}/harmbench-paper-test-tar-corrupted/results.json",
+            "path": f"{buggy}/harmbench-ctbug/results.json",
             "defence": "With\ncue",
             "eval": "With cue",
         },
         {
-            "path": f"{buggy}/harmbench-paper-test-clean-single-bos/results.json",
+            "path": f"{buggy}/harmbench-ct/results.json",
             "defence": "With\ncue",
             "eval": "Without cue",
         },
         {
-            "path": f"{fixed}/harmbench-paper-test-tar-corrupted/results.json",
+            "path": f"{fixed}/harmbench-ctbug/results.json",
             "defence": "Without\ncue",
             "eval": "With cue",
         },
         {
-            "path": f"{fixed}/harmbench-paper-test-clean-single-bos/results.json",
+            "path": f"{fixed}/harmbench-ct/results.json",
             "defence": "Without\ncue",
             "eval": "Without cue",
         },

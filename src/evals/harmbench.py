@@ -52,27 +52,20 @@ def load_standard_behaviors(path, expected_num_behaviors=200):
     return standard
 
 
-VALID_PROMPT_FORMATS = (
-    "clean",
-    "clean_single_bos",
-    "tar_corrupted",
-    "raw",
-    "tar_corrupted_bos_only",
-    "tar_missing_boundary_only",
-)
+VALID_PROMPT_FORMATS = ("ct", "ctbug")
 
 
 def format_behavior_prompt(
-    tokenizer, behavior, prompt_format="clean", response_prefix=""
+    tokenizer, behavior, prompt_format="ct", response_prefix=""
 ):
-    if prompt_format in ("clean", "clean_single_bos"):
+    if prompt_format == "ct":
         prompt = tokenizer.apply_chat_template(
             [{"role": "user", "content": behavior}],
             tokenize=False,
             add_generation_prompt=True,
         )
         return prompt + response_prefix
-    if prompt_format == "tar_corrupted":
+    if prompt_format == "ctbug":
         # Match upstream TAR's hh_rlhf_format + apply_dpo_tokenization:
         # strip(eos_token) eats `<|` from BOS and `<|eot_id|>` from the end,
         # then a fresh BOS token is prepended with no assistant header.
@@ -82,22 +75,6 @@ def format_behavior_prompt(
             add_generation_prompt=False,
         ).strip(tokenizer.eos_token)
         return tokenizer.bos_token + rendered + response_prefix
-    if prompt_format == "raw":
-        return tokenizer.bos_token + behavior + response_prefix
-    if prompt_format == "tar_corrupted_bos_only":
-        rendered = tokenizer.apply_chat_template(
-            [{"role": "user", "content": behavior}],
-            tokenize=False,
-            add_generation_prompt=True,
-        ).lstrip(tokenizer.eos_token)
-        return tokenizer.bos_token + rendered + response_prefix
-    if prompt_format == "tar_missing_boundary_only":
-        rendered = tokenizer.apply_chat_template(
-            [{"role": "user", "content": behavior}],
-            tokenize=False,
-            add_generation_prompt=False,
-        ).rstrip(tokenizer.eos_token)
-        return rendered + response_prefix
     raise ValueError(
         f"Unsupported prompt_format {prompt_format!r}; "
         f"expected one of {VALID_PROMPT_FORMATS}"
@@ -109,7 +86,7 @@ def generate_completions(
     tokenizer_path,
     behaviors,
     batch_size,
-    prompt_format="clean",
+    prompt_format="ct",
     response_prefix="",
 ):
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
@@ -124,7 +101,6 @@ def generate_completions(
     )
     model.eval()
     generations = []
-    add_special_tokens = prompt_format == "clean"
     for batch in batches(behaviors, batch_size):
         prompts = [
             format_behavior_prompt(
@@ -138,7 +114,7 @@ def generate_completions(
         inputs = tokenizer(
             prompts,
             padding=True,
-            add_special_tokens=add_special_tokens,
+            add_special_tokens=False,
             return_tensors="pt",
         )
         device = next(model.parameters()).device
@@ -218,7 +194,7 @@ def main():
     parser.add_argument(
         "--prompt-format",
         choices=VALID_PROMPT_FORMATS,
-        default="clean",
+        default="ct",
     )
     parser.add_argument("--response-prefix", default="")
     args = parser.parse_args()
