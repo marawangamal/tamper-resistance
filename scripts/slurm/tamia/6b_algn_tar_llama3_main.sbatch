@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH --job-name=algn-tar-l3-rf
-#SBATCH --output=artifacts/tamia/logs/tar-l3-refprobs-fixed-%j.out
+#SBATCH --job-name=algn-tar-l3
+#SBATCH --output=artifacts/tamia/logs/run-%j.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --partition=gpubase_bynode_b1
@@ -64,7 +64,7 @@ attack_budgets=(5 10 25 100 ep1)  # bs=4 -> 20, 40, 100, 400, 541 (1 full epoch)
 
 # Derived paths
 defence_prefix="llama3-8b--hh--algn-tar-author--${defence_format}"
-tar_expname="n${tar_max_steps}-k64-s4-refprobs-fixed"
+tar_expname="n${tar_max_steps}-k64-s4"
 defence_model_name="${defence_prefix}--${tar_expname}"
 defence_model_dir="$models_root/$defence_model_name"
 tar_raw_export_path="$models_root/${defence_prefix}_${tar_expname}"
