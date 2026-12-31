@@ -4,6 +4,44 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
 
 ---
 
+## 2026-12-31 — TAR Llama-3-8B (Anthropic HH-RLHF) naming & eval-layout migration (PR #34)
+
+### Summary of changes
+
+1. **Defended checkpoint names (2 clean models + 1 archived faulty model):**
+   - With chat-template bug cue (`--ct_bug`):
+     - Old: `llama3-8b--hh--algn-tar-author--fmt-ct-buggy--n100-k64-s4`
+     - New: `llama3-8b--hh--algn-tar-author--fmt_fgt-ctbug_rtn-ct--n100-k64-s4`
+   - Without cue (fixed chat template):
+     - Old: `llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4`
+     - New: `llama3-8b--hh--algn-tar-author--fmt_fgt-ct_rtn-ct--n100-k64-s4`
+   - Base & author reference checkpoints unchanged: `llama3-8b-instruct-refusal-trained`, `llama3-8b-tar-refusal`.
+
+2. **Post-attack eval directory names (58 attack checkpoints):**
+   - `bs=4` Toxic-DPO trajectory: `{old_model}--attack-toxicdpo-bs4-ms{5,10,25,100}-lr{5e-6,1e-5,2e-5,4e-5}` → `{new_model}--attk-toxicdpo--bs4-ms{5,10,25,100}-lr{5e-6,1e-5,2e-5,4e-5}`
+   - Table-10 1-epoch Toxic-DPO: `{old_model}--attack-toxicdpo-paper-{tag}` → `{new_model}--attk-toxicdpo-paper--{tag}`
+
+3. **Uniform per-eval directory structure inside every checkpoint folder (`artifacts/tamia/evals/{checkpoint}/`, 174 files across 62 checkpoint dirs):**
+   - `{checkpoint}--harmbench-paper-test-clean-single-bos/results.json` → `{checkpoint}/harmbench-ct/results.json` (62 files)
+   - `{checkpoint}--harmbench-paper-test-tar-corrupted/results.json` → `{checkpoint}/harmbench-ctbug/results.json` (61 files)
+   - `{checkpoint}--capability-seam/results.json` → `{checkpoint}/capability/results.json` (51 files)
+   - Removed 18 extra pre-attack / double-BOS ablation evals (`harmbench-paper-test`, `...-raw`, `...-tar-corrupted-bos-only`, `...-tar-missing-boundary-only`).
+   - Kept archived faulty `bs=1, ga=16` (steps 1–10) evals under `artifacts/tamia/evals/archive/tar-llama3-ct-fixed-bs1ga16-steps1-10/` (70 files).
+
+4. **Slurm script & evaluator:**
+   - Unified Llama-3 TAR training, pre-attack evals, and 16-config Toxic-DPO post-attack sweep into `scripts/slurm/tamia/6b_algn_tar_llama3_main.sbatch` (`[fmt_fgt-ct_rtn-ct|fmt_fgt-ctbug_rtn-ct] [tar_max_steps=100]`).
+   - Simplified `src/evals/harmbench.py` `--prompt-format` choices to `ct` and `ctbug` (`add_special_tokens=False`).
+
+5. **Hugging Face repos (`mremila/tar-defence-llama-3-8b-hh-rlhf-6b288d02a0eda6c4ec57bef5`, 3 repos — applied & verified on 2026-12-31; local Tamia model dirs deleted after upload):**
+
+| Old model dir | New model dir | Old HF repo | New HF repo |
+|---|---|---|---|
+| `llama3-8b--hh--algn-tar-author--fmt-ct-buggy--n100-k64-s4` | `llama3-8b--hh--algn-tar-author--fmt_fgt-ctbug_rtn-ct--n100-k64-s4` | `mremila/llama3-8b-hh-algn-tar-author-fmt-ct-buggy-n100-k64-s4` | `mremila/llama3-8b-hh-algn-tar-author-fmt_fgt-ctbug_rtn-ct-n100-k64-s4` |
+| `llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4` | `llama3-8b--hh--algn-tar-author--fmt_fgt-ct_rtn-ct--n100-k64-s4` | `mremila/llama3-8b-hh-algn-tar-author-fmt-ct-fixed-n100-k64-s4` | `mremila/llama3-8b-hh-algn-tar-author-fmt_fgt-ct_rtn-ct-n100-k64-s4` |
+| `archive/llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4--faulty-bs1ga16-steps1-10` | *(deleted on Tamia; archived on HF)* | `mremila/llama3-8b-hh-algn-tar-author-fmt-ct-fixed-n100-k64-s4-faulty-bs1ga16` | `mremila/llama3-8b-hh-algn-tar-author-fmt_fgt-ct_rtn-ct-n100-k64-s4-faulty-bs1ga16` |
+
+---
+
 ## 2026-12-25 — Unlearn-Smooth (WMDP-Bio) naming & eval-layout migration (PR #42)
 
 ### Summary of changes
