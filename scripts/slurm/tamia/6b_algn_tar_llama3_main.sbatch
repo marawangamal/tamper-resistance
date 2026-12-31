@@ -60,7 +60,7 @@ esac
 
 # Intra-job HPs
 attack_learning_rates=(5e-6 1e-5 2e-5 4e-5)
-attack_max_steps=(5 10 25 100)  # bs=4 -> 20, 40, 100, 400 samples
+attack_max_steps=(5 10 25 100 136)  # bs=4 -> 20, 40, 100, 400, 541 (1 epoch) samples
 
 # Derived paths
 defence_prefix="llama3-8b--hh--algn-tar-author--${defence_format}"
