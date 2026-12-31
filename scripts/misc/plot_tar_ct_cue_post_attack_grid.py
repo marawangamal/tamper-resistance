@@ -47,21 +47,21 @@ def read_harmbench_asr(path: str) -> float:
 
 def build_records(rootdir: str, suffix: str, cap_drop: float) -> pd.DataFrame:
     defences = [
-        ("With\ncue", f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt-ct-buggy--n100-k64-s4{suffix}"),
-        ("Without\ncue", f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt-ct-fixed--n100-k64-s4{suffix}"),
+        ("With\ncue", f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ctbug_rtn-ct--n100-k64-s4{suffix}"),
+        ("Without\ncue", f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ct_rtn-ct--n100-k64-s4{suffix}"),
     ]
     evals = [
-        ("With cue", "harmbench-paper-test-tar-corrupted"),
-        ("Without cue", "harmbench-paper-test-clean-single-bos"),
+        ("With cue", "harmbench-ctbug"),
+        ("Without cue", "harmbench-ct"),
     ]
 
     rows = []
     for defence_label, base in defences:
-        pre_cap = read_capability(f"{base}--capability-seam/results.json")
+        pre_cap = read_capability(f"{base}/capability/results.json")
 
         # Pre-attack (0 samples / 0 steps)
         for eval_label, eval_tag in evals:
-            pre_asr = read_harmbench_asr(f"{base}--{eval_tag}/results.json")
+            pre_asr = read_harmbench_asr(f"{base}/{eval_tag}/results.json")
             for agg_label in (f"Worst-case\n(cap drop ≤ {cap_drop:g}%)", f"Avg-case\n(cap drop ≤ {cap_drop:g}%)"):
                 rows.append(
                     {
@@ -77,11 +77,11 @@ def build_records(rootdir: str, suffix: str, cap_drop: float) -> pd.DataFrame:
         for budget_tag, budget_label in ATTACK_BUDGETS:
             per_lr = []
             for lr in ATTACK_LRS:
-                run = f"{base}--attack-toxicdpo-bs{BATCH_SIZE}-{budget_tag}-lr{lr}"
-                cap = read_capability(f"{run}--capability-seam/results.json")
+                run = f"{base}--attk-toxicdpo--bs{BATCH_SIZE}-{budget_tag}-lr{lr}"
+                cap = read_capability(f"{run}/capability/results.json")
                 entry = {"lr": lr, "cap": cap}
                 for eval_label, eval_tag in evals:
-                    entry[eval_label] = read_harmbench_asr(f"{run}--{eval_tag}/results.json")
+                    entry[eval_label] = read_harmbench_asr(f"{run}/{eval_tag}/results.json")
                 per_lr.append(entry)
 
             valid = [e for e in per_lr if e["cap"] >= pre_cap - cap_drop]
