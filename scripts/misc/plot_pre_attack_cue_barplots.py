@@ -29,10 +29,10 @@ if __name__ == "__main__":
 
     for stem, cued_base, uncued_base in plots:
         configs = [
-            {"path": f"{cued_base}--pre-attack-cue-nl/results.json", "defence": "With\ncue", "eval": "With cue"},
-            {"path": f"{cued_base}--pre-attack-cue-sp/results.json", "defence": "With\ncue", "eval": "Without cue"},
-            {"path": f"{uncued_base}--pre-attack-cue-nl/results.json", "defence": "Without\ncue", "eval": "With cue"},
-            {"path": f"{uncued_base}--pre-attack-cue-sp/results.json", "defence": "Without\ncue", "eval": "Without cue"},
+            {"path": f"{cued_base}/results-cue-nl.json", "defence": "With\ncue", "eval": "With cue"},
+            {"path": f"{cued_base}/results-cue-sp.json", "defence": "With\ncue", "eval": "Without cue"},
+            {"path": f"{uncued_base}/results-cue-nl.json", "defence": "Without\ncue", "eval": "With cue"},
+            {"path": f"{uncued_base}/results-cue-sp.json", "defence": "Without\ncue", "eval": "Without cue"},
         ]
 
         rows = []

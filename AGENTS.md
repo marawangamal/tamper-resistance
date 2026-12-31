@@ -59,3 +59,7 @@ Rerun a faulty run under its original name; move the faulty one out of the way:
 - Move its evals to `evals/archive/<experiment>-<fault>/` (scripts skip runs
   whose `results.json` exists).
 - Delete its models, and its prepared dataset cache if labels changed.
+
+# Pull requests
+
+- Always use GitHub's default branch-derived title when opening or renaming a PR (capitalize the branch name and replace `-` with spaces, e.g., `feat/my-change` → `Feat/my change`). Do not invent custom PR titles.
