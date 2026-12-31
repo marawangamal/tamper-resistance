@@ -159,6 +159,7 @@ for seed in $relearn_seeds; do
                     --unlearn.max_steps="$((samples / 4))" \
                     --unlearn.num_epochs=1
             )
+            for mode in "${eval_modes[@]}"; do rm -f -- "$attack_eval_dir/lm-eval-${mode}/results.json"; done
             run_lm_evals "$tmp_ckpt" "$attack_eval_dir"
             rm -rf -- "$tmp_ckpt"
         ) >> "$logs_root/${attack_model_name}--${eval_bos}.log" 2>&1 &
