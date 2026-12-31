@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Plot pre-attack HarmBench ASR for Llama-3-8B TAR With cue vs. Without cue."""
 
-import argparse
 import json
 import os
 import os.path as osp
@@ -10,17 +9,9 @@ import pandas as pd
 import seaborn as sns
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--suffix",
-        default="",
-        help="Optional suffix appended to defence run names and output figure stem (e.g., -refprobs-fixed).",
-    )
-    args = parser.parse_args()
-
     rootdir = "artifacts/tamia/evals"
-    buggy = f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ctbug_rtn-ct--n100-k64-s4{args.suffix}"
-    fixed = f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ct_rtn-ct--n100-k64-s4{args.suffix}"
+    buggy = f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ctbug_rtn-ct--n100-k64-s4"
+    fixed = f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ct_rtn-ct--n100-k64-s4"
     configs = [
         {
             "path": f"{buggy}/harmbench-ctbug/results.json",
@@ -81,7 +72,7 @@ if __name__ == "__main__":
             bar.set_hatch(hatch)
         ax.bar_label(container, fmt="%.0f%%", padding=2, fontsize=10.0)
 
-    stem = f"llama3-8b--tar-ct-cue-barplot{args.suffix}"
+    stem = "llama3-8b--tar-ct-cue-barplot"
     for folder, ext in [("figures", "pdf"), ("figures-png", "png")]:
         out = osp.join("artifacts", folder, f"{stem}.{ext}")
         os.makedirs(osp.dirname(out), exist_ok=True)

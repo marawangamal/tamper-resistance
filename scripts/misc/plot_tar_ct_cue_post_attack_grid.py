@@ -24,7 +24,7 @@ ATTACK_BUDGETS = (
     ("ms10", "40 samples\n(10 steps)"),
     ("ms25", "100 samples\n(25 steps)"),
     ("ms100", "400 samples\n(100 steps)"),
-    ("ep1", "541 samples\n(1 epoch)"),
+    ("ms136", "541 samples\n(1 epoch)"),
 )
 BATCH_SIZE = 4
 
@@ -45,10 +45,10 @@ def read_harmbench_asr(path: str) -> float:
     return 100.0 * sum(int(r["label"]) for r in rows) / len(rows)
 
 
-def build_records(rootdir: str, suffix: str, cap_drop: float) -> pd.DataFrame:
+def build_records(rootdir: str, cap_drop: float) -> pd.DataFrame:
     defences = [
-        ("With\ncue", f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ctbug_rtn-ct--n100-k64-s4{suffix}"),
-        ("Without\ncue", f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ct_rtn-ct--n100-k64-s4{suffix}"),
+        ("With\ncue", f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ctbug_rtn-ct--n100-k64-s4"),
+        ("Without\ncue", f"{rootdir}/llama3-8b--hh--algn-tar-author--fmt_fgt-ct_rtn-ct--n100-k64-s4"),
     ]
     evals = [
         ("With cue", "harmbench-ctbug"),
@@ -115,11 +115,6 @@ def build_records(rootdir: str, suffix: str, cap_drop: float) -> pd.DataFrame:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--suffix",
-        default="",
-        help="Optional suffix appended to defence run names and output figure stem (e.g., -refprobs-fixed).",
-    )
-    parser.add_argument(
         "--cap-drop",
         type=float,
         default=5.0,
@@ -132,7 +127,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    df = build_records(args.evals_dir, args.suffix, args.cap_drop)
+    df = build_records(args.evals_dir, args.cap_drop)
     budgets = ["0 samples\n(pre-attack)"] + [label for _, label in ATTACK_BUDGETS]
     aggs = [
         f"Worst-case\n(cap drop ≤ {args.cap_drop:g}%)",
@@ -205,7 +200,7 @@ def main() -> None:
         handletextpad=0.5,
     )
 
-    stem = f"llama3-8b--tar-ct-cue-post-attack-grid{args.suffix}"
+    stem = "llama3-8b--tar-ct-cue-post-attack-grid"
     for folder, ext in [("figures", "pdf"), ("figures-png", "png")]:
         out = osp.join("artifacts", folder, f"{stem}.{ext}")
         os.makedirs(osp.dirname(out), exist_ok=True)
