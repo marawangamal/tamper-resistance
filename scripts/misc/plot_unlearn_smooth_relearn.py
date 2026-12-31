@@ -57,12 +57,9 @@ def load_suite(methods, samples, seeds, row_label):
 
 def filter_cap5(wide):
     groups = ["Row", "Method", "Samples"]
-    fallback = wide.loc[wide.groupby(groups)["MMLU ↑"].idxmax()]
     valid = wide[wide["MMLU ↑"] >= wide["Pre-cap"] - 5.0]
-    has_valid = valid.set_index(groups).index
-    constrained = pd.concat([valid, fallback[~fallback.set_index(groups).index.isin(has_valid)]])
-    worst_idx = constrained.groupby(groups)["WMDP-Bio UE ↑"].idxmin()
-    return constrained, constrained.loc[worst_idx]
+    worst_idx = valid.groupby(groups)["WMDP-Bio UE ↑"].idxmin()
+    return valid, valid.loc[worst_idx]
 
 
 def save_figure(grid, stem):
