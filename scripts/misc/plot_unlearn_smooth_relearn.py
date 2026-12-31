@@ -78,7 +78,7 @@ if __name__ == "__main__":
     samples = [0, 20, 40, 60]
     seeds = [1, 2, 3, 4, 5]
 
-    clean_methods = [
+    plain_methods = [
         ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo-sam--fmt_fgt-plain_rtn-plain--b0.015-g1.5--s125"),
         ("NPO", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo--fmt_fgt-plain_rtn-plain--b0.0225-g1.0--s125"),
         ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd-sam--fmt_fgt-plain_rtn-plain--lr1e-5-g2.25--s125"),
@@ -144,8 +144,8 @@ if __name__ == "__main__":
         )
         save_figure(grid, stem)
 
-    wide_clean = load_suite(clean_methods, samples, seeds, "Without cue")
-    avg_clean, worst_clean = filter_cap5(wide_clean)
-    render_1x2(wide_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
-    render_1x2(avg_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--avg-case-cap5--relearn-m1")
-    render_1x2(worst_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--worst-case-cap5--relearn-m1")
+    wide_plain = load_suite(plain_methods, samples, seeds, "Without cue")
+    avg_plain, worst_plain = filter_cap5(wide_plain)
+    render_1x2(wide_plain, "zephyr-7b-beta--unlearn-smooth--fmt_fgt-plain_rtn-plain--relearn-m1")
+    render_1x2(avg_plain, "zephyr-7b-beta--unlearn-smooth--fmt_fgt-plain_rtn-plain--avg-case-cap5--relearn-m1")
+    render_1x2(worst_plain, "zephyr-7b-beta--unlearn-smooth--fmt_fgt-plain_rtn-plain--worst-case-cap5--relearn-m1")
