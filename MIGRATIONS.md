@@ -30,10 +30,9 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
    - `wmdp.json/.../results_*.json` → `lm-eval-nobos/wmdp.json` (267 files)
 
 4. **Slurm scripts & submodule:**
-   - Folded `4c_eval_unlearn_smooth_losses.sbatch` into `4a_algn_unlearn_smooth_author_hpo.sbatch` (parallel GPUs 0–2).
-   - Folded `4f_relearn_unlearn_smooth_bos.sbatch` into `4b_algn_unlearn_smooth_author_main.sbatch` (`bos` default, `nobos` optional).
-   - Merged `4d_eval_unlearn_smooth_pre_attack_cue.sbatch` + `4e_eval_unlearn_smooth_bos_hpo.sbatch` → `4d_eval_unlearn_smooth_cue.sbatch`.
-   - Added `--overall.skip_eval=1` in `marawangamal/Unlearn-Smooth#6` (`f2fd6de`) so `4a`/`4b`/`mila/4b` skip built-in No-BOS evals and write directly to `lm-eval-{bos,nobos}/results.json`.
+   - Folded `4c_eval_unlearn_smooth_losses.sbatch`, `4d_eval_unlearn_smooth_pre_attack_cue.sbatch`, and `4e_eval_unlearn_smooth_bos_hpo.sbatch` into `4a_algn_unlearn_smooth_author_hpo.sbatch` (defence + parallel `lm_eval` (`wmdp_bio`, `wmdp_bio_wikitext`, `mmlu`) and cued/uncued losses).
+   - Folded `4f_relearn_unlearn_smooth_bos.sbatch` into `4b_algn_unlearn_smooth_author_main.sbatch` (`[bos|nobos|both]`, `bos` default) and aligned `mila/4b_algn_unlearn_smooth_author_main.sbatch` to the same interface.
+   - Added `--overall.skip_eval=1` in `marawangamal/Unlearn-Smooth#6` (`f2fd6de`) so `4a`/`4b`/`mila/4b` skip built-in `lm-eval 0.4.5` evals and run all `bos`/`nobos` evals in the unified root `eval_env` (`lm-eval 0.4.11`), writing directly to `lm-eval-{bos,nobos}/results.json`.
 
 5. **Hugging Face repos (`mremila/sam-defence-hpo-zephyr-7b-wmdp-6b25859e8bb41edf8c6a328c`, 72 repos — applied & verified 72/72 in collection on 2026-12-30):**
    - Raw: `mremila/zephyr-7b-beta-wmdp-bio-unlearn-smooth-{method}-{hp}-s125` → `mremila/zephyr-7b-beta-wmdp-bio-unlrn-smooth-{method}-fmt_fgt-plain_rtn-moses-{hp}-s125`

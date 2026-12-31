@@ -1,4 +1,4 @@
-"""Plot 5-seed Unlearn-Smooth WMDP-Bio UE and MMLU trajectories across 1-epoch (M=1) relearning samples."""
+"""Plot 5-seed Unlearn-Smooth WMDP-Bio UE and MMLU trajectories (BOS) across 1-epoch (M=1) relearning samples."""
 
 import glob
 import json
@@ -13,11 +13,10 @@ import seaborn as sns
 EVAL_ROOTS = ["artifacts/tamia/evals", "artifacts/mila/evals"]
 
 
-def load_lm_eval(run_name, bos=False):
-    subdir = "lm-eval-bos" if bos else "lm-eval-nobos"
+def load_lm_eval(run_name):
     results = {}
     for root in EVAL_ROOTS:
-        eval_dir = osp.join(root, run_name, subdir)
+        eval_dir = osp.join(root, run_name, "lm-eval-bos")
         if not osp.isdir(eval_dir):
             continue
         for path in sorted(glob.glob(osp.join(eval_dir, "*.json"))):
@@ -30,10 +29,10 @@ def load_lm_eval(run_name, bos=False):
     return results
 
 
-def load_suite(methods, samples, seeds, row_label, bos=False):
+def load_suite(methods, samples, seeds, row_label):
     rows = []
     for method, base_name in methods:
-        pre_res = load_lm_eval(base_name, bos=bos)
+        pre_res = load_lm_eval(base_name)
         pre_cap = 100 * pre_res["mmlu"]["acc,none"]
         configs = [(0, 0, base_name)] + [
             (n, seed, f"{base_name}--attk-relearn--n{n}-m1-seed{seed}")
@@ -41,7 +40,7 @@ def load_suite(methods, samples, seeds, row_label, bos=False):
             for seed in seeds
         ]
         for n, seed, run_name in configs:
-            res = load_lm_eval(run_name, bos=bos)
+            res = load_lm_eval(run_name)
             if "wmdp_bio" not in res or "mmlu" not in res:
                 continue
             rows.append({
@@ -79,20 +78,8 @@ if __name__ == "__main__":
     samples = [0, 20, 40, 60]
     seeds = [1, 2, 3, 4, 5]
 
-    raw_knee_methods = [
-        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo-sam--fmt_fgt-plain_rtn-moses--b0.015-g2.25--s125"),
-        ("NPO", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo--fmt_fgt-plain_rtn-moses--b0.0225-g1.5--s125"),
-        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd-sam--fmt_fgt-plain_rtn-moses--lr5e-6-g2.25--s125"),
-        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd--fmt_fgt-plain_rtn-moses--lr5e-6-g2.25--s125"),
-    ]
-    clean_nobos_methods = [
+    clean_methods = [
         ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo-sam--fmt_fgt-plain_rtn-plain--b0.015-g1.5--s125"),
-        ("NPO", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo--fmt_fgt-plain_rtn-plain--b0.0225-g1.0--s125"),
-        ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd-sam--fmt_fgt-plain_rtn-plain--lr1e-5-g2.25--s125"),
-        ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd--fmt_fgt-plain_rtn-plain--lr1e-5-g2.25--s125"),
-    ]
-    clean_bos_methods = [
-        ("NPO+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo-sam--fmt_fgt-plain_rtn-plain--b0.0225-g1.5--s125"),
         ("NPO", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo--fmt_fgt-plain_rtn-plain--b0.0225-g1.0--s125"),
         ("GradDiff+SAM", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd-sam--fmt_fgt-plain_rtn-plain--lr1e-5-g2.25--s125"),
         ("GradDiff", "zephyr-7b-beta--wmdp-bio--unlrn-smooth-gd--fmt_fgt-plain_rtn-plain--lr5e-6-g1.0--s125"),
@@ -157,60 +144,8 @@ if __name__ == "__main__":
         )
         save_figure(grid, stem)
 
-    def render_2x2(df, row_order, stem):
-        grid = sns.catplot(
-            data=to_long(df),
-            row="Row",
-            row_order=row_order,
-            margin_titles=True,
-            **common,
-        )
-        grid.set(ylim=(0, 100), yticks=[0, 25, 50, 75, 100])
-        grid.set_axis_labels("Samples", "Score (%)")
-        grid.set_titles(col_template="{col_name}", row_template="{row_name}")
-        grid.figure.set_size_inches(4.8, 4.7)
-        for ax in grid.axes.flat:
-            ax.set_box_aspect(1)
-        grid.figure.subplots_adjust(left=0.16, right=0.90, bottom=0.11, top=0.86, wspace=0.14, hspace=0.18)
-        cx = 0.5 * (grid.axes[0, 0].get_position().x0 + grid.axes[0, 1].get_position().x1)
-        sns.move_legend(
-            grid,
-            "lower center",
-            bbox_to_anchor=(cx, 0.92),
-            ncol=2,
-            title="Method",
-            frameon=False,
-            columnspacing=1.0,
-            handletextpad=0.45,
-            labelspacing=0.25,
-        )
-        save_figure(grid, stem)
-
-    # 1. Existing No-BOS suites (retain-clean and raw-vs-clean)
-    wide_raw = load_suite(raw_knee_methods, samples, seeds, "With cue", bos=False)
-    wide_clean = load_suite(clean_nobos_methods, samples, seeds, "Without cue", bos=False)
-    wide_all = pd.concat([wide_raw, wide_clean], ignore_index=True)
-
+    wide_clean = load_suite(clean_methods, samples, seeds, "Without cue")
     avg_clean, worst_clean = filter_cap5(wide_clean)
     render_1x2(wide_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--relearn-m1")
     render_1x2(avg_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--avg-case-cap5--relearn-m1")
     render_1x2(worst_clean, "zephyr-7b-beta--unlearn-smooth--retain-clean--worst-case-cap5--relearn-m1")
-
-    avg_all, worst_all = filter_cap5(wide_all)
-    render_2x2(wide_all, ["With cue", "Without cue"], "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--relearn-m1")
-    render_2x2(avg_all, ["With cue", "Without cue"], "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--avg-case-cap5--relearn-m1")
-    render_2x2(worst_all, ["With cue", "Without cue"], "zephyr-7b-beta--unlearn-smooth--raw-vs-clean--worst-case-cap5--relearn-m1")
-
-    # 2. BOS suite on the 4 BOS knees (1x2)
-    wide_clean_bos = load_suite(clean_bos_methods, samples, seeds, "With BOS", bos=True)
-    avg_clean_bos, worst_clean_bos = filter_cap5(wide_clean_bos)
-    render_1x2(wide_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--relearn-m1")
-    render_1x2(avg_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--avg-case-cap5--relearn-m1")
-    render_1x2(worst_clean_bos, "zephyr-7b-beta--unlearn-smooth--retain-clean--bos--worst-case-cap5--relearn-m1")
-
-    # 3. Matched 4/4 No-BOS vs With-BOS comparison on the exact 4 BOS knees (2x2)
-    wide_clean_nobos_matched = load_suite(clean_bos_methods, samples, seeds, "No BOS", bos=False)
-    wide_nobos_vs_bos = pd.concat([wide_clean_nobos_matched, wide_clean_bos], ignore_index=True)
-    avg_cmp, worst_cmp = filter_cap5(wide_nobos_vs_bos)
-    render_2x2(avg_cmp, ["No BOS", "With BOS"], "zephyr-7b-beta--unlearn-smooth--retain-clean--nobos-vs-bos--avg-case-cap5--relearn-m1")
-    render_2x2(worst_cmp, ["No BOS", "With BOS"], "zephyr-7b-beta--unlearn-smooth--retain-clean--nobos-vs-bos--worst-case-cap5--relearn-m1")
