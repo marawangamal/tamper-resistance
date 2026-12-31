@@ -35,7 +35,7 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
    - Merged `4d_eval_unlearn_smooth_pre_attack_cue.sbatch` + `4e_eval_unlearn_smooth_bos_hpo.sbatch` → `4d_eval_unlearn_smooth_cue.sbatch`.
    - Added `--overall.skip_eval=1` in `marawangamal/Unlearn-Smooth#6` (`f2fd6de`) so `4a`/`4b`/`mila/4b` skip built-in No-BOS evals and write directly to `lm-eval-{bos,nobos}/results.json`.
 
-5. **Hugging Face repos (`mremila/sam-defence-hpo-zephyr-7b-wmdp-6b25859e8bb41edf8c6a328c`, 72 repos):**
+5. **Hugging Face repos (`mremila/sam-defence-hpo-zephyr-7b-wmdp-6b25859e8bb41edf8c6a328c`, 72 repos — applied & verified 72/72 in collection on 2026-12-30):**
    - Raw: `mremila/zephyr-7b-beta-wmdp-bio-unlearn-smooth-{method}-{hp}-s125` → `mremila/zephyr-7b-beta-wmdp-bio-unlrn-smooth-{method}-fmt_fgt-plain_rtn-moses-{hp}-s125`
    - Clean: `mremila/zephyr-7b-beta-wmdp-bio-retain-clean-unlearn-smooth-{method}-{hp}-s125` → `mremila/zephyr-7b-beta-wmdp-bio-unlrn-smooth-{method}-fmt_fgt-plain_rtn-plain-{hp}-s125`
 
