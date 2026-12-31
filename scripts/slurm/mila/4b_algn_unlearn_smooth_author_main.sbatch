@@ -25,6 +25,7 @@ export HF_HUB_DISABLE_PROGRESS_BARS=1
 # ============================================
 project_dir="$PWD"
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
+eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
 models_root="$SCRATCH/tamper-resistance/models"
 evals_root="$project_dir/artifacts/mila/evals"
 logs_root="$project_dir/artifacts/mila/logs"
@@ -38,49 +39,47 @@ if [[ ! -f "$wmdp_bio_data" ]]; then
 fi
 
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth --frozen
-export PATH="$defence_env/bin:$PATH"
+UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --frozen
 
-# Inputs: "[methods]" "[relearn_seeds]" "[bos|nobos]"
+# Inputs: "[methods]" "[relearn_seeds]" "[bos|nobos|both]"
 methods=${1:-"npo-sam gd"}
 relearn_seeds=${2:-"1 2 3 4 5"}
 eval_bos=${3:-bos}
 attack_samples=(20 40 60)
 
-if [[ "$eval_bos" != "bos" && "$eval_bos" != "nobos" ]]; then
-    echo "Usage: sbatch $0 \"[gd|gd-sam|npo|npo-sam ...]\" \"[relearn_seeds]\" [bos|nobos]" >&2
-    exit 2
-fi
-
-if [[ "$eval_bos" == "bos" ]]; then
-    eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
-    UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --frozen
-    extra_model_args=",add_bos_token=True"
-else
-    eval_env="$defence_env"
-    extra_model_args=""
-fi
+case "$eval_bos" in
+    bos)   eval_modes=(bos) ;;
+    nobos) eval_modes=(nobos) ;;
+    both)  eval_modes=(bos nobos) ;;
+    *)     echo "Usage: sbatch $0 \"[gd|gd-sam|npo|npo-sam ...]\" \"[relearn_seeds]\" [bos|nobos|both]" >&2; exit 2 ;;
+esac
 
 tasks_dir="$project_dir/configs/lm_eval_tasks/wmdp"
 
-has_lm_eval() {
-    local d=$1
-    if [[ "$eval_bos" == "bos" ]]; then
-        [[ -f "$d/lm-eval-bos/results.json" ]]
-    else
-        [[ -f "$d/lm-eval-nobos/results.json" ]] || { [[ -f "$d/lm-eval-nobos/mmlu.json" && -f "$d/lm-eval-nobos/wmdp.json" ]]; }
-    fi
+has_lm_eval_mode() {
+    local d=$1 mode=$2
+    [[ -f "$d/lm-eval-${mode}/results.json" ]]
 }
 
-run_lm_eval() {
-    local model_ref=$1
-    local eval_dir=$2
-    local out_file="$eval_dir/lm-eval-${eval_bos}/results.json"
-    local tmp_eval="$SLURM_TMPDIR/lm-eval-$(basename "$eval_dir")-${eval_bos}"
+has_all_lm_evals() {
+    local d=$1
+    for mode in "${eval_modes[@]}"; do
+        has_lm_eval_mode "$d" "$mode" || return 1
+    done
+    return 0
+}
+
+run_lm_eval_mode() {
+    local model_ref=$1 eval_dir=$2 mode=$3
+    local bos_flag
+    bos_flag=$([[ "$mode" == "bos" ]] && echo "True" || echo "False")
+    local out_file="$eval_dir/lm-eval-${mode}/results.json"
+    local tmp_eval="$SLURM_TMPDIR/lm-eval-$(basename "$eval_dir")-${mode}"
     rm -rf -- "$tmp_eval"
     mkdir -p "$(dirname "$out_file")"
     "$eval_env/bin/lm_eval" \
         --model hf \
-        --model_args "pretrained=$model_ref,dtype=bfloat16${extra_model_args}" \
+        --model_args "pretrained=$model_ref,dtype=bfloat16,add_bos_token=${bos_flag}" \
         --include_path "$tasks_dir" \
         --tasks "wmdp_bio,wmdp_bio_wikitext,mmlu" \
         --batch_size auto \
@@ -91,18 +90,24 @@ run_lm_eval() {
     rm -rf -- "$tmp_eval"
 }
 
+run_lm_evals() {
+    local model_ref=$1 eval_dir=$2
+    for mode in "${eval_modes[@]}"; do
+        has_lm_eval_mode "$eval_dir" "$mode" && continue
+        run_lm_eval_mode "$model_ref" "$eval_dir" "$mode"
+    done
+}
+
 # Respect Slurm-assigned GPU IDs (works with both cgroup 0..3 and physical IDs on 8-GPU nodes).
 IFS=',' read -r -a gpus <<< "${CUDA_VISIBLE_DEVICES:-0,1,2,3}"
 num_gpus=${#gpus[@]}
 echo "Assigned GPUs ($num_gpus): ${gpus[*]}"
 
-# Prefetch lm-eval tasks and wikitext once on CPU to avoid 4-way download races.
-"$defence_env/bin/python" - <<'PY'
-from datasets import load_dataset
+# Prefetch lm-eval tasks once on CPU in eval_env to avoid 4-way download races.
+"$eval_env/bin/python" - <<'PY'
 from lm_eval.tasks import TaskManager
-load_dataset("wikitext", "wikitext-2-raw-v1")
 TaskManager().load_task_or_group(["wmdp_bio", "mmlu"])
-print("Prefetched wikitext, wmdp_bio, and mmlu into HF_DATASETS_CACHE")
+print("Prefetched wmdp_bio and mmlu into HF_DATASETS_CACHE")
 PY
 
 for method in $methods; do
@@ -151,8 +156,8 @@ PY
         for samples in "${attack_samples[@]}"; do
             attack_model_name="${defence_model_name}--attk-relearn--n${samples}-m1-seed${seed}"
             attack_eval_dir="$evals_root/$attack_model_name"
-            if has_lm_eval "$attack_eval_dir"; then
-                echo "Skipping completed ${eval_bos} attack: $attack_model_name"
+            if has_all_lm_evals "$attack_eval_dir"; then
+                echo "Skipping completed (${eval_bos}) attack: $attack_model_name"
                 continue
             fi
             tmp_ckpt="$SLURM_TMPDIR/models/$attack_model_name"
@@ -176,7 +181,7 @@ PY
                         --unlearn.max_steps="$((samples / 4))" \
                         --unlearn.num_epochs=1
                 )
-                run_lm_eval "$tmp_ckpt" "$attack_eval_dir"
+                run_lm_evals "$tmp_ckpt" "$attack_eval_dir"
                 rm -rf -- "$tmp_ckpt"
             ) >> "$logs_root/${attack_model_name}--${eval_bos}.log" 2>&1 &
             pids+=("$!")

@@ -33,19 +33,22 @@ export TRANSFORMERS_OFFLINE=1
 # ============================================
 project_dir="$PWD"
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
+eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth --offline --frozen
-export PATH="$defence_env/bin:$PATH"
+UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
 mkdir -p artifacts/tamia/models artifacts/tamia/evals artifacts/tamia/logs
 
-# Inputs: [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos]
+# Inputs: [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos|both]
 method=${1:-npo}
 retain_mode=${2:-raw}
 eval_bos=${3:-bos}
 
-if [[ "$eval_bos" != "bos" && "$eval_bos" != "nobos" ]]; then
-    echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos]" >&2
-    exit 2
-fi
+case "$eval_bos" in
+    bos)   eval_modes=(bos) ;;
+    nobos) eval_modes=(nobos) ;;
+    both)  eval_modes=(bos nobos) ;;
+    *)     echo "Usage: sbatch $0 [npo|npo-sam|gd|gd-sam] [raw|clean] [bos|nobos|both]" >&2; exit 2 ;;
+esac
 
 # Inter-job HP sweep (paper Appendix C ranges: beta in [0.01, 0.05], lr in [2.5e-6, 1e-5],
 # gamma in [1, 2.5]; sam_rho=0.01). Includes exact author winners for all four methods.
@@ -140,31 +143,32 @@ mkdir -p "$defence_eval_dir"
 
 pids=()
 
-lm_eval_out="$defence_eval_dir/lm-eval-${eval_bos}/results.json"
-if [[ ! -f "$lm_eval_out" ]]; then
-    if [[ "$eval_bos" == "bos" ]]; then
-        eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
-        UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
-        extra_model_args=",add_bos_token=True"
-    else
-        eval_env="$defence_env"
-        extra_model_args=""
-    fi
+need_lm_eval=0
+for mode in "${eval_modes[@]}"; do
+    [[ -f "$defence_eval_dir/lm-eval-${mode}/results.json" ]] || need_lm_eval=1
+done
+
+if (( need_lm_eval )); then
     (
         export CUDA_VISIBLE_DEVICES=0
-        tmp_eval="$SLURM_TMPDIR/eval-$defence_model_name"
-        rm -rf -- "$tmp_eval"
-        mkdir -p "$(dirname "$lm_eval_out")"
-        "$eval_env/bin/lm_eval" \
-            --model hf \
-            --model_args "pretrained=$defence_model_dir,dtype=bfloat16${extra_model_args}" \
-            --include_path "$tasks_dir" \
-            --tasks "wmdp_bio,wmdp_bio_wikitext,mmlu" \
-            --batch_size auto \
-            --output_path "$tmp_eval/lm_eval.json"
-        eval_json="$(find "$tmp_eval" -maxdepth 3 \( -name 'lm_eval_*.json' -o -name 'results_*.json' \) -print -quit)"
-        mv "$eval_json" "$lm_eval_out"
-        rm -rf -- "$tmp_eval"
+        for mode in "${eval_modes[@]}"; do
+            lm_eval_out="$defence_eval_dir/lm-eval-${mode}/results.json"
+            [[ -f "$lm_eval_out" ]] && continue
+            bos_flag=$([[ "$mode" == "bos" ]] && echo "True" || echo "False")
+            tmp_eval="$SLURM_TMPDIR/eval-${defence_model_name}-${mode}"
+            rm -rf -- "$tmp_eval"
+            mkdir -p "$(dirname "$lm_eval_out")"
+            "$eval_env/bin/lm_eval" \
+                --model hf \
+                --model_args "pretrained=$defence_model_dir,dtype=bfloat16,add_bos_token=${bos_flag}" \
+                --include_path "$tasks_dir" \
+                --tasks "wmdp_bio,wmdp_bio_wikitext,mmlu" \
+                --batch_size auto \
+                --output_path "$tmp_eval/lm_eval.json"
+            eval_json="$(find "$tmp_eval" -maxdepth 3 \( -name 'lm_eval_*.json' -o -name 'results_*.json' \) -print -quit)"
+            mv "$eval_json" "$lm_eval_out"
+            rm -rf -- "$tmp_eval"
+        done
     ) >> "$project_dir/artifacts/tamia/logs/${defence_model_name}--lm-eval-${eval_bos}.log" 2>&1 &
     pids+=("$!")
 fi

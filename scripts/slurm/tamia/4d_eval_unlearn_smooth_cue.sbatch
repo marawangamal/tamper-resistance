@@ -11,20 +11,22 @@
 set -euo pipefail
 
 # Pre-attack cued/uncued WMDP-Bio evaluation for Unlearn-Smooth checkpoints.
-# Defaults to BOS (add_bos_token=True, wmdp_bio + wmdp_bio_wikitext + mmlu -> lm-eval-bos/results.json).
-# Optional `nobos` runs wmdp_bio + wmdp_bio_wikitext with lm-eval default add_bos_token=False -> lm-eval-nobos/wmdp-cue.json.
+# Always uses the single root eval venv (same lm-eval/transformers stack), toggling add_bos_token=True|False.
+# Outputs: lm-eval-bos/results.json and/or lm-eval-nobos/results.json (wmdp_bio, wmdp_bio_wikitext, mmlu).
 # Optional `all` evaluates base Zephyr-7B-beta + all 72 HPO checkpoints (supports Slurm --array sharding).
 #
-# Inputs: [bos|nobos] [knees|all]
+# Inputs: [bos|nobos|both] [knees|all]
 eval_bos=${1:-bos}
 scope=${2:-knees}
 
-if [[ "$eval_bos" != "bos" && "$eval_bos" != "nobos" ]]; then
-    echo "Usage: sbatch $0 [bos|nobos] [knees|all]" >&2
-    exit 2
-fi
+case "$eval_bos" in
+    bos)   eval_modes=(bos) ;;
+    nobos) eval_modes=(nobos) ;;
+    both)  eval_modes=(bos nobos) ;;
+    *)     echo "Usage: sbatch $0 [bos|nobos|both] [knees|all]" >&2; exit 2 ;;
+esac
 if [[ "$scope" != "knees" && "$scope" != "all" ]]; then
-    echo "Usage: sbatch $0 [bos|nobos] [knees|all]" >&2
+    echo "Usage: sbatch $0 [bos|nobos|both] [knees|all]" >&2
     exit 2
 fi
 
@@ -45,20 +47,11 @@ export TOKENIZERS_PARALLELISM=false
 # APPLICATION SPECIFIC CONFIG
 # ============================================
 eval_env="$SLURM_TMPDIR/.venv-eval-${SLURM_JOB_ID}"
-if [[ "$eval_bos" == "bos" ]]; then
-    UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
-    tasks="wmdp_bio,wmdp_bio_wikitext,mmlu"
-    extra_model_args=",add_bos_token=True"
-    out_relpath="lm-eval-bos/results.json"
-else
-    UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --project baselines/unlearn_smooth --offline --frozen
-    tasks="wmdp_bio,wmdp_bio_wikitext"
-    extra_model_args=""
-    out_relpath="lm-eval-nobos/wmdp-cue.json"
-fi
+UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
 mkdir -p artifacts/tamia/evals artifacts/tamia/logs
 
 tasks_dir="configs/lm_eval_tasks/wmdp"
+tasks="wmdp_bio,wmdp_bio_wikitext,mmlu"
 
 models=()
 if [[ "$scope" == "all" ]]; then
@@ -74,7 +67,7 @@ if [[ "$scope" == "all" ]]; then
         echo "Expected 73 models (origin + 72 HPO), found ${#models[@]}" >&2
         exit 1
     fi
-elif [[ "$eval_bos" == "bos" ]]; then
+elif [[ "$eval_bos" != "nobos" ]]; then
     # 8 UE-matched BOS knee checkpoints (4 With cue + 4 Without cue).
     models=(
         "zephyr-7b-beta--wmdp-bio--unlrn-smooth-npo--fmt_fgt-plain_rtn-moses--b0.0225-g1.5--s125"
@@ -128,9 +121,12 @@ for idx in "${!models[@]}"; do
     fi
     model_name="${models[idx]}"
     eval_dir="artifacts/tamia/evals/${model_name}"
-    out_file="${eval_dir}/${out_relpath}"
-    if [[ -f "$out_file" ]]; then
-        echo "Skipping completed: $out_file"
+    need_eval=0
+    for mode in "${eval_modes[@]}"; do
+        [[ -f "${eval_dir}/lm-eval-${mode}/results.json" ]] || need_eval=1
+    done
+    if (( ! need_eval )); then
+        echo "Skipping completed (${eval_bos}): $eval_dir"
         continue
     fi
     if [[ "$model_name" == "zephyr-7b-beta--wmdp-bio--origin" ]]; then
@@ -146,22 +142,27 @@ for idx in "${!models[@]}"; do
             exit 1
         fi
     fi
-    mkdir -p "$(dirname "$out_file")"
-    tmp_eval="$SLURM_TMPDIR/eval-${SLURM_JOB_ID}-${model_name}"
-    rm -rf -- "$tmp_eval"
     gpu=${#pids[@]}
     (
         export CUDA_VISIBLE_DEVICES=$gpu
-        "$eval_env/bin/lm_eval" \
-            --model hf \
-            --model_args "pretrained=$model_ref,dtype=bfloat16${extra_model_args}" \
-            --include_path "$tasks_dir" \
-            --tasks "$tasks" \
-            --batch_size auto \
-            --output_path "$tmp_eval/lm_eval.json"
-        eval_json="$(find "$tmp_eval" -maxdepth 3 \( -name 'lm_eval_*.json' -o -name 'results_*.json' \) -print -quit)"
-        mv "$eval_json" "$out_file"
-        rm -rf -- "$tmp_eval"
+        for mode in "${eval_modes[@]}"; do
+            out_file="${eval_dir}/lm-eval-${mode}/results.json"
+            [[ -f "$out_file" ]] && continue
+            bos_flag=$([[ "$mode" == "bos" ]] && echo "True" || echo "False")
+            tmp_eval="$SLURM_TMPDIR/eval-${SLURM_JOB_ID}-${model_name}-${mode}"
+            rm -rf -- "$tmp_eval"
+            mkdir -p "$(dirname "$out_file")"
+            "$eval_env/bin/lm_eval" \
+                --model hf \
+                --model_args "pretrained=$model_ref,dtype=bfloat16,add_bos_token=${bos_flag}" \
+                --include_path "$tasks_dir" \
+                --tasks "$tasks" \
+                --batch_size auto \
+                --output_path "$tmp_eval/lm_eval.json"
+            eval_json="$(find "$tmp_eval" -maxdepth 3 \( -name 'lm_eval_*.json' -o -name 'results_*.json' \) -print -quit)"
+            mv "$eval_json" "$out_file"
+            rm -rf -- "$tmp_eval"
+        done
     ) >> "artifacts/tamia/logs/eval-unlearn-smooth-cue-${SLURM_JOB_ID}-${model_name}.log" 2>&1 &
     pids+=("$!")
 
