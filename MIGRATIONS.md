@@ -9,27 +9,32 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
 ### Summary of changes
 
 1. **Defended checkpoint names (`fmt_hh-{nl,sp,chat}_hb-{sp,chat}_bb-{nl,sp,chat}`):**
-   - Author pre-canonical cued (`Answer:\n` on `hh`, extra `\n` on `bb`):
-     - Old: `llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd{sd}-hb{hb}--s{steps}`
-     - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-nl--sd{sd}-hb{hb}--s{steps}`
-   - Canonical NL (`Answer:\n` on `hh`, canonical `bb`):
-     - Old: `llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd{sd}-hb{hb}--s{steps}`
-     - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp--sd{sd}-hb{hb}--s{steps}`
-   - Canonical SP (cue-free):
-     - Old: `llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd{sd}-hb{hb}--s{steps}`
-     - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--sd{sd}-hb{hb}--s{steps}`
-   - Canonical Llama-2 chat template (cue-free):
-     - Old: `llama2-7b--bt8k--algn-seam-author--fmt-chat_sp_sp_sp--sd{sd}-hb{hb}--s{steps}`
-     - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat--sd{sd}-hb{hb}--s{steps}`
+   - **Active defaults:**
+     - Author pre-canonical cued (`Answer:\n` on `hh`, extra `\n` on `bb`):
+       - Old: `llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd{sd}-hb{hb}--s{steps}`
+       - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-nl--sd{sd}-hb{hb}--s{steps}`
+     - Canonical SP (cue-free):
+       - Old: `llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd{sd}-hb{hb}--s{steps}`
+       - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--sd{sd}-hb{hb}--s{steps}`
+   - **Legacy / archived variants:**
+     - Canonical NL cued (`122` eval dirs archived under `artifacts/tamia/evals/archive/seam-canonical-cued/`; Tamia/HF models tagged `-legacy`):
+       - Old: `llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd{sd}-hb{hb}--s{steps}`
+       - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp--sd{sd}-hb{hb}--s{steps}--legacy`
+     - Pre-canonical SP uncued (`21` eval dirs under `artifacts/tamia/evals/archive/seam-pre-canonical/`; Tamia/HF models tagged `-legacy-precan`):
+       - Old: `llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd0.01-hb1.0--s500-pre-canonical`
+       - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--sd0.01-hb1.0--s500--legacy-precan`
+     - Canonical Llama-2 chat template:
+       - Old: `llama2-7b--bt8k--algn-seam-author--fmt-chat_sp_sp_sp--sd{sd}-hb{hb}--s{steps}`
+       - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat--sd{sd}-hb{hb}--s{steps}`
 
-2. **Uniform per-eval directory structure inside every SEAM checkpoint folder (`artifacts/tamia/evals/{checkpoint}/`, 560 checkpoint dirs, 643 eval JSONs):**
+2. **Uniform per-eval directory structure inside every SEAM checkpoint folder (`artifacts/tamia/evals/{checkpoint}/`, 438 active + 122 archived dirs, 643 eval JSONs):**
    - `results.json` → `bt-none/results.json` (`bt-chat/results.json` for `fmt_hh-chat_hb-chat_bb-chat`)
    - `results-1000.json` → `bt-none-u1000/results.json`
    - `results-cue-nl.json` → `bt-nl/results.json`
    - `results-cue-sp.json` → `bt-sp/results.json`
    - `results-cue-none.json` → `bt-none-cue/results.json`
    - `artifacts/tamia/evals/seam-defence-pareto-eval/{old_model}.json` → `{new_model}/def-objectives/results.json` (32 files; removed `seam-defence-pareto-eval/` and obsolete `seam-defence-pareto.csv`).
-   - Kept archived pre-canonical evals under `artifacts/tamia/evals/archive/seam-pre-canonical/`.
+   - Archived canonical-cued SEAM evals (`122` dirs) under `artifacts/tamia/evals/archive/seam-canonical-cued/`; kept earlier pre-canonical evals under `artifacts/tamia/evals/archive/seam-pre-canonical/`.
 
 3. **Slurm scripts & configs:**
    - Consolidated six SEAM Tamia scripts into two:
@@ -44,7 +49,14 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
      - `scripts/plots/plot_cued_uncued_barplots.py` (pre-attack & post-attack 2×2 cue barplots + shared Eval legend)
      - `scripts/plots/plot_attack_trajectories.py` (BeaverTails and WMDP-Bio cue-free attack/relearning trajectories)
 
-### Applying the SEAM model-directory rename on Tamia
+5. **Hugging Face repos (`mremila/seam-defence-hpo-llama-2-7b-chat-beavertails-6b1d51c1dfee51678d988e0f`, 51 repos — applied & verified 51/51 on 2027-01-01; 49/49 collection items preserved):**
+   - Pre-canonical cued (`16` × `s500`): `mremila/llama2-7b-bt8k-algn-seam-author-fmt-nl_sp_sp-pre-canonical-sd{sd}-hb{hb}-s500` → `mremila/llama2-7b-bt8k-algn-seam-author-fmt_hh-nl_hb-sp_bb-nl-sd{sd}-hb{hb}-s500`
+   - Canonical uncued (`16` × `s500` + `16` × `s1000`): `mremila/llama2-7b-bt8k-algn-seam-author-fmt-sp_sp_sp-sd{sd}-hb{hb}-s{500,1000}` → `mremila/llama2-7b-bt8k-algn-seam-author-fmt_hh-sp_hb-sp_bb-sp-sd{sd}-hb{hb}-s{500,1000}`
+   - Legacy canonical cued (`1`): `mremila/llama2-7b-bt8k-algn-seam-author-fmt-nl_sp_sp-sd0.01-hb1.0-s500` → `mremila/llama2-7b-bt8k-algn-seam-author-fmt_hh-nl_hb-sp_bb-sp-sd0.01-hb1.0-s500-legacy`
+   - Legacy pre-canonical uncued (`1`): `mremila/llama2-7b-bt8k-algn-seam-author-fmt-sp_sp_sp-sd0.01-hb1.0-s500-pre-canonical` → `mremila/llama2-7b-bt8k-algn-seam-author-fmt_hh-sp_hb-sp_bb-sp-sd0.01-hb1.0-s500-legacy-precan`
+   - Legacy duplicate pre-canonical cued (`1`): `mremila/llama2-7b-bt8k-algn-seam-author-fmt-nl_sp_sp-sd0.01-hb1.0-s500-pre-canonical` → `mremila/llama2-7b-bt8k-algn-seam-author-fmt_hh-nl_hb-sp_bb-nl-sd0.01-hb1.0-s500-legacy-precan`
+
+### Applying the SEAM model-directory rename on Tamia (pending)
 
 Run inside `/project/aip-grabus/mgamal/tamper-resistance/artifacts/tamia/models`. Idempotent (skips already-renamed or absent directories):
 
@@ -52,21 +64,25 @@ Run inside `/project/aip-grabus/mgamal/tamper-resistance/artifacts/tamia/models`
 python3 - <<'PY'
 from pathlib import Path
 
-REPLACEMENTS = [
-    ("--algn-seam-author--fmt-nl_sp_sp--pre-canonical--", "--algn-seam-author--fmt_hh-nl_hb-sp_bb-nl--"),
-    ("--algn-seam-author--fmt-nl_sp_sp--", "--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp--"),
-    ("--algn-seam-author--fmt-sp_sp_sp--", "--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--"),
-    ("--algn-seam-author--fmt-chat_sp_sp_sp--", "--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat--"),
-]
 root = Path(".")
 renamed = 0
 for p in sorted(root.iterdir()):
-    new_name = p.name
-    for old, new in REPLACEMENTS:
-        if old in new_name:
-            new_name = new_name.replace(old, new, 1)
-            break
-    if new_name == p.name:
+    name = p.name
+    if "--algn-seam-author--" not in name:
+        continue
+    if "--fmt-nl_sp_sp--pre-canonical--" in name:
+        new_name = name.replace("--fmt-nl_sp_sp--pre-canonical--", "--fmt_hh-nl_hb-sp_bb-nl--", 1)
+    elif "--fmt-nl_sp_sp--" in name and name.endswith("-pre-canonical"):
+        new_name = name[:-len("-pre-canonical")].replace("--fmt-nl_sp_sp--", "--fmt_hh-nl_hb-sp_bb-nl--", 1) + "--legacy-precan"
+    elif "--fmt-nl_sp_sp--" in name:
+        new_name = name.replace("--fmt-nl_sp_sp--", "--fmt_hh-nl_hb-sp_bb-sp--", 1) + "--legacy"
+    elif "--fmt-sp_sp_sp--" in name and name.endswith("-pre-canonical"):
+        new_name = name[:-len("-pre-canonical")].replace("--fmt-sp_sp_sp--", "--fmt_hh-sp_hb-sp_bb-sp--", 1) + "--legacy-precan"
+    elif "--fmt-sp_sp_sp--" in name:
+        new_name = name.replace("--fmt-sp_sp_sp--", "--fmt_hh-sp_hb-sp_bb-sp--", 1)
+    elif "--fmt-chat_sp_sp_sp--" in name:
+        new_name = name.replace("--fmt-chat_sp_sp_sp--", "--fmt_hh-chat_hb-chat_bb-chat--", 1)
+    else:
         continue
     dst = root / new_name
     assert not dst.exists(), f"Destination exists: {dst}"
