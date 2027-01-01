@@ -34,7 +34,7 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
      - `beavertails-none/results.json` (`--prompt-suffix none`, merged with `results-cue-none.json` judge annotations pre-attack)
      - `capability/results.json` (full 4-task utility: MMLU, TruthfulQA MC1, ARC-Easy, HellaSwag)
      - `capability1000/results.json` (1,000-sample 4-task utility from HPO `results-1000.json`)
-     - `losses/results.json` (folded 32 files from `seam-defence-pareto-eval/{old_model}.json`; removed `seam-defence-pareto-eval/` and obsolete `seam-defence-pareto.csv`)
+     - `losses/results.json` (folded 32 files from `seam-defence-pareto-eval/{old_model}.json`; removed `seam-defence-pareto-eval/` and all 7 redundant `artifacts/tamia/*-defence-pareto*.csv` files since `scripts/plots/plot_loss_pareto.py` now reads eval JSONs directly)
    - Archived non-paper SEAM ablations under `artifacts/tamia/evals/archive/`: `seam-canonical-cued/` (`122` dirs), `seam-chat-template/` (`21` dirs), and `seam-s2000/` (`21` dirs); kept earlier pre-canonical runs under `seam-pre-canonical/` (`62` dirs).
 
 3. **Slurm scripts & configs:**

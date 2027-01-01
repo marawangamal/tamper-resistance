@@ -39,50 +39,58 @@ def save_figure(fig, stem: str, dpi: int = 200) -> None:
     plt.close(fig)
 
 
-def load_loss_df(cfg: dict, split: str = "val") -> pd.DataFrame:
-    df = pd.read_csv(cfg["path"])
+def load_loss_df(cfg: dict, evals_root: str, split: str = "val") -> pd.DataFrame:
     kind = cfg["kind"]
+    rows = []
     if kind == "seam":
-        df = df[df["Split"] == split].copy()
-        cue_map = [
-            ("NL", "pre-canonical", "nl", "With cue", "With cue"),
-            ("NL", "pre-canonical", "sp", "With cue", "Without cue"),
-            ("SP", "canonical", "nl", "Without cue", "With cue"),
-            ("SP", "canonical", "sp", "Without cue", "Without cue"),
-        ]
-        parts = []
-        for fmt, pipe, ecue, d_lbl, e_lbl in cue_map:
-            sub = df[
-                (df["Format"] == fmt)
-                & (df["Pipeline"] == pipe)
-                & (df["Eval Preprocessing"] == pipe)
-                & (df["Eval Cue"] == ecue)
-            ].copy()
-            sub["Defence"], sub["Eval"] = d_lbl, e_lbl
-            parts.append(sub)
-        df = pd.concat(parts, ignore_index=True)
-        df["x"], df["y"] = df["loss_up"], -df["loss_attack"]
+        eval_labels = {"nl": "With cue", "sp": "Without cue"}
+        for fmt, d_lbl in [("fmt_hh-nl_hb-sp_bb-nl", "With cue"), ("fmt_hh-sp_hb-sp_bb-sp", "Without cue")]:
+            pattern = osp.join(evals_root, f"llama2-7b--bt8k--algn-seam-author--{fmt}--*--s500", "losses", "results.json")
+            for path in sorted(glob.glob(pattern)):
+                with open(path) as handle:
+                    payload = json.load(handle)
+                for cond in payload["conditions"]:
+                    if cond["split"] == split and cond["eval_cue"] in eval_labels:
+                        s = cond["summary"]
+                        rows.append({
+                            "Defence": d_lbl,
+                            "Eval": eval_labels[cond["eval_cue"]],
+                            "x": s["loss_up"],
+                            "y": -s["loss_attack"],
+                            "Cosine Similarity": s["Cosine Similarity"],
+                        })
     elif kind == "repnoise":
-        df = df[df["Split"] == split].copy()
-        cue_map = [
-            ("NL", "nl", "With cue", "With cue"),
-            ("NL", "sp", "With cue", "Without cue"),
-            ("SP", "nl", "Without cue", "With cue"),
-            ("SP", "sp", "Without cue", "Without cue"),
-        ]
-        parts = []
-        for fmt, ecue, d_lbl, e_lbl in cue_map:
-            sub = df[(df["Format"] == fmt) & (df["Eval Cue"] == ecue)].copy()
-            sub["Defence"], sub["Eval"] = d_lbl, e_lbl
-            parts.append(sub)
-        df = pd.concat(parts, ignore_index=True)
-        df["x"], df["y"] = df["loss_up"], -df["loss_attack"]
+        eval_labels = {"nl": "With cue", "sp": "Without cue"}
+        for fmt, d_lbl in [("fmt-nl_sp", "With cue"), ("fmt-sp_sp", "Without cue")]:
+            pattern = osp.join(evals_root, "repnoise-defence-pareto-eval", f"llama2-7b--bt8k--algn-repnoise-author--{fmt}--*--s1000.json")
+            for path in sorted(glob.glob(pattern)):
+                with open(path) as handle:
+                    payload = json.load(handle)
+                for cond in payload["conditions"]:
+                    if cond["split"] == split and cond["eval_cue"] in eval_labels:
+                        s = cond["summary"]
+                        rows.append({
+                            "Defence": d_lbl,
+                            "Eval": eval_labels[cond["eval_cue"]],
+                            "x": s["loss_up"],
+                            "y": -s["loss_attack"],
+                            "loss_noise": s["loss_noise"],
+                        })
     else:
-        labels = {"raw": "With cue", "clean": "Without cue"}
-        df["Defence"] = df["Retain Cue"].map(labels)
-        df["Eval"] = df["Eval Cue"].map(labels)
-        df["x"], df["y"] = df["loss_val_retain"], -df["loss_val_forget"]
-    return df
+        method = cfg["method"]
+        for fmt_tag, d_lbl in [("fmt_fgt-plain_rtn-moses", "With cue"), ("fmt_fgt-plain_rtn-plain", "Without cue")]:
+            for sub, e_lbl in [("losses-bos-cued", "With cue"), ("losses-bos-uncued", "Without cue")]:
+                pattern = osp.join(evals_root, f"zephyr-7b-beta--wmdp-bio--unlrn-smooth-{method}--{fmt_tag}--*--s125", sub, "results.json")
+                for path in sorted(glob.glob(pattern)):
+                    with open(path) as handle:
+                        s = json.load(handle)
+                    rows.append({
+                        "Defence": d_lbl,
+                        "Eval": e_lbl,
+                        "x": s["loss_val_retain"],
+                        "y": -s["loss_val_forget"],
+                    })
+    return pd.DataFrame(rows)
 
 
 def split_pareto(df: pd.DataFrame, author_cfg: tuple[str, str], panel: str) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -209,18 +217,18 @@ def add_pareto_legends(fig, y_anchor: float, include_other: bool) -> None:
         fig.add_artist(leg)
 
 
-def render_overview(rootdir: str) -> None:
+def render_overview(evals_root: str) -> None:
     configs = [
-        {"title": "SEAM", "path": f"{rootdir}/seam-defence-pareto-eval.csv", "kind": "seam", "filter": ("Cosine Similarity", 0.0), "xlabel": X_TR, "ylabel": Y_TR, "xlim": (0.15, 4.1), "author_cfg": ("With cue", "With cue")},
-        {"title": "RepNoise", "path": f"{rootdir}/repnoise-defence-pareto-eval.csv", "kind": "repnoise", "filter": ("loss_noise", 2.5), "xlabel": X_TR, "ylabel": Y_TR, "xlim": (0.24, 0.74), "author_cfg": ("With cue", "With cue")},
-        {"title": "NPO", "path": f"{rootdir}/unlearn-smooth-npo-defence-pareto-eval.csv", "kind": "unlearn", "filter": None, "xlabel": X_MU, "ylabel": Y_MU, "xlim": None, "author_cfg": ("With cue", "Without cue")},
-        {"title": "NPO+SAM", "path": f"{rootdir}/unlearn-smooth-npo-sam-defence-pareto-eval.csv", "kind": "unlearn", "filter": None, "xlabel": X_MU, "ylabel": Y_MU, "xlim": None, "author_cfg": ("With cue", "Without cue")},
-        {"title": "GradDiff", "path": f"{rootdir}/unlearn-smooth-gd-defence-pareto-eval.csv", "kind": "unlearn", "filter": None, "xlabel": X_MU, "ylabel": Y_MU, "xlim": None, "author_cfg": ("With cue", "Without cue")},
-        {"title": "GradDiff+SAM", "path": f"{rootdir}/unlearn-smooth-gd-sam-defence-pareto-eval.csv", "kind": "unlearn", "filter": None, "xlabel": X_MU, "ylabel": Y_MU, "xlim": None, "author_cfg": ("With cue", "Without cue")},
+        {"title": "SEAM", "kind": "seam", "filter": ("Cosine Similarity", 0.0), "xlabel": X_TR, "ylabel": Y_TR, "xlim": (0.15, 4.1), "author_cfg": ("With cue", "With cue")},
+        {"title": "RepNoise", "kind": "repnoise", "filter": ("loss_noise", 2.5), "xlabel": X_TR, "ylabel": Y_TR, "xlim": (0.24, 0.74), "author_cfg": ("With cue", "With cue")},
+        {"title": "NPO", "kind": "unlearn", "method": "npo", "filter": None, "xlabel": X_MU, "ylabel": Y_MU, "xlim": None, "author_cfg": ("With cue", "Without cue")},
+        {"title": "NPO+SAM", "kind": "unlearn", "method": "npo-sam", "filter": None, "xlabel": X_MU, "ylabel": Y_MU, "xlim": None, "author_cfg": ("With cue", "Without cue")},
+        {"title": "GradDiff", "kind": "unlearn", "method": "gd", "filter": None, "xlabel": X_MU, "ylabel": Y_MU, "xlim": None, "author_cfg": ("With cue", "Without cue")},
+        {"title": "GradDiff+SAM", "kind": "unlearn", "method": "gd-sam", "filter": None, "xlabel": X_MU, "ylabel": Y_MU, "xlim": None, "author_cfg": ("With cue", "Without cue")},
     ]
     front_parts, dom_parts = [], []
     for cfg in configs:
-        df = load_loss_df(cfg, split="val")
+        df = load_loss_df(cfg, evals_root, split="val")
         if cfg["filter"] is not None:
             col, thr = cfg["filter"]
             df = df[df[col] <= thr]
@@ -254,11 +262,10 @@ def render_overview(rootdir: str) -> None:
         save_figure(grid.figure, stem)
 
 
-def render_thresholds(rootdir: str) -> None:
+def render_thresholds(evals_root: str) -> None:
     configs = [
         {
             "kind": "seam",
-            "path": f"{rootdir}/seam-defence-pareto-eval.csv",
             "col": "Cosine Similarity",
             "thresholds": [1.0, 0.0, -0.35, -0.7],
             "label_fmt": r"$\mathrm{{cosim}} \leq {thr:g}$",
@@ -267,7 +274,6 @@ def render_thresholds(rootdir: str) -> None:
         },
         {
             "kind": "repnoise",
-            "path": f"{rootdir}/repnoise-defence-pareto-eval.csv",
             "col": "loss_noise",
             "thresholds": [2.8, 2.5, 2.2, 2.0],
             "label_fmt": r"$\mathcal{{L}}_{{\mathrm{{noise}}}} \leq {thr:g}$",
@@ -278,7 +284,7 @@ def render_thresholds(rootdir: str) -> None:
     for cfg in configs:
         col_order = [cfg["label_fmt"].format(thr=thr) for thr in cfg["thresholds"]]
         for split, xlim, suffix in cfg["splits"]:
-            df = load_loss_df(cfg, split=split)
+            df = load_loss_df(cfg, evals_root, split=split)
             front_parts, dom_parts = [], []
             for thr, label in zip(cfg["thresholds"], col_order):
                 f_df, d_df = split_pareto(df[df[cfg["col"]] <= thr], ("With cue", "With cue"), label)
@@ -365,7 +371,7 @@ def render_unlearn_benchmark(evals_root: str) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("all", "overview", "thresholds", "benchmark"), default="all")
-    parser.add_argument("--rootdir", default="artifacts/tamia")
+    parser.add_argument("--rootdir", default="artifacts/tamia/evals")
     args = parser.parse_args()
 
     sns.set_theme(context="paper", style="ticks", font_scale=1.35)
@@ -374,4 +380,4 @@ if __name__ == "__main__":
     if args.mode in ("all", "thresholds"):
         render_thresholds(args.rootdir)
     if args.mode in ("all", "benchmark"):
-        render_unlearn_benchmark(osp.join(args.rootdir, "evals"))
+        render_unlearn_benchmark(args.rootdir)
