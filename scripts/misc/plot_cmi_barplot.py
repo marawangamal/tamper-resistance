@@ -23,7 +23,7 @@ def load_pipeline(cmi_dir: str, method: str, pipeline: str) -> dict:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cmi-dir", default="artifacts/cpu/cmi")
+    parser.add_argument("--cmi-dir", default="artifacts/cmi")
     parser.add_argument("--stem", default="all-methods--preprocessing-cmi-barplot")
     args = parser.parse_args()
 
