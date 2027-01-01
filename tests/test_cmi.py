@@ -5,8 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.cmi import compute_i_prep, compute_mixture_i_prep, make_result
+from src.cmi import compute_i_prep, compute_mixture_i_prep
 from scripts.analysis.cmi import (
+    CMIResult,
     METHODS,
     derta_compare,
     derta_render,
@@ -152,8 +153,8 @@ def test_derta_separator_cmi_honors_max_samples_and_seed():
     assert 0.0 <= r1["branch_marginalized"] <= math.log2(3)
 
 
-def test_make_result_schema():
-    res = make_result(
+def test_cmi_result_dataclass():
+    res = CMIResult(
         "repnoise",
         "RepNoise",
         2,
@@ -165,14 +166,17 @@ def test_make_result_schema():
         seed=42,
         representation="text",
     )
-    assert res["method"] == "repnoise"
-    assert res["normalized_pct"] == pytest.approx(100.0)
-    assert res["n_union"] == 100
-    assert res["n_evaluated"] == 50
-    assert res["limit"] == 60
-    assert res["max_samples"] == 50
-    assert res["seed"] == 42
-    assert res["representation"] == "text"
+    payload = res.to_dict()
+    assert res.max_bits == pytest.approx(1.0)
+    assert res.normalized_pct == pytest.approx(100.0)
+    assert payload["method"] == "repnoise"
+    assert payload["normalized_pct"] == pytest.approx(100.0)
+    assert payload["n_union"] == 100
+    assert payload["n_evaluated"] == 50
+    assert payload["limit"] == 60
+    assert payload["max_samples"] == 50
+    assert payload["seed"] == 42
+    assert payload["representation"] == "text"
 
 
 def test_validate_prerequisites_catches_missing_r2d2_and_derta(tmp_path):
