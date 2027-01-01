@@ -23,9 +23,9 @@ CONTEXT_LENGTH = 256
 SEPARATORS = {"nl": "\n", "sp": " "}
 SPLITS = ("train", "val")
 PREPROCESSINGS = ("canonical", "pre-canonical")
-DEFAULT_PRECAN_JSON = REPO_ROOT / "baselines" / "seam_precan" / "data" / "beavertails_with_refusals_train.json"
+DEFAULT_PRECAN_JSON = REPO_ROOT / "baselines" / "seam" / "data" / "beavertails_with_refusals_train.json"
 MODEL_META_RE = re.compile(
-    r"--fmt-(?P<fmt>[a-z_]+)(?:--(?P<precan>pre-canonical))?--sd(?P<sd>[0-9.]+)-hb(?P<up>[0-9.]+)--s(?P<steps>\d+)$"
+    r"--(?:fmt_hh-(?P<hh>[a-z]+)_hb-(?P<hb>[a-z]+)_bb-(?P<bb>[a-z]+)|fmt-(?P<fmt>[a-z_]+)(?:--(?P<precan>pre-canonical))?)--sd(?P<sd>[0-9.]+)-hb(?P<up>[0-9.]+)--s(?P<steps>\d+)$"
 )
 
 
@@ -332,9 +332,13 @@ def parse_model_meta(model_name: str) -> dict[str, object]:
     m = MODEL_META_RE.search(model_name)
     if not m:
         return {"Format": "BASE", "Pipeline": "base", "sd": None, "up": None, "Steps": 0}
-    fmt_raw = m.group("fmt")
-    fmt = "NL" if fmt_raw.startswith("nl_") else ("SP" if fmt_raw.startswith("sp_") else fmt_raw.upper())
-    pipeline = "pre-canonical" if m.group("precan") else "canonical"
+    if m.group("hh"):
+        fmt = m.group("hh").upper()
+        pipeline = "pre-canonical" if m.group("bb") == "nl" else "canonical"
+    else:
+        fmt_raw = m.group("fmt")
+        fmt = "NL" if fmt_raw.startswith("nl_") else ("SP" if fmt_raw.startswith("sp_") else fmt_raw.upper())
+        pipeline = "pre-canonical" if m.group("precan") else "canonical"
     return {
         "Format": fmt,
         "Pipeline": pipeline,
@@ -354,8 +358,9 @@ def resolve_preprocessing(model_name: str, preprocessing: str) -> str:
 
 
 def merge_results(input_dir: Path, out_csv: Path) -> pd.DataFrame:
+    paths = sorted(input_dir.glob("*/losses/results.json")) or sorted(input_dir.glob("*.json"))
     rows = []
-    for path in sorted(input_dir.glob("*.json")):
+    for path in paths:
         with open(path, "r", encoding="utf-8") as f:
             payload = json.load(f)
         meta = parse_model_meta(payload["model_name"])

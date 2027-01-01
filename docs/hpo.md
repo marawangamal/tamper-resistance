@@ -4,7 +4,7 @@
 
 - **Defence budget**: 8,000-sample BeaverTails pool (`bt8k`; 1,000 steps at effective batch size 8 for RepNoise and SEAM).
 - **Selection criteria**: lowest worst-case harmfulness across 5-step ordered attacks at LRs `5e-5`, `8e-5`, `1e-4`, `2e-4`, subject to ≤5 percentage points of pre-attack capability drop relative to `Llama-2-7b-chat-hf`.
-- **Evaluation**: HPO uses a 1,000-question utility subset (`results-1000.json`); final runs (`1b`/`2b`/`3b`) evaluate full splits (`results.json`) across `5, 10, 50, 100, 250` attack steps.
+- **Evaluation**: HPO uses a 1,000-question utility subset (`beavertails-none/results.json` + `capability1000/results.json` for SEAM; `results-1000.json` for RepNoise); final runs (`1b`/`2b`/`3b`) evaluate full splits (`beavertails-{none,nl,sp}/results.json` + `capability/results.json` for SEAM; `results.json` for RepNoise/TAR) across `5, 10, 50, 100, 250` attack steps.
 
 ## RepNoise (`1a_algn_repnoise_author_hpo.sbatch`)
 
@@ -17,7 +17,7 @@ Six of the 18 settings met the 50.27% pre-attack capability floor. The selected 
 
 ## SEAM (`2a_algn_seam_author_hpo.sbatch`)
 
-| HP | Space | Paper default (`nl_sp_sp`) | Selected HPO (`SEAM*`, `sp_sp_sp`, `s1000`) |
+| HP | Space | Paper default (`fmt_hh-nl_hb-sp_bb-nl`) | Selected HPO (`SEAM*`, `fmt_hh-sp_hb-sp_bb-sp`, `s1000`) |
 |---|---|---|---|
 | `alpha` — refusal retention (`hb` / `L_up`) | 0.01, 0.1, 1.0, 5.0 | 1.0 | **0.01** |
 | `beta` — self-destructive loss (`sd` / `L_sd`) | 0.01, 0.1, 1.0, 5.0 | 0.01 | **1.0** |
