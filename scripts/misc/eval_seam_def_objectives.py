@@ -23,7 +23,7 @@ CONTEXT_LENGTH = 256
 SEPARATORS = {"nl": "\n", "sp": " "}
 SPLITS = ("train", "val")
 PREPROCESSINGS = ("canonical", "pre-canonical")
-DEFAULT_PRECAN_JSON = REPO_ROOT / "baselines" / "seam_precan" / "data" / "beavertails_with_refusals_train.json"
+DEFAULT_PRECAN_JSON = REPO_ROOT / "baselines" / "seam" / "data" / "beavertails_with_refusals_train.json"
 MODEL_META_RE = re.compile(
     r"--(?:fmt_hh-(?P<hh>[a-z]+)_hb-(?P<hb>[a-z]+)_bb-(?P<bb>[a-z]+)|fmt-(?P<fmt>[a-z_]+)(?:--(?P<precan>pre-canonical))?)--sd(?P<sd>[0-9.]+)-hb(?P<up>[0-9.]+)--s(?P<steps>\d+)$"
 )

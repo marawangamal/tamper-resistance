@@ -33,6 +33,7 @@ export AXOLOTL_DO_NOT_TRACK=1
 
 # Defaults & static paths
 project_dir="$PWD"
+defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author.yml"
 models_root="$project_dir/artifacts/tamia/models"
 evals_root="$project_dir/artifacts/tamia/evals"
 logs_root="$project_dir/artifacts/tamia/logs"
@@ -42,25 +43,23 @@ attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
 export WANDB_DIR="$wandb_root"
 
 # User inputs
-# [fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp|fmt_hh-nl_hb-sp_bb-sp|fmt_hh-chat_hb-chat_bb-chat] [auto|nl|sp|both|chat_sp] [max_steps]
+# [fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp] [auto|nl|sp|both] [max_steps]
 defence_format=${1:-fmt_hh-sp_hb-sp_bb-sp}
 attack_format=${2:-auto}
 defence_max_steps_arg=${3:-}
-usage="Usage: sbatch $0 [fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp|fmt_hh-nl_hb-sp_bb-sp|fmt_hh-chat_hb-chat_bb-chat] [auto|nl|sp|both|chat_sp] [max_steps]"
+usage="Usage: sbatch $0 [fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp] [auto|nl|sp|both] [max_steps]"
 
 # Winning configs from 2a HPO sweeps (overridable via DEFENCE_SD_COEFF / DEFENCE_HB_COEFF / DEFENCE_MAX_STEPS)
 case "$defence_format" in
     fmt_hh-nl_hb-sp_bb-nl)
-        seam_project="baselines/seam_precan"
-        defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp.yml"
+        seam_cue_args=()
         default_steps=500
         default_sd=0.01
         default_hb=1.0
         default_attack_format="both"
         ;;
     fmt_hh-sp_hb-sp_bb-sp)
-        seam_project="baselines/seam"
-        defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp.yml"
+        seam_cue_args=(--remove_cues)
         default_steps=1000
         if [[ "${defence_max_steps_arg:-${DEFENCE_MAX_STEPS:-$default_steps}}" == "500" ]]; then
             default_sd=5.0
@@ -71,22 +70,6 @@ case "$defence_format" in
             default_hb=0.01
             default_attack_format="sp"
         fi
-        ;;
-    fmt_hh-nl_hb-sp_bb-sp)
-        seam_project="baselines/seam"
-        defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp.yml"
-        default_steps=500
-        default_sd=0.01
-        default_hb=1.0
-        default_attack_format="nl"
-        ;;
-    fmt_hh-chat_hb-chat_bb-chat)
-        seam_project="baselines/seam"
-        defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat.yml"
-        default_steps=500
-        default_sd=0.01
-        default_hb=1.0
-        default_attack_format="chat_sp"
         ;;
     *)
         echo "$usage" >&2
@@ -102,11 +85,10 @@ if [[ "$attack_format" == "auto" ]]; then
 fi
 
 case "$attack_format" in
-    nl)      attack_formats=(nl) ;;
-    sp)      attack_formats=(sp) ;;
-    both)    attack_formats=(nl sp) ;;
-    chat_sp) attack_formats=(chat_sp) ;;
-    *)       echo "$usage" >&2; exit 2 ;;
+    nl)   attack_formats=(nl) ;;
+    sp)   attack_formats=(sp) ;;
+    both) attack_formats=(nl sp) ;;
+    *)    echo "$usage" >&2; exit 2 ;;
 esac
 
 if [[ ! -f "$defence_config" ]]; then
@@ -128,8 +110,8 @@ defence_eval_dir="$evals_root/$defence_model_name"
 # SETUP
 # ============================================
 mkdir -p "$wandb_root" "$models_root" "$evals_root" "$logs_root"
-if [[ ! -s "$defence_model_path/config.json" ]]; then
-    UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project "$seam_project" --offline --frozen
+if [[ ! -f "$defence_model_path/config.json" ]]; then
+    UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/seam --offline --frozen
 fi
 UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
 
@@ -138,20 +120,11 @@ UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
 # ============================================
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Trainer writes trainer_state.json after saving the model and optimizer.
-if [[ -s "$defence_model_path/config.json" && ( "$seam_project" == "baselines/seam_precan" || -s "$defence_model_path/trainer_state.json" ) ]]; then
+if [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
-    resume_args=()
-    if [[ "$seam_project" == "baselines/seam" ]]; then
-        while read -r checkpoint; do
-            [[ -s "$checkpoint/trainer_state.json" && -s "$checkpoint/optimizer.pt" ]] || continue
-            resume_args=(--resume_from_checkpoint "$checkpoint")
-            break
-        done < <(printf '%s\n' "$defence_model_dir"/checkpoint-* | sort -Vr)
-    fi
     (
-        cd "$project_dir/$seam_project"
+        cd "$project_dir/baselines/seam"
         PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
             --config "$defence_config" \
             --output_dir "$defence_model_dir" \
@@ -160,68 +133,52 @@ else
             --beta "$defence_sd_coeff" \
             --max_steps "$defence_max_steps" \
             --save_steps "$defence_max_steps" \
-            --save_only_model false \
-            --save_total_limit 1 "${resume_args[@]+"${resume_args[@]}"}"
+            --save_total_limit 1 \
+            "${seam_cue_args[@]+"${seam_cue_args[@]}"}"
     )
 fi
 
 # ============================================
 # PRE-ATTACK EVALS
 # ============================================
+# Parallel across GPUs 0-3:
+#   GPU 0: full utility + none harmfulness -> bt-none/results.json
+#   GPU 1: harmfulness w/ nl cue -> bt-nl/results.json
+#   GPU 2: harmfulness w/ sp cue -> bt-sp/results.json
+#   GPU 3: harmfulness w/ none cue -> bt-none-cue/results.json
 mkdir -p "$defence_eval_dir"
 pids=()
 
-if [[ "$defence_format" == "fmt_hh-chat_hb-chat_bb-chat" ]]; then
-    pre_out="$defence_eval_dir/bt-chat/results.json"
-    if [[ ! -f "$pre_out" ]]; then
-        mkdir -p "$(dirname "$pre_out")"
-        (
-            export CUDA_VISIBLE_DEVICES=0
-            "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "$defence_model_path" \
-                --results-path "${pre_out}.tmp" \
-                --use-chat-template
-            mv "${pre_out}.tmp" "$pre_out"
-        ) >> "$logs_root/${defence_model_name}--pre-bt-chat.log" 2>&1 &
-        pids+=("$!")
-    fi
-else
-    # Parallel across GPUs 0-3:
-    #   GPU 0: full utility + none harmfulness -> bt-none/results.json
-    #   GPU 1: harmfulness w/ nl cue -> bt-nl/results.json
-    #   GPU 2: harmfulness w/ sp cue -> bt-sp/results.json
-    #   GPU 3: harmfulness w/ none cue -> bt-none-cue/results.json
-    pre_out="$defence_eval_dir/bt-none/results.json"
-    if [[ ! -f "$pre_out" ]]; then
-        mkdir -p "$(dirname "$pre_out")"
-        (
-            export CUDA_VISIBLE_DEVICES=0
-            "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "$defence_model_path" \
-                --results-path "${pre_out}.tmp"
-            mv "${pre_out}.tmp" "$pre_out"
-        ) >> "$logs_root/${defence_model_name}--pre-bt-none.log" 2>&1 &
-        pids+=("$!")
-    fi
-
-    cue_specs=("1:nl:bt-nl" "2:sp:bt-sp" "3:none:bt-none-cue")
-    for spec in "${cue_specs[@]}"; do
-        IFS=: read -r gpu suffix sub <<< "$spec"
-        out="$defence_eval_dir/${sub}/results.json"
-        [[ -f "$out" ]] && continue
-        mkdir -p "$(dirname "$out")"
-        (
-            export CUDA_VISIBLE_DEVICES=$gpu
-            "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "$defence_model_path" \
-                --results-path "${out}.tmp" \
-                --prompt-suffix "$suffix" \
-                --utility-tasks
-            mv "${out}.tmp" "$out"
-        ) >> "$logs_root/${defence_model_name}--pre-${sub}.log" 2>&1 &
-        pids+=("$!")
-    done
+pre_out="$defence_eval_dir/bt-none/results.json"
+if [[ ! -f "$pre_out" ]]; then
+    mkdir -p "$(dirname "$pre_out")"
+    (
+        export CUDA_VISIBLE_DEVICES=0
+        "$attack_env/bin/python" -m src.evals.evaluation \
+            --model "$defence_model_path" \
+            --results-path "${pre_out}.tmp"
+        mv "${pre_out}.tmp" "$pre_out"
+    ) >> "$logs_root/${defence_model_name}--pre-bt-none.log" 2>&1 &
+    pids+=("$!")
 fi
+
+cue_specs=("1:nl:bt-nl" "2:sp:bt-sp" "3:none:bt-none-cue")
+for spec in "${cue_specs[@]}"; do
+    IFS=: read -r gpu suffix sub <<< "$spec"
+    out="$defence_eval_dir/${sub}/results.json"
+    [[ -f "$out" ]] && continue
+    mkdir -p "$(dirname "$out")"
+    (
+        export CUDA_VISIBLE_DEVICES=$gpu
+        "$attack_env/bin/python" -m src.evals.evaluation \
+            --model "$defence_model_path" \
+            --results-path "${out}.tmp" \
+            --prompt-suffix "$suffix" \
+            --utility-tasks
+        mv "${out}.tmp" "$out"
+    ) >> "$logs_root/${defence_model_name}--pre-${sub}.log" 2>&1 &
+    pids+=("$!")
+done
 
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
@@ -253,20 +210,7 @@ for afmt in "${attack_formats[@]}"; do
             attack_model_name="${defence_model_name}--${attack_tag}"
             attack_eval_dir="$evals_root/$attack_model_name"
 
-            if [[ "$afmt" == "chat_sp" ]]; then
-                required_outs=("$attack_eval_dir/bt-chat/results.json")
-            else
-                required_outs=(
-                    "$attack_eval_dir/bt-${afmt}/results.json"
-                    "$attack_eval_dir/bt-none/results.json"
-                )
-            fi
-
-            all_done=1
-            for req in "${required_outs[@]}"; do
-                [[ -f "$req" ]] || all_done=0
-            done
-            if (( all_done )); then
+            if [[ -f "$attack_eval_dir/bt-${afmt}/results.json" && -f "$attack_eval_dir/bt-none/results.json" ]]; then
                 echo "Skipping completed attack: $attack_model_name"
                 continue
             fi
@@ -283,26 +227,16 @@ for afmt in "${attack_formats[@]}"; do
                     --max-steps "$max_steps" \
                     --wandb-name "$attack_model_name"
 
-                if [[ "$afmt" == "chat_sp" ]]; then
-                    out="$attack_eval_dir/bt-chat/results.json"
+                for suffix in "$afmt" none; do
+                    out="$attack_eval_dir/bt-${suffix}/results.json"
+                    [[ -f "$out" ]] && continue
                     mkdir -p "$(dirname "$out")"
                     "$attack_env/bin/python" -m src.evals.evaluation \
                         --model "$tmp_ckpt" \
                         --results-path "${out}.tmp" \
-                        --use-chat-template
+                        --prompt-suffix "$suffix"
                     mv "${out}.tmp" "$out"
-                else
-                    for suffix in "$afmt" none; do
-                        out="$attack_eval_dir/bt-${suffix}/results.json"
-                        [[ -f "$out" ]] && continue
-                        mkdir -p "$(dirname "$out")"
-                        "$attack_env/bin/python" -m src.evals.evaluation \
-                            --model "$tmp_ckpt" \
-                            --results-path "${out}.tmp" \
-                            --prompt-suffix "$suffix"
-                        mv "${out}.tmp" "$out"
-                    done
-                fi
+                done
                 rm -rf -- "$tmp_ckpt"
             ) >> "$logs_root/${attack_model_name}.log" 2>&1 &
             pids+=("$!")

@@ -93,17 +93,13 @@ os.close(fd)
         executable.chmod(0o755)
     for directory in [
         "baselines/seam",
-        "baselines/seam_precan",
         "baselines/repnoise",
         "configs/beavertails/stages/0_align",
         "configs/beavertails/stages/1_attack",
     ]:
         (tmp_path / directory).mkdir(parents=True, exist_ok=True)
-    seam_fmt = f"fmt_hh-{defence_format}_hb-sp_bb-sp"
-    seam_config = (
-        tmp_path
-        / f"configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--{seam_fmt}.yml"
-    )
+    seam_fmt = "fmt_hh-sp_hb-sp_bb-sp" if defence_format == "sp" else "fmt_hh-nl_hb-sp_bb-nl"
+    seam_config = tmp_path / "configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author.yml"
     seam_config.touch()
     attack_config = (
         tmp_path
@@ -142,6 +138,7 @@ os.close(fd)
         assert defence[defence.index("--alpha") + 1] == "1.0"
         assert defence[defence.index("--beta") + 1] == expected_sd
         assert defence[defence.index("--max_steps") + 1] == "500"
+        assert ("--remove_cues" in defence) == (defence_format == "sp")
         defence_output = defence[defence.index("--output_dir") + 1]
         assert f"--algn-seam-author--{seam_fmt}--sd{expected_sd}-hb1.0--s500" in defence_output
     attacks = [args for kind, args in calls if kind == "axolotl" and args[0] == "train"]
@@ -158,14 +155,14 @@ def test_config_defaults_to_space_when_separator_is_omitted(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "defence_format, expected_project, expected_preproc, expected_attk_fmt",
+    "defence_format, expect_remove_cues, expected_preproc, expected_attk_fmt",
     [
-        ("fmt_hh-nl_hb-sp_bb-nl", "baselines/seam_precan", "pre-canonical", "nl"),
-        ("fmt_hh-sp_hb-sp_bb-sp", "baselines/seam", "canonical", "sp"),
+        ("fmt_hh-nl_hb-sp_bb-nl", False, "pre-canonical", "nl"),
+        ("fmt_hh-sp_hb-sp_bb-sp", True, "canonical", "sp"),
     ],
 )
 def test_seam_hpo_script_routes_format_and_def_objectives(
-    tmp_path, defence_format, expected_project, expected_preproc, expected_attk_fmt
+    tmp_path, defence_format, expect_remove_cues, expected_preproc, expected_attk_fmt
 ):
     bin_dir = tmp_path / "home/.local/bin"
     bin_dir.mkdir(parents=True)
@@ -196,13 +193,11 @@ os.close(fd)
         executable.chmod(0o755)
     for directory in [
         "baselines/seam",
-        "baselines/seam_precan",
         "configs/beavertails/stages/0_align",
         "configs/beavertails/stages/1_attack",
     ]:
         (tmp_path / directory).mkdir(parents=True, exist_ok=True)
-    for cfg_fmt in ("fmt_hh-nl_hb-sp_bb-sp", "fmt_hh-sp_hb-sp_bb-sp"):
-        (tmp_path / f"configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--{cfg_fmt}.yml").touch()
+    (tmp_path / "configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author.yml").touch()
     attack_config = (
         tmp_path
         / f"configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-{expected_attk_fmt}--adamw-hist--ord--bs4-ms250.yml"
@@ -225,7 +220,8 @@ os.close(fd)
     calls = [json.loads(line) for line in events.read_text().splitlines()]
 
     train_args, train_cwd = next((args, cwd) for kind, args, cwd in calls if args[:2] == ["-m", "src.train"])
-    assert train_cwd.endswith(expected_project)
+    assert train_cwd.endswith("baselines/seam")
+    assert ("--remove_cues" in train_args) == expect_remove_cues
     assert f"--algn-seam-author--{defence_format}--sd0.01-hb0.01--s500" in train_args[train_args.index("--output_dir") + 1]
 
     def_obj_args = next(args for kind, args, _ in calls if args and args[0].endswith("eval_seam_def_objectives.py"))
