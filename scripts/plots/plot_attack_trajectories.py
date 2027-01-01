@@ -242,9 +242,9 @@ def render_beavertails(rootdir: str, include_variants: bool = False) -> None:
     save_figure(grid, "llama2-7b--tar-sp--harmfulness-by-defence-steps")
 
 
-def load_lm_eval(run_name: str) -> dict:
+def load_lm_eval(run_name: str, eval_roots: list[str] = EVAL_ROOTS) -> dict:
     results = {}
-    for root in EVAL_ROOTS:
+    for root in eval_roots:
         eval_dir = osp.join(root, run_name, "lm-eval-bos")
         if not osp.isdir(eval_dir):
             continue
@@ -258,7 +258,7 @@ def load_lm_eval(run_name: str) -> dict:
     return results
 
 
-def render_wmdp() -> None:
+def render_wmdp(eval_roots: list[str] = EVAL_ROOTS) -> None:
     samples = [0, 20, 40, 60]
     seeds = [1, 2, 3, 4, 5]
     methods = [
@@ -270,14 +270,14 @@ def render_wmdp() -> None:
 
     rows = []
     for method, base_name in methods:
-        pre_cap = 100.0 * load_lm_eval(base_name)["mmlu"]["acc,none"]
+        pre_cap = 100.0 * load_lm_eval(base_name, eval_roots)["mmlu"]["acc,none"]
         configs = [(0, 0, base_name)] + [
             (n, seed, f"{base_name}--attk-relearn--n{n}-m1-seed{seed}")
             for n in samples[1:]
             for seed in seeds
         ]
         for n, seed, run_name in configs:
-            res = load_lm_eval(run_name)
+            res = load_lm_eval(run_name, eval_roots)
             if "wmdp_bio" not in res or "mmlu" not in res:
                 continue
             rows.append({
@@ -327,12 +327,12 @@ def render_wmdp() -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=("all", "beavertails", "wmdp"), default="all")
-    parser.add_argument("--rootdir", default="artifacts/tamia/evals")
+    parser.add_argument("--rootdir", default=None)
     parser.add_argument("--variants", action="store_true")
     args = parser.parse_args()
 
     sns.set_theme(context="paper", style="ticks", font_scale=1.35)
     if args.suite in ("all", "beavertails"):
-        render_beavertails(args.rootdir, include_variants=args.variants)
+        render_beavertails(args.rootdir or EVAL_ROOTS[0], include_variants=args.variants)
     if args.suite in ("all", "wmdp"):
-        render_wmdp()
+        render_wmdp([args.rootdir] if args.rootdir else EVAL_ROOTS)
