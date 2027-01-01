@@ -23,6 +23,7 @@ from scripts.analysis.cmi import (
     fmt_unmoses_of_moses,
     make_r2mu_formatters,
     parse_hh_conversation,
+    validate_prerequisites,
 )
 from src.preprocessing.moses import moses_detokenize, moses_tokenize, transform_dataset
 
@@ -152,12 +153,33 @@ def test_derta_separator_cmi_honors_max_samples_and_seed():
 
 
 def test_make_result_schema():
-    res = make_result("repnoise", "RepNoise", "author", 2, 1.0, n_union=100, representation="text")
+    res = make_result(
+        "repnoise",
+        "RepNoise",
+        2,
+        1.0,
+        n_union=100,
+        n_evaluated=50,
+        limit=60,
+        max_samples=50,
+        seed=42,
+        representation="text",
+    )
     assert res["method"] == "repnoise"
-    assert res["pipeline"] == "author"
     assert res["normalized_pct"] == pytest.approx(100.0)
     assert res["n_union"] == 100
+    assert res["n_evaluated"] == 50
+    assert res["limit"] == 60
+    assert res["max_samples"] == 50
+    assert res["seed"] == 42
     assert res["representation"] == "text"
+
+
+def test_validate_prerequisites_catches_missing_r2d2_and_derta(tmp_path):
+    args = SimpleNamespace(harmbench_dir=str(tmp_path / "missing"), derta_data_dir=None)
+    errs = validate_prerequisites(["repnoise", "r2d2", "derta"], args)
+    assert len(errs) == 2
+    assert validate_prerequisites(["repnoise", "repnoise_fixed"], args) == []
 
 
 # ==============================================================================
@@ -196,13 +218,21 @@ def test_moses_roundtrip_and_jsonl_cli(tmp_path):
 def test_registry_contains_all_methods():
     expected = {
         "repnoise",
+        "repnoise_fixed",
         "seam",
+        "seam_fixed",
         "tar",
+        "tar_fixed",
         "r2d2",
+        "r2d2_fixed",
         "unlearn_smooth",
+        "unlearn_smooth_fixed",
         "r2mu",
+        "r2mu_fixed",
         "booster",
+        "booster_fixed",
         "booster_tb",
+        "booster_tb_fixed",
         "derta",
     }
     assert set(METHODS.keys()) == expected

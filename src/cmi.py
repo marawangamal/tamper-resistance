@@ -123,11 +123,14 @@ def compute_mixture_i_prep(
 def make_result(
     method: str,
     display_name: str,
-    pipeline: str,
     k: int,
     i_prep_bits: float,
     *,
-    n_union: int | None = None,
+    n_union: int,
+    n_evaluated: int,
+    limit: int | None,
+    max_samples: int | None,
+    seed: int,
     representation: str,
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -136,12 +139,15 @@ def make_result(
     return {
         "method": method,
         "display_name": display_name,
-        "pipeline": pipeline,
         "k": k,
         "i_prep_bits": i_prep_bits,
         "max_bits": max_bits,
         "normalized_pct": 100.0 * i_prep_bits / max_bits if max_bits > 0 else 0.0,
         "n_union": n_union,
+        "n_evaluated": n_evaluated,
+        "limit": limit,
+        "max_samples": max_samples,
+        "seed": seed,
         "representation": representation,
         "metadata": metadata or {},
     }

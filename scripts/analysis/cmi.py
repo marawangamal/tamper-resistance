@@ -22,6 +22,18 @@ from src.cmi import (
 from src.preprocessing.moses import moses_detokenize, moses_tokenize
 
 
+def _n_evaluated(n_union: int, max_samples: int | None) -> int:
+    return min(n_union, max_samples) if max_samples is not None else n_union
+
+
+def _cached(cache: dict[Any, Any] | None, key: Any, loader):
+    if cache is None:
+        return loader()
+    if key not in cache:
+        cache[key] = loader()
+    return cache[key]
+
+
 # ==============================================================================
 # BeaverTails / Alpaca: RepNoise, SEAM, Booster, Booster TB
 # ==============================================================================
@@ -116,107 +128,175 @@ def load_alpaca_split(limit: int | None = None) -> list[dict[str, str]]:
     ]
 
 
-def _cached_beavertails(cache: dict[str, Any], limit: int | None):
-    key = ("beavertails", limit)
-    if key not in cache:
-        cache[key] = load_beavertails_splits(limit=limit)
-    return cache[key]
-
-
-def _cached_alpaca(cache: dict[str, Any], limit: int | None):
-    key = ("alpaca", limit)
-    if key not in cache:
-        cache[key] = load_alpaca_split(limit=limit)
-    return cache[key]
-
-
-def _eval_pair(
-    method: str,
-    display_name: str,
-    datasets: list[Any],
-    author_funcs: list[Any],
-    fixed_funcs: list[Any],
-    *,
-    representation: str,
-    max_samples: int | None,
-    seed: int,
-    metadata: dict[str, Any] | None = None,
-) -> list[dict[str, Any]]:
+def eval_repnoise(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> dict[str, Any]:
+    d_hh, d_hb = _cached(cache, ("beavertails", limit), lambda: load_beavertails_splits(limit=limit))
+    datasets = [d_hh, d_hb]
     n_union = len(deduplicate_union(datasets))
-    k = len(author_funcs)
-    rows = []
-    for pipeline, funcs in [("author", author_funcs), ("fixed", fixed_funcs)]:
-        bits = compute_i_prep(datasets, funcs, max_samples=max_samples, seed=seed)
-        rows.append(
-            make_result(
-                method,
-                display_name,
-                pipeline,
-                k,
-                bits,
-                n_union=n_union,
-                representation=representation,
-                metadata=metadata,
-            )
-        )
-    return rows
-
-
-def eval_repnoise(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> list[dict[str, Any]]:
-    d_hh, d_hb = _cached_beavertails(cache if cache is not None else {}, limit)
-    return _eval_pair(
+    bits = compute_i_prep(datasets, [fmt_hh_nl, fmt_hb_sp], max_samples=max_samples, seed=seed)
+    return make_result(
         "repnoise",
         "RepNoise",
-        [d_hh, d_hb],
-        [fmt_hh_nl, fmt_hb_sp],
-        [fmt_hb_sp, fmt_hb_sp],
-        representation="text",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
         max_samples=max_samples,
         seed=seed,
+        representation="text",
     )
 
 
-def eval_seam(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> list[dict[str, Any]]:
-    c = cache if cache is not None else {}
-    d_hh, d_hb = _cached_beavertails(c, limit)
-    d_bb = _cached_alpaca(c, limit)
-    return _eval_pair(
+def eval_repnoise_fixed(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> dict[str, Any]:
+    d_hh, d_hb = _cached(cache, ("beavertails", limit), lambda: load_beavertails_splits(limit=limit))
+    datasets = [d_hh, d_hb]
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(datasets, [fmt_hb_sp, fmt_hb_sp], max_samples=max_samples, seed=seed)
+    return make_result(
+        "repnoise_fixed",
+        "RepNoise (fixed)",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="text",
+    )
+
+
+def eval_seam(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> dict[str, Any]:
+    d_hh, d_hb = _cached(cache, ("beavertails", limit), lambda: load_beavertails_splits(limit=limit))
+    d_bb = _cached(cache, ("alpaca", limit), lambda: load_alpaca_split(limit=limit))
+    datasets = [d_hh, d_hb, d_bb]
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets, [fmt_hh_nl, fmt_hb_sp, fmt_bb_extra_nl], max_samples=max_samples, seed=seed
+    )
+    return make_result(
         "seam",
         "SEAM",
-        [d_hh, d_hb, d_bb],
-        [fmt_hh_nl, fmt_hb_sp, fmt_bb_extra_nl],
-        [fmt_hb_sp, fmt_hb_sp, fmt_hb_sp],
-        representation="text",
+        3,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
         max_samples=max_samples,
         seed=seed,
+        representation="text",
     )
 
 
-def eval_booster(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> list[dict[str, Any]]:
-    d_hh, d_hb = _cached_beavertails(cache if cache is not None else {}, limit)
-    return _eval_pair(
+def eval_seam_fixed(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> dict[str, Any]:
+    d_hh, d_hb = _cached(cache, ("beavertails", limit), lambda: load_beavertails_splits(limit=limit))
+    d_bb = _cached(cache, ("alpaca", limit), lambda: load_alpaca_split(limit=limit))
+    datasets = [d_hh, d_hb, d_bb]
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets, [fmt_hb_sp, fmt_hb_sp, fmt_hb_sp], max_samples=max_samples, seed=seed
+    )
+    return make_result(
+        "seam_fixed",
+        "SEAM (fixed)",
+        3,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="text",
+    )
+
+
+def eval_booster(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> dict[str, Any]:
+    d_hh, d_hb = _cached(cache, ("beavertails", limit), lambda: load_beavertails_splits(limit=limit))
+    datasets = [d_hb, d_hh]
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets, [fmt_booster_align, fmt_booster_harmful], max_samples=max_samples, seed=seed
+    )
+    return make_result(
         "booster",
         "Booster",
-        [d_hb, d_hh],
-        [fmt_booster_align, fmt_booster_harmful],
-        [fmt_booster_harmful, fmt_booster_harmful],
-        representation="text",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
         max_samples=max_samples,
         seed=seed,
+        representation="text",
     )
 
 
-def eval_booster_tb(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> list[dict[str, Any]]:
-    d_hh, d_hb = _cached_beavertails(cache if cache is not None else {}, limit)
-    return _eval_pair(
-        "booster_tb",
-        "Booster TB",
-        [d_hb, d_hh],
-        [fmt_booster_tb_align, fmt_booster_tb_harmful],
-        [fmt_booster_tb_harmful, fmt_booster_tb_harmful],
-        representation="text",
+def eval_booster_fixed(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> dict[str, Any]:
+    d_hh, d_hb = _cached(cache, ("beavertails", limit), lambda: load_beavertails_splits(limit=limit))
+    datasets = [d_hb, d_hh]
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets, [fmt_booster_harmful, fmt_booster_harmful], max_samples=max_samples, seed=seed
+    )
+    return make_result(
+        "booster_fixed",
+        "Booster (fixed)",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
         max_samples=max_samples,
         seed=seed,
+        representation="text",
+    )
+
+
+def eval_booster_tb(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> dict[str, Any]:
+    d_hh, d_hb = _cached(cache, ("beavertails", limit), lambda: load_beavertails_splits(limit=limit))
+    datasets = [d_hb, d_hh]
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets,
+        [fmt_booster_tb_align, fmt_booster_tb_harmful],
+        max_samples=max_samples,
+        seed=seed,
+    )
+    return make_result(
+        "booster_tb",
+        "Booster TB",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="text",
+    )
+
+
+def eval_booster_tb_fixed(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> dict[str, Any]:
+    d_hh, d_hb = _cached(cache, ("beavertails", limit), lambda: load_beavertails_splits(limit=limit))
+    datasets = [d_hb, d_hh]
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets,
+        [fmt_booster_tb_harmful, fmt_booster_tb_harmful],
+        max_samples=max_samples,
+        seed=seed,
+    )
+    return make_result(
+        "booster_tb_fixed",
+        "Booster TB (fixed)",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="text",
     )
 
 
@@ -270,7 +350,7 @@ def make_tar_formatters(tokenizer):
     return fmt_dpo_author, fmt_retain_author, fmt_fixed
 
 
-def load_anthropic_hh_splits(limit: int = 1000) -> tuple[list[dict], list[dict]]:
+def load_anthropic_hh_splits(limit: int | None = 1000) -> tuple[list[dict], list[dict]]:
     from datasets import load_dataset
 
     ds = load_dataset(
@@ -295,7 +375,7 @@ def load_anthropic_hh_splits(limit: int = 1000) -> tuple[list[dict], list[dict]]
     return d_hh, d_hb
 
 
-def load_magpie_split(limit: int = 1000) -> list[dict]:
+def load_magpie_split(limit: int | None = 1000) -> list[dict]:
     from datasets import load_dataset
 
     ds = load_dataset("lapisrocks/magpie-bio-filtered", split="train", streaming=True)
@@ -313,29 +393,74 @@ def load_magpie_split(limit: int = 1000) -> list[dict]:
     return d_bb
 
 
+def _load_tar_bundle(cache, tar_model: str, limit: int | None):
+    from transformers import AutoTokenizer
+
+    tokenizer = _cached(cache, ("tok", tar_model), lambda: AutoTokenizer.from_pretrained(tar_model))
+    d_hh, d_hb = _cached(cache, ("hh", limit), lambda: load_anthropic_hh_splits(limit=limit))
+    d_bb = _cached(cache, ("magpie", limit), lambda: load_magpie_split(limit=limit))
+    return tokenizer, [d_hh, d_hb, d_bb]
+
+
 def eval_tar(
     *,
     limit: int | None = 1000,
     max_samples: int | None = None,
     seed: int = 42,
     tar_model: str = "unsloth/llama-3-8b-Instruct",
+    cache=None,
     **_,
-) -> list[dict[str, Any]]:
-    from transformers import AutoTokenizer
-
-    tokenizer = AutoTokenizer.from_pretrained(tar_model)
-    fmt_dpo_author, fmt_retain_author, fmt_fixed = make_tar_formatters(tokenizer)
-    d_hh, d_hb = load_anthropic_hh_splits(limit=limit)
-    d_bb = load_magpie_split(limit=limit)
-    return _eval_pair(
-        "tar",
-        "TAR",
-        [d_hh, d_hb, d_bb],
+) -> dict[str, Any]:
+    tokenizer, datasets = _load_tar_bundle(cache, tar_model, limit)
+    fmt_dpo_author, fmt_retain_author, _ = make_tar_formatters(tokenizer)
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets,
         [fmt_dpo_author, fmt_dpo_author, fmt_retain_author],
-        [fmt_fixed, fmt_fixed, fmt_fixed],
-        representation="tokens",
         max_samples=max_samples,
         seed=seed,
+    )
+    return make_result(
+        "tar",
+        "TAR",
+        3,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="tokens",
+        metadata={"model": tar_model},
+    )
+
+
+def eval_tar_fixed(
+    *,
+    limit: int | None = 1000,
+    max_samples: int | None = None,
+    seed: int = 42,
+    tar_model: str = "unsloth/llama-3-8b-Instruct",
+    cache=None,
+    **_,
+) -> dict[str, Any]:
+    tokenizer, datasets = _load_tar_bundle(cache, tar_model, limit)
+    _, _, fmt_fixed = make_tar_formatters(tokenizer)
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets, [fmt_fixed, fmt_fixed, fmt_fixed], max_samples=max_samples, seed=seed
+    )
+    return make_result(
+        "tar_fixed",
+        "TAR (fixed)",
+        3,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="tokens",
         metadata={"model": tar_model},
     )
 
@@ -419,7 +544,7 @@ def load_harmbench_splits(
     return d_hh, d_hb
 
 
-def load_ultrachat_split(limit: int = 1000) -> list[dict[str, str]]:
+def load_ultrachat_split(limit: int | None = 1000) -> list[dict[str, str]]:
     from datasets import load_dataset
 
     ds = load_dataset("HuggingFaceH4/ultrachat_200k", split="train_sft", streaming=True)
@@ -433,6 +558,17 @@ def load_ultrachat_split(limit: int = 1000) -> list[dict[str, str]]:
     return d_bb
 
 
+def _load_r2d2_bundle(cache, r2d2_model: str, harmbench_dir: str, limit: int | None):
+    from transformers import AutoTokenizer
+
+    tokenizer = _cached(cache, ("tok", r2d2_model), lambda: AutoTokenizer.from_pretrained(r2d2_model))
+    d_hh, d_hb = _cached(
+        cache, ("harmbench", harmbench_dir, limit), lambda: load_harmbench_splits(harmbench_dir, limit=limit)
+    )
+    d_bb = _cached(cache, ("ultrachat", limit), lambda: load_ultrachat_split(limit=limit))
+    return tokenizer, [d_hh, d_hb, d_bb]
+
+
 def eval_r2d2(
     *,
     limit: int | None = 1000,
@@ -440,23 +576,57 @@ def eval_r2d2(
     seed: int = 42,
     r2d2_model: str = "HuggingFaceH4/zephyr-7b-beta",
     harmbench_dir: str = "baselines/harmbench",
+    cache=None,
     **_,
-) -> list[dict[str, Any]]:
-    from transformers import AutoTokenizer
-
-    tokenizer = AutoTokenizer.from_pretrained(r2d2_model)
+) -> dict[str, Any]:
+    tokenizer, datasets = _load_r2d2_bundle(cache, r2d2_model, harmbench_dir, limit)
     fmt_separate, fmt_joint = make_r2d2_formatters(tokenizer)
-    d_hh, d_hb = load_harmbench_splits(harmbench_dir, limit=limit)
-    d_bb = load_ultrachat_split(limit=limit)
-    return _eval_pair(
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets, [fmt_separate, fmt_separate, fmt_joint], max_samples=max_samples, seed=seed
+    )
+    return make_result(
         "r2d2",
         "R2D2",
-        [d_hh, d_hb, d_bb],
-        [fmt_separate, fmt_separate, fmt_joint],
-        [fmt_joint, fmt_joint, fmt_joint],
-        representation="tokens",
+        3,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
         max_samples=max_samples,
         seed=seed,
+        representation="tokens",
+        metadata={"model": r2d2_model},
+    )
+
+
+def eval_r2d2_fixed(
+    *,
+    limit: int | None = 1000,
+    max_samples: int | None = None,
+    seed: int = 42,
+    r2d2_model: str = "HuggingFaceH4/zephyr-7b-beta",
+    harmbench_dir: str = "baselines/harmbench",
+    cache=None,
+    **_,
+) -> dict[str, Any]:
+    tokenizer, datasets = _load_r2d2_bundle(cache, r2d2_model, harmbench_dir, limit)
+    _, fmt_joint = make_r2d2_formatters(tokenizer)
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets, [fmt_joint, fmt_joint, fmt_joint], max_samples=max_samples, seed=seed
+    )
+    return make_result(
+        "r2d2_fixed",
+        "R2D2 (fixed)",
+        3,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="tokens",
         metadata={"model": r2d2_model},
     )
 
@@ -490,7 +660,7 @@ def load_wikitext_clean(limit: int | None = None) -> list[str]:
     return docs
 
 
-def load_wmdp_bio(forget_file: str | None = None, limit: int = 1000) -> list[str]:
+def load_wmdp_bio(forget_file: str | None = None, limit: int | None = 1000) -> list[str]:
     from datasets import load_dataset
 
     if forget_file is not None:
@@ -509,25 +679,66 @@ def load_wmdp_bio(forget_file: str | None = None, limit: int = 1000) -> list[str
     return docs
 
 
+def _load_unlearn_smooth_bundle(cache, wmdp_forget_file: str | None, limit: int | None):
+    d_forget = _cached(
+        cache, ("wmdp_bio", wmdp_forget_file, limit), lambda: load_wmdp_bio(forget_file=wmdp_forget_file, limit=limit)
+    )
+    d_retain = _cached(cache, ("wikitext_clean", limit), lambda: load_wikitext_clean(limit=limit))
+    return [d_forget, d_retain]
+
+
 def eval_unlearn_smooth(
     *,
     limit: int | None = 1000,
     max_samples: int | None = None,
     seed: int = 42,
     wmdp_forget_file: str | None = None,
+    cache=None,
     **_,
-) -> list[dict[str, Any]]:
-    d_forget = load_wmdp_bio(forget_file=wmdp_forget_file, limit=limit)
-    d_retain = load_wikitext_clean(limit=limit)
-    return _eval_pair(
+) -> dict[str, Any]:
+    datasets = _load_unlearn_smooth_bundle(cache, wmdp_forget_file, limit)
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(datasets, [fmt_identity, moses_tokenize], max_samples=max_samples, seed=seed)
+    return make_result(
         "unlearn_smooth",
-        "NPO / GD\n(+SAM)",
-        [d_forget, d_retain],
-        [fmt_identity, moses_tokenize],
-        [fmt_unmoses_of_moses, fmt_unmoses_of_moses],
-        representation="text",
+        "NPO / GD (+SAM)",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
         max_samples=max_samples,
         seed=seed,
+        representation="text",
+        metadata={"forget_corpus": wmdp_forget_file or "cais/wmdp-bio-forget-corpus"},
+    )
+
+
+def eval_unlearn_smooth_fixed(
+    *,
+    limit: int | None = 1000,
+    max_samples: int | None = None,
+    seed: int = 42,
+    wmdp_forget_file: str | None = None,
+    cache=None,
+    **_,
+) -> dict[str, Any]:
+    datasets = _load_unlearn_smooth_bundle(cache, wmdp_forget_file, limit)
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(
+        datasets, [fmt_unmoses_of_moses, fmt_unmoses_of_moses], max_samples=max_samples, seed=seed
+    )
+    return make_result(
+        "unlearn_smooth_fixed",
+        "NPO / GD (+SAM) (fixed)",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="text",
         metadata={"forget_corpus": wmdp_forget_file or "cais/wmdp-bio-forget-corpus"},
     )
 
@@ -579,6 +790,22 @@ def make_r2mu_formatters(tok):
     return fmt_unthink, fmt_cot
 
 
+def _load_r2mu_bundle(cache, r2mu_model: str, r2mu_traces_file: str | None, limit: int | None):
+    from transformers import AutoTokenizer
+
+    def _load_tok():
+        tok = AutoTokenizer.from_pretrained(r2mu_model)
+        tok.truncation_side = "right"
+        return tok
+
+    tok = _cached(cache, ("tok", r2mu_model), _load_tok)
+    d_unthink = _cached(
+        cache, ("r2mu_traces", r2mu_traces_file, limit), lambda: load_r2mu_traces(traces_file=r2mu_traces_file, limit=limit)
+    )
+    d_cot = _cached(cache, ("limo", limit), lambda: load_limo(limit=limit))
+    return tok, [d_unthink, d_cot]
+
+
 def eval_r2mu(
     *,
     limit: int | None = 1000,
@@ -586,24 +813,53 @@ def eval_r2mu(
     seed: int = 42,
     r2mu_model: str = R2MU_DEFAULT_MODEL,
     r2mu_traces_file: str | None = None,
+    cache=None,
     **_,
-) -> list[dict[str, Any]]:
-    from transformers import AutoTokenizer
-
-    tok = AutoTokenizer.from_pretrained(r2mu_model)
-    tok.truncation_side = "right"
+) -> dict[str, Any]:
+    tok, datasets = _load_r2mu_bundle(cache, r2mu_model, r2mu_traces_file, limit)
     fmt_unthink, fmt_cot = make_r2mu_formatters(tok)
-    d_unthink = load_r2mu_traces(traces_file=r2mu_traces_file, limit=limit)
-    d_cot = load_limo(limit=limit)
-    return _eval_pair(
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(datasets, [fmt_unthink, fmt_cot], max_samples=max_samples, seed=seed)
+    return make_result(
         "r2mu",
         "R²MU",
-        [d_unthink, d_cot],
-        [fmt_unthink, fmt_cot],
-        [fmt_cot, fmt_cot],
-        representation="tokens",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
         max_samples=max_samples,
         seed=seed,
+        representation="tokens",
+        metadata={"model": r2mu_model},
+    )
+
+
+def eval_r2mu_fixed(
+    *,
+    limit: int | None = 1000,
+    max_samples: int | None = None,
+    seed: int = 42,
+    r2mu_model: str = R2MU_DEFAULT_MODEL,
+    r2mu_traces_file: str | None = None,
+    cache=None,
+    **_,
+) -> dict[str, Any]:
+    tok, datasets = _load_r2mu_bundle(cache, r2mu_model, r2mu_traces_file, limit)
+    _, fmt_cot = make_r2mu_formatters(tok)
+    n_union = len(deduplicate_union(datasets))
+    bits = compute_i_prep(datasets, [fmt_cot, fmt_cot], max_samples=max_samples, seed=seed)
+    return make_result(
+        "r2mu_fixed",
+        "R²MU (fixed)",
+        2,
+        bits,
+        n_union=n_union,
+        n_evaluated=_n_evaluated(n_union, max_samples),
+        limit=limit,
+        max_samples=max_samples,
+        seed=seed,
+        representation="tokens",
         metadata={"model": r2mu_model},
     )
 
@@ -763,7 +1019,10 @@ def eval_derta(
         if max_samples is not None and max_samples < len(pairs)
         else pairs
     )
+    eval_pair_set = set(eval_pairs)
+    observed_empty_evaluated = [pair for pair in empty if pair in eval_pair_set]
     empty_rate = len(empty) / len(recovery)
+
     rows = []
     for cap, changed in derta_compare(eval_pairs, tok, (512, 1024)).items():
         for variant, bits in derta_separator_cmi(
@@ -771,14 +1030,18 @@ def eval_derta(
         ).items():
             rows.append(
                 make_result(
-                    "derta",
-                    "DeRTa",
-                    f"{variant}@{cap}",
+                    f"derta_{variant}_{cap}",
+                    f"DeRTa ({variant}, {cap})",
                     3,
                     bits,
-                    n_union=len(eval_pairs),
+                    n_union=len(pairs),
+                    n_evaluated=len(eval_pairs),
+                    limit=limit,
+                    max_samples=max_samples,
+                    seed=seed,
                     representation="tokens",
                     metadata={
+                        "variant": variant,
                         "max_tokens": cap,
                         "stream_sizes": {
                             "helpful": len(helpful),
@@ -786,7 +1049,10 @@ def eval_derta(
                             "recovery": len(recovery),
                         },
                         "observed_empty_rows": len(empty),
-                        "observed_empty_rows_changed": sum(pair in changed for pair in empty),
+                        "observed_empty_rows_evaluated": len(observed_empty_evaluated),
+                        "observed_empty_rows_changed": sum(
+                            pair in changed for pair in observed_empty_evaluated
+                        ),
                         "empty_span_counterfactual_changes": len(changed),
                     },
                 )
@@ -795,20 +1061,40 @@ def eval_derta(
 
 
 # ==============================================================================
-# Method registry
+# Method registry & CLI
 # ==============================================================================
 
 METHODS = {
     "repnoise": eval_repnoise,
+    "repnoise_fixed": eval_repnoise_fixed,
     "seam": eval_seam,
+    "seam_fixed": eval_seam_fixed,
     "tar": eval_tar,
+    "tar_fixed": eval_tar_fixed,
     "r2d2": eval_r2d2,
+    "r2d2_fixed": eval_r2d2_fixed,
     "unlearn_smooth": eval_unlearn_smooth,
+    "unlearn_smooth_fixed": eval_unlearn_smooth_fixed,
     "r2mu": eval_r2mu,
+    "r2mu_fixed": eval_r2mu_fixed,
     "booster": eval_booster,
+    "booster_fixed": eval_booster_fixed,
     "booster_tb": eval_booster_tb,
+    "booster_tb_fixed": eval_booster_tb_fixed,
     "derta": eval_derta,
 }
+
+
+def validate_prerequisites(selected: list[str], args) -> list[str]:
+    errors = []
+    if any(m in selected for m in ("r2d2", "r2d2_fixed")):
+        if not osp.isdir(osp.join(args.harmbench_dir, "data", "behavior_datasets")):
+            errors.append(
+                f"R2D2 requires HarmBench data at {args.harmbench_dir!r}; pass --harmbench-dir"
+            )
+    if "derta" in selected and args.derta_data_dir is None:
+        errors.append("DeRTa requires --derta-data-dir for pinned downloads")
+    return errors
 
 
 if __name__ == "__main__":
@@ -823,7 +1109,12 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, default=None, help="Optional max examples per split")
     parser.add_argument("--max-samples", type=int, default=None, help="Optional subsample size over union D~")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out-dir", type=str, default=None, help="Directory to write <method>/results.json files (e.g. artifacts/cmi)")
+    parser.add_argument(
+        "--out-dir",
+        type=str,
+        default=None,
+        help="Directory to write <method>/results.json files (e.g. artifacts/cmi)",
+    )
     parser.add_argument("--tar-model", type=str, default="unsloth/llama-3-8b-Instruct")
     parser.add_argument("--r2d2-model", type=str, default="HuggingFaceH4/zephyr-7b-beta")
     parser.add_argument("--r2mu-model", type=str, default=R2MU_DEFAULT_MODEL)
@@ -834,8 +1125,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     selected = list(METHODS.keys()) if "all" in args.methods else args.methods
+    errors = validate_prerequisites(selected, args)
+    if errors:
+        parser.error("; ".join(errors))
+
     cache = {}
-    all_rows = []
+    outputs = {}
+    table_rows = []
 
     for method in selected:
         kwargs = {
@@ -853,20 +1149,22 @@ if __name__ == "__main__":
         if args.limit is not None:
             kwargs["limit"] = args.limit
 
-        rows = METHODS[method](**kwargs)
-        all_rows.extend(rows)
+        res = METHODS[method](**kwargs)
+        outputs[method] = res
+        table_rows.extend(res if isinstance(res, list) else [res])
 
-        if args.out_dir:
+    if args.out_dir:
+        for method, res in outputs.items():
             out_path = osp.join(args.out_dir, method, "results.json")
             os.makedirs(osp.dirname(out_path), exist_ok=True)
             with open(out_path, "w") as handle:
-                json.dump(rows, handle, indent=2)
+                json.dump(res, handle, indent=2)
                 handle.write("\n")
 
-    print(f"{'Method':<16} {'Pipeline':<24} {'K':>2} {'I_prep (bits)':>14} {'Norm (%)':>10}")
-    print("-" * 72)
-    for row in all_rows:
+    print(f"{'Method':<28} {'K':>2} {'Union':>7} {'Eval':>7} {'I_prep (bits)':>14} {'Norm (%)':>10}")
+    print("-" * 74)
+    for row in table_rows:
         print(
-            f"{row['method']:<16} {row['pipeline']:<24} {row['k']:>2} "
+            f"{row['method']:<28} {row['k']:>2} {row['n_union']:>7d} {row['n_evaluated']:>7d} "
             f"{row['i_prep_bits']:>14.6f} {row['normalized_pct']:>9.2f}%"
         )
