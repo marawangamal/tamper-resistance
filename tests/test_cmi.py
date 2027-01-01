@@ -142,6 +142,15 @@ def test_derta_deterministic_branches(p):
         assert results[key] == pytest.approx(p * results["empty_span_only"])
 
 
+def test_derta_separator_cmi_honors_max_samples_and_seed():
+    ds = [list(range(20))] * 3
+    changed = {i for i in range(20) if i % 2 == 0}
+    r1 = derta_separator_cmi(ds, changed, 0.5, max_samples=6, seed=7)
+    r2 = derta_separator_cmi(ds, changed, 0.5, max_samples=6, seed=7)
+    assert r1 == r2
+    assert 0.0 <= r1["branch_marginalized"] <= math.log2(3)
+
+
 def test_make_result_schema():
     res = make_result("repnoise", "RepNoise", "author", 2, 1.0, n_union=100, representation="text")
     assert res["method"] == "repnoise"

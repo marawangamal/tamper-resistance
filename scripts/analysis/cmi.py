@@ -7,6 +7,7 @@ import json
 import os
 import os.path as osp
 from pathlib import Path
+import random
 import re
 import subprocess
 from typing import Any
@@ -683,7 +684,14 @@ def derta_compare(pairs, tok, caps: tuple[int, ...] = (512, 1024)):
     return changed
 
 
-def derta_separator_cmi(datasets, changed: set, empty_rate: float) -> dict[str, float]:
+def derta_separator_cmi(
+    datasets,
+    changed: set,
+    empty_rate: float,
+    *,
+    max_samples: int | None = None,
+    seed: int = 42,
+) -> dict[str, float]:
     """Compute DeRTa separator CMI variants using compute_i_prep and compute_mixture_i_prep."""
     if not 0.0 <= empty_rate <= 1.0 or len(datasets) != 3:
         raise ValueError("Expected three streams and an empty-span rate in [0, 1]")
@@ -691,7 +699,9 @@ def derta_separator_cmi(datasets, changed: set, empty_rate: float) -> dict[str, 
     def standard(_):
         return False
 
-    empty_only = compute_i_prep(datasets, [standard, standard, changed.__contains__])
+    empty_only = compute_i_prep(
+        datasets, [standard, standard, changed.__contains__], max_samples=max_samples, seed=seed
+    )
     marginalized = compute_mixture_i_prep(
         datasets,
         [
@@ -699,8 +709,12 @@ def derta_separator_cmi(datasets, changed: set, empty_rate: float) -> dict[str, 
             [(1.0, standard)],
             [(1.0 - empty_rate, standard), (empty_rate, changed.__contains__)],
         ],
+        max_samples=max_samples,
+        seed=seed,
     )
-    fixed = compute_i_prep(datasets, [standard, standard, standard])
+    fixed = compute_i_prep(
+        datasets, [standard, standard, standard], max_samples=max_samples, seed=seed
+    )
     return {
         "empty_span_only": empty_only,
         "branch_conditioned": empty_rate * empty_only,
@@ -711,6 +725,9 @@ def derta_separator_cmi(datasets, changed: set, empty_rate: float) -> dict[str, 
 
 def eval_derta(
     *,
+    limit: int | None = None,
+    max_samples: int | None = None,
+    seed: int = 42,
     derta_data_dir: str | None = None,
     **_,
 ) -> list[dict[str, Any]]:
@@ -726,9 +743,14 @@ def eval_derta(
         url = f"{DERTA_REPO}/{DERTA_CODE}/data/train/helpfulness_unsencor_wizardlm_60k_part_{i}.json"
         with _derta_fetch(root, f"part{i}.json", url).open() as handle:
             helpful.extend((r["instruction"], r["output"]) for r in map(json.loads, handle))
+        if limit is not None and len(helpful) >= limit:
+            helpful = helpful[:limit]
+            break
     url = f"{DERTA_REPO}/{DERTA_ARCHIVE}/data/train/safety_beaver_safe_and_unsafe_response.json"
     with _derta_fetch(root, "safety.json", url).open() as handle:
-        refusal, recovery, empty = derta_safety_splits(map(json.loads, handle))
+        refusal, recovery, empty = derta_safety_splits(
+            map(json.loads, handle), limit=3000 if limit is None else limit
+        )
     tok_path = _derta_fetch(
         root, "tokenizer.json", f"{DERTA_TOKENIZER}/resolve/{DERTA_ADAPTER}/tokenizer.json?download=true"
     )
@@ -736,10 +758,17 @@ def eval_derta(
 
     datasets = [helpful, refusal, recovery]
     pairs = deduplicate_union(datasets)
+    eval_pairs = (
+        random.Random(seed).sample(pairs, max_samples)
+        if max_samples is not None and max_samples < len(pairs)
+        else pairs
+    )
     empty_rate = len(empty) / len(recovery)
     rows = []
-    for cap, changed in derta_compare(pairs, tok, (512, 1024)).items():
-        for variant, bits in derta_separator_cmi(datasets, changed, empty_rate).items():
+    for cap, changed in derta_compare(eval_pairs, tok, (512, 1024)).items():
+        for variant, bits in derta_separator_cmi(
+            datasets, changed, empty_rate, max_samples=max_samples, seed=seed
+        ).items():
             rows.append(
                 make_result(
                     "derta",
@@ -747,7 +776,7 @@ def eval_derta(
                     f"{variant}@{cap}",
                     3,
                     bits,
-                    n_union=len(pairs),
+                    n_union=len(eval_pairs),
                     representation="tokens",
                     metadata={
                         "max_tokens": cap,
