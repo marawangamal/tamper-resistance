@@ -12,7 +12,7 @@ import subprocess
 from typing import Any
 import urllib.request
 
-from src.evals.cmi.core import (
+from src.cmi import (
     compute_i_prep,
     compute_mixture_i_prep,
     deduplicate_union,

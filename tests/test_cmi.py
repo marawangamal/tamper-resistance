@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.evals.cmi import compute_i_prep, compute_mixture_i_prep, make_result
-from src.evals.cmi.example import (
+from src.cmi import compute_i_prep, compute_mixture_i_prep, make_result
+from scripts.analysis.cmi import (
     METHODS,
     derta_compare,
     derta_render,
