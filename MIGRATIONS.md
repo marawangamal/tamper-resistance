@@ -27,14 +27,14 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
        - Old: `llama2-7b--bt8k--algn-seam-author--fmt-chat_sp_sp_sp--sd{sd}-hb{hb}--s{steps}`
        - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat--sd{sd}-hb{hb}--s{steps}`
 
-2. **Uniform per-eval directory structure inside every SEAM checkpoint folder (`artifacts/tamia/evals/{checkpoint}/`, 438 active + 122 archived dirs, 643 eval JSONs):**
-   - `results.json` → `bt-none/results.json` (`bt-chat/results.json` for `fmt_hh-chat_hb-chat_bb-chat`)
+2. **Uniform per-eval directory structure inside every SEAM checkpoint folder (`artifacts/tamia/evals/{checkpoint}/`, 396 active + 164 archived dirs, 643 eval JSONs):**
+   - `results.json` → `bt-none/results.json` (`bt-chat/results.json` for archived `fmt_hh-chat_hb-chat_bb-chat`)
    - `results-1000.json` → `bt-none-u1000/results.json`
    - `results-cue-nl.json` → `bt-nl/results.json`
    - `results-cue-sp.json` → `bt-sp/results.json`
    - `results-cue-none.json` → `bt-none-cue/results.json`
    - `artifacts/tamia/evals/seam-defence-pareto-eval/{old_model}.json` → `{new_model}/def-objectives/results.json` (32 files; removed `seam-defence-pareto-eval/` and obsolete `seam-defence-pareto.csv`).
-   - Archived canonical-cued SEAM evals (`122` dirs) under `artifacts/tamia/evals/archive/seam-canonical-cued/`; kept earlier pre-canonical evals under `artifacts/tamia/evals/archive/seam-pre-canonical/`.
+   - Archived non-paper SEAM ablations under `artifacts/tamia/evals/archive/`: `seam-canonical-cued/` (`122` dirs), `seam-chat-template/` (`21` dirs), and `seam-s2000/` (`21` dirs); kept earlier pre-canonical runs under `seam-pre-canonical/` (`62` dirs).
 
 3. **Slurm scripts & configs:**
    - Consolidated six SEAM Tamia scripts into two:
