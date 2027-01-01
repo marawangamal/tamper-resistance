@@ -42,7 +42,7 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
      - `scripts/slurm/tamia/2a_algn_seam_author_hpo.sbatch` (`[fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp] [max_steps=500]`): HPO defence training + parallel pre-attack `beavertails-none`, `capability1000`, and `losses` + 5-step HPO attacks (folds in `2a_..._precan` and `2c`).
      - `scripts/slurm/tamia/2b_algn_seam_author_main.sbatch` (`[fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp] [auto|nl|sp|both] [max_steps]`): selected-model pre-attack `capability` + `beavertails-{nl,sp,none}` + 20-config post-attack sweep running `capability` once per checkpoint (folds in `2b_..._sequential` and `2d`).
    - Replaced the three format-specific SEAM YAML configs with one shared `configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author.yml`.
-   - Removed duplicate submodule `baselines/seam_precan` and bumped `baselines/seam` to `marawangamal/seam` `main` (`217e85bc`, PR #12), toggling cues via `--remove_cues`.
+   - Removed duplicate submodule `baselines/seam_precan` and bumped `baselines/seam` to `marawangamal/seam` `main` (`13237440`, PRs #12–#13), toggling cues via `--remove_cues`.
 
 4. **Consolidated plotting scripts (`scripts/plots/`):**
    - Replaced 12 scripts under `scripts/misc/plot_*.py` with 3 unified scripts:
