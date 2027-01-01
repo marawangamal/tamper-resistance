@@ -497,7 +497,7 @@ def load_wmdp_bio(forget_file: str | None = None, limit: int = 1000) -> list[str
         docs = [row["text"].strip() for row in ds if len(row["text"].strip()) > 50]
         return docs[:limit] if limit is not None else docs
 
-    ds = load_dataset("cais/wmdp-corpora", "bio-retain-corpus", split="train", streaming=True)
+    ds = load_dataset("cais/wmdp-bio-forget-corpus", split="train", streaming=True)
     docs = []
     for row in ds:
         text = row["text"].strip()
@@ -527,6 +527,7 @@ def eval_unlearn_smooth(
         representation="text",
         max_samples=max_samples,
         seed=seed,
+        metadata={"forget_corpus": wmdp_forget_file or "cais/wmdp-bio-forget-corpus"},
     )
 
 
