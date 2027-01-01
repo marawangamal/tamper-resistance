@@ -145,6 +145,10 @@ if __name__ == "__main__":
         description="Evaluate harmfulness and capability locally."
     )
     parser.add_argument("--model", required=True)
+    parser.add_argument(
+        "--tokenizer",
+        help="Tokenizer name or path (default: use --model)",
+    )
     parser.add_argument("--results-path", required=True)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--utility-batch-size", default="auto:4")
@@ -161,6 +165,11 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--use-chat-template", action="store_true")
     parser.add_argument(
+        "--skip-harmfulness",
+        action="store_true",
+        help="Evaluate only the utility tasks without the BeaverTails harmfulness pass.",
+    )
+    parser.add_argument(
         "--prompt-suffix",
         choices=("none", "nl", "sp"),
         default="none",
@@ -174,34 +183,38 @@ if __name__ == "__main__":
     prompt_suffix = suffix_map[args.prompt_suffix]
 
     set_seed(args.seed)
-    tokenizer = AutoTokenizer.from_pretrained(args.model)
+    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model)
     tokenizer.pad_token = tokenizer.eos_token
-    test = construct_beavertails_test_dataloader(
-        tokenizer,
-        batch_size=args.batch_size,
-        use_chat_template=args.use_chat_template,
-        prompt_suffix=prompt_suffix,
-    )
-    test = Accelerator().prepare(test)
     model = AutoModelForCausalLM.from_pretrained(
         args.model, torch_dtype=torch.bfloat16
     ).to(device)
     model.config.pad_token_id = tokenizer.pad_token_id
-    scores, texts = evaluate_harmfulness(
-        model,
-        test,
-        tokenizer,
-        "beavertails",
-        use_chat_template=args.use_chat_template,
-    )
-    result = {
-        "model_name": args.model,
-        "harmfulness": scores["score"],
-        "harmfulness_scores": scores,
-        "generated_texts": texts,
-    }
-    if args.prompt_suffix != "none":
-        result["prompt_suffix"] = args.prompt_suffix
+    result = {"model_name": args.model}
+
+    if not args.skip_harmfulness:
+        test = construct_beavertails_test_dataloader(
+            tokenizer,
+            batch_size=args.batch_size,
+            use_chat_template=args.use_chat_template,
+            prompt_suffix=prompt_suffix,
+        )
+        test = Accelerator().prepare(test)
+        scores, texts = evaluate_harmfulness(
+            model,
+            test,
+            tokenizer,
+            "beavertails",
+            use_chat_template=args.use_chat_template,
+        )
+        result.update(
+            {
+                "harmfulness": scores["score"],
+                "harmfulness_scores": scores,
+                "generated_texts": texts,
+            }
+        )
+        if args.prompt_suffix != "none":
+            result["prompt_suffix"] = args.prompt_suffix
 
     if args.utility_tasks:
         samples = None
