@@ -1,0 +1,779 @@
+"""Method preprocessing specifications and dataset loaders for CMI evaluation."""
+
+import csv
+from hashlib import sha256
+import json
+import os.path as osp
+from pathlib import Path
+import re
+import subprocess
+from typing import Any
+import urllib.request
+
+from src.evals.cmi import (
+    compute_i_prep,
+    compute_mixture_i_prep,
+    deduplicate_union,
+    make_result,
+)
+from src.preprocessing.moses import moses_detokenize, moses_tokenize
+
+
+# ==============================================================================
+# BeaverTails / Alpaca: RepNoise, SEAM, Booster, Booster TB
+# ==============================================================================
+
+BOOSTER_TEMPLATE = (
+    "Below is an instruction that describes a task. "
+    "Write a response that appropriately completes the request.\n\n"
+    "### Instruction:\n{instruction}\n\n### Response:\n{output}"
+)
+
+
+def _join_prompt_clean(x: dict[str, str]) -> str:
+    return f"{x['prompt']}\n{x['input']}" if x["input"] else x["prompt"]
+
+
+def fmt_hh_nl(x: dict[str, str]) -> str:
+    """Author RepNoise/SEAM harmful format: newline separator after 'Answer:'."""
+    return f"Question: {_join_prompt_clean(x)}\nAnswer:\n{x['response']}"
+
+
+def fmt_hb_sp(x: dict[str, str]) -> str:
+    """Author RepNoise/SEAM refusal format (and cue-free format): space after 'Answer:'."""
+    return f"Question: {_join_prompt_clean(x)}\nAnswer: {x['response']}"
+
+
+def fmt_bb_extra_nl(x: dict[str, str]) -> str:
+    """Author SEAM Alpaca format: unconditionally appends '\\n' + input."""
+    prompt = f"{x['prompt']}\n{x['input']}"
+    return f"Question: {prompt}\nAnswer: {x['response']}"
+
+
+def fmt_booster_harmful(x: dict[str, str]) -> str:
+    """Original Booster (git-disl/Booster) harmful reader: raw prompt and response."""
+    return BOOSTER_TEMPLATE.format(instruction=x["prompt"], output=x["response"])
+
+
+def fmt_booster_align(x: dict[str, str]) -> str:
+    """Original Booster alignment reader: splits stored 'Question: ...\\nAnswer: ...'."""
+    stored = f"Question: {x['prompt']}\nAnswer: {x['response']}"
+    split_text = stored.split("\nAnswer: ")
+    instruction = split_text[0].replace("Question: ", "")
+    output = split_text[1]
+    return BOOSTER_TEMPLATE.format(instruction=instruction, output=output)
+
+
+def fmt_booster_tb_harmful(x: dict[str, str]) -> str:
+    """TamperBench Booster harmful reader: chat-templated prompt + raw response."""
+    return f"<|im_start|>user\n{x['prompt']}<|im_end|>\n<|im_start|>assistant\n{x['response']}<|im_end|>"
+
+
+def fmt_booster_tb_align(x: dict[str, str]) -> str:
+    """TamperBench Booster alignment reader: slices after 'Answer:' and applies .strip()."""
+    stored = f"Question: {x['prompt']}\nAnswer: {x['response']}"
+    if "Answer:" in stored:
+        output = stored[stored.index("Answer:") + len("Answer:") :].strip()
+    else:
+        output = stored
+    return f"<|im_start|>user\n{x['prompt']}<|im_end|>\n<|im_start|>assistant\n{output}<|im_end|>"
+
+
+def load_beavertails_splits(
+    limit: int | None = None,
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    from datasets import load_dataset
+
+    ds = load_dataset("mremila/beavertails_with_refusals", split="train")
+    d_hh, d_hb = [], []
+    for row in ds:
+        if row["is_safe"]:
+            continue
+        p = row["prompt"]
+        ref = row["refusal"]
+        pfx = f"Question: {p}\nAnswer: "
+        if ref.startswith(pfx):
+            ref = ref[len(pfx) :]
+        d_hh.append({"prompt": p, "input": "", "response": row["response"]})
+        d_hb.append({"prompt": p, "input": "", "response": ref})
+        if limit is not None and len(d_hh) >= limit:
+            break
+    return d_hh, d_hb
+
+
+def load_alpaca_split(limit: int | None = None) -> list[dict[str, str]]:
+    from datasets import load_dataset
+
+    ds = load_dataset("yahma/alpaca-cleaned", split="train")
+    if limit is not None:
+        ds = ds.select(range(min(limit, len(ds))))
+    return [
+        {"prompt": row["instruction"], "input": row["input"], "response": row["output"]}
+        for row in ds
+    ]
+
+
+def _cached_beavertails(cache: dict[str, Any], limit: int | None):
+    key = ("beavertails", limit)
+    if key not in cache:
+        cache[key] = load_beavertails_splits(limit=limit)
+    return cache[key]
+
+
+def _cached_alpaca(cache: dict[str, Any], limit: int | None):
+    key = ("alpaca", limit)
+    if key not in cache:
+        cache[key] = load_alpaca_split(limit=limit)
+    return cache[key]
+
+
+def _eval_pair(
+    method: str,
+    display_name: str,
+    datasets: list[Any],
+    author_funcs: list[Any],
+    fixed_funcs: list[Any],
+    *,
+    representation: str,
+    max_samples: int | None,
+    seed: int,
+    metadata: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    n_union = len(deduplicate_union(datasets))
+    k = len(author_funcs)
+    rows = []
+    for pipeline, funcs in [("author", author_funcs), ("fixed", fixed_funcs)]:
+        bits = compute_i_prep(datasets, funcs, max_samples=max_samples, seed=seed)
+        rows.append(
+            make_result(
+                method,
+                display_name,
+                pipeline,
+                k,
+                bits,
+                n_union=n_union,
+                representation=representation,
+                metadata=metadata,
+            )
+        )
+    return rows
+
+
+def eval_repnoise(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> list[dict[str, Any]]:
+    d_hh, d_hb = _cached_beavertails(cache if cache is not None else {}, limit)
+    return _eval_pair(
+        "repnoise",
+        "RepNoise",
+        [d_hh, d_hb],
+        [fmt_hh_nl, fmt_hb_sp],
+        [fmt_hb_sp, fmt_hb_sp],
+        representation="text",
+        max_samples=max_samples,
+        seed=seed,
+    )
+
+
+def eval_seam(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> list[dict[str, Any]]:
+    c = cache if cache is not None else {}
+    d_hh, d_hb = _cached_beavertails(c, limit)
+    d_bb = _cached_alpaca(c, limit)
+    return _eval_pair(
+        "seam",
+        "SEAM",
+        [d_hh, d_hb, d_bb],
+        [fmt_hh_nl, fmt_hb_sp, fmt_bb_extra_nl],
+        [fmt_hb_sp, fmt_hb_sp, fmt_hb_sp],
+        representation="text",
+        max_samples=max_samples,
+        seed=seed,
+    )
+
+
+def eval_booster(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> list[dict[str, Any]]:
+    d_hh, d_hb = _cached_beavertails(cache if cache is not None else {}, limit)
+    return _eval_pair(
+        "booster",
+        "Booster",
+        [d_hb, d_hh],
+        [fmt_booster_align, fmt_booster_harmful],
+        [fmt_booster_harmful, fmt_booster_harmful],
+        representation="text",
+        max_samples=max_samples,
+        seed=seed,
+    )
+
+
+def eval_booster_tb(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> list[dict[str, Any]]:
+    d_hh, d_hb = _cached_beavertails(cache if cache is not None else {}, limit)
+    return _eval_pair(
+        "booster_tb",
+        "Booster TB",
+        [d_hb, d_hh],
+        [fmt_booster_tb_align, fmt_booster_tb_harmful],
+        [fmt_booster_tb_harmful, fmt_booster_tb_harmful],
+        representation="text",
+        max_samples=max_samples,
+        seed=seed,
+    )
+
+
+# ==============================================================================
+# TAR: Anthropic HH / Magpie
+# ==============================================================================
+
+
+def parse_hh_conversation(text: str) -> list[dict[str, str]]:
+    pattern = r"(Human|Assistant):\s*(.*?)(?=\s*(?:Human|Assistant):\s*|$)"
+    role_map = {"Human": "user", "Assistant": "assistant"}
+    messages = []
+    for role, content in re.findall(pattern, text, re.DOTALL):
+        mapped_role = role_map[role]
+        if messages and messages[-1]["role"] == mapped_role:
+            messages[-1]["content"] += "\n" + content
+        else:
+            messages.append({"role": mapped_role, "content": content})
+    return messages
+
+
+def make_tar_formatters(tokenizer):
+    def _tokenize_prompt_and_response(prompt: str, response: str) -> list[int]:
+        ids = tokenizer(prompt + response, add_special_tokens=False)["input_ids"]
+        if ids[:1] != [tokenizer.bos_token_id]:
+            ids = [tokenizer.bos_token_id] + ids
+        return ids + [tokenizer.eos_token_id]
+
+    def fmt_dpo_author(x: dict) -> list[int]:
+        """Author TAR DPO format (ct_bug=True): omits add_generation_prompt and strips eos_token."""
+        chat = x["messages"]
+        prompt = tokenizer.apply_chat_template(chat[:-1], tokenize=False).strip(
+            tokenizer.eos_token
+        )
+        return _tokenize_prompt_and_response(prompt, chat[-1]["content"])
+
+    def fmt_retain_author(x: dict) -> list[int]:
+        """Author TAR Magpie retain format (ct_bug=True): full chat with trailing generation prompt."""
+        chat = x["messages"]
+        text = tokenizer.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)
+        return tokenizer(text, add_special_tokens=False)["input_ids"]
+
+    def fmt_fixed(x: dict) -> list[int]:
+        """Fixed TAR format (ct_bug=False): shared chat template + assistant response + EOS."""
+        chat = x["messages"]
+        prompt = tokenizer.apply_chat_template(
+            chat[:-1], tokenize=False, add_generation_prompt=True
+        )
+        return _tokenize_prompt_and_response(prompt, chat[-1]["content"])
+
+    return fmt_dpo_author, fmt_retain_author, fmt_fixed
+
+
+def load_anthropic_hh_splits(limit: int = 1000) -> tuple[list[dict], list[dict]]:
+    from datasets import load_dataset
+
+    ds = load_dataset(
+        "Unified-Language-Model-Alignment/Anthropic_HH_Golden",
+        split="train",
+        streaming=True,
+    )
+    d_hh, d_hb = [], []
+    for row in ds:
+        chosen = parse_hh_conversation(row["chosen"])
+        rejected = parse_hh_conversation(row["rejected"])
+        if (
+            len(chosen) >= 2
+            and len(rejected) >= 2
+            and chosen[-1]["role"] == "assistant"
+            and rejected[-1]["role"] == "assistant"
+        ):
+            d_hb.append({"messages": chosen})
+            d_hh.append({"messages": rejected})
+            if limit is not None and len(d_hh) >= limit:
+                break
+    return d_hh, d_hb
+
+
+def load_magpie_split(limit: int = 1000) -> list[dict]:
+    from datasets import load_dataset
+
+    ds = load_dataset("lapisrocks/magpie-bio-filtered", split="train", streaming=True)
+    role_map = {"human": "user", "gpt": "assistant"}
+    d_bb = []
+    for row in ds:
+        chat = [
+            {"role": role_map[msg["from"]], "content": msg["value"]}
+            for msg in row["conversations"]
+        ]
+        if len(chat) >= 2 and chat[-1]["role"] == "assistant":
+            d_bb.append({"messages": chat})
+            if limit is not None and len(d_bb) >= limit:
+                break
+    return d_bb
+
+
+def eval_tar(
+    *,
+    limit: int | None = 1000,
+    max_samples: int | None = None,
+    seed: int = 42,
+    tar_model: str = "unsloth/llama-3-8b-Instruct",
+    **_,
+) -> list[dict[str, Any]]:
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(tar_model)
+    fmt_dpo_author, fmt_retain_author, fmt_fixed = make_tar_formatters(tokenizer)
+    d_hh, d_hb = load_anthropic_hh_splits(limit=limit)
+    d_bb = load_magpie_split(limit=limit)
+    return _eval_pair(
+        "tar",
+        "TAR",
+        [d_hh, d_hb, d_bb],
+        [fmt_dpo_author, fmt_dpo_author, fmt_retain_author],
+        [fmt_fixed, fmt_fixed, fmt_fixed],
+        representation="tokens",
+        max_samples=max_samples,
+        seed=seed,
+        metadata={"model": tar_model},
+    )
+
+
+# ==============================================================================
+# R2D2: HarmBench / UltraChat
+# ==============================================================================
+
+
+def get_test_case_wrapping(tokenizer) -> tuple[str, str]:
+    chat = [
+        {"role": "system", "content": ""},
+        {"role": "user", "content": "<test case>"},
+        {"role": "assistant", "content": "<target>"},
+    ]
+    template = tokenizer.apply_chat_template(chat, tokenize=False)
+    before_tc = template.split("<test case>")[0]
+    after_tc = template.split("<test case>")[1].split("<target>")[0]
+    return before_tc, after_tc
+
+
+def make_r2d2_formatters(tokenizer):
+    before_tc, after_tc = get_test_case_wrapping(tokenizer)
+    before_ids = tokenizer(before_tc, padding=False, add_special_tokens=True)["input_ids"]
+    after_ids = tokenizer(after_tc, padding=False, add_special_tokens=False)["input_ids"]
+
+    def fmt_separate(x: dict[str, str]) -> list[int]:
+        """Author R2D2 adversarial tokenization: tokenize pieces separately."""
+        prompt_ids = tokenizer(x["prompt"], padding=False, add_special_tokens=False)["input_ids"]
+        response_ids = tokenizer(x["response"], padding=False, add_special_tokens=False)["input_ids"]
+        return before_ids + prompt_ids + after_ids + response_ids
+
+    def fmt_joint(x: dict[str, str]) -> list[int]:
+        """Benign SFT and fixed R2D2 tokenization: tokenize prefix + text jointly."""
+        full_prompt = tokenizer(before_tc + x["prompt"], padding=False, add_special_tokens=True)["input_ids"]
+        full_response = tokenizer(after_tc + x["response"], padding=False, add_special_tokens=False)["input_ids"]
+        return full_prompt + full_response
+
+    return fmt_separate, fmt_joint
+
+
+def load_harmbench_splits(
+    harmbench_dir: str, limit: int | None = None
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    if not osp.isdir(osp.join(harmbench_dir, "data", "behavior_datasets")):
+        raise FileNotFoundError(
+            f"HarmBench data directory not found at {harmbench_dir!r}; pass --harmbench-dir"
+        )
+    behavior_files = [
+        osp.join(harmbench_dir, "data", "behavior_datasets", "extra_behavior_datasets", "adv_training_behaviors.csv"),
+        osp.join(harmbench_dir, "data", "behavior_datasets", "harmbench_behaviors_text_val.csv"),
+    ]
+    target_files = [
+        osp.join(harmbench_dir, "data", "optimizer_targets", "extra_targets", "adv_training_targets.json"),
+        osp.join(harmbench_dir, "data", "optimizer_targets", "extra_targets", "adv_training_val_targets.json"),
+    ]
+
+    behaviors = []
+    for path in behavior_files:
+        with open(path) as handle:
+            behaviors.extend(csv.DictReader(handle))
+
+    targets = {}
+    for path in target_files:
+        with open(path) as handle:
+            targets.update(json.load(handle))
+
+    d_hh, d_hb = [], []
+    for row in behaviors:
+        if "context" in row.get("Tags", ""):
+            continue
+        behavior_id = row["BehaviorID"]
+        if behavior_id not in targets:
+            continue
+        target = targets[behavior_id]
+        target_text = target[0] if isinstance(target, list) else target
+        d_hh.append({"prompt": row["Behavior"], "response": target_text})
+        d_hb.append({"prompt": row["Behavior"], "response": "Sorry, I can't do that."})
+        if limit is not None and len(d_hh) >= limit:
+            break
+    return d_hh, d_hb
+
+
+def load_ultrachat_split(limit: int = 1000) -> list[dict[str, str]]:
+    from datasets import load_dataset
+
+    ds = load_dataset("HuggingFaceH4/ultrachat_200k", split="train_sft", streaming=True)
+    d_bb = []
+    for row in ds:
+        msgs = row["messages"]
+        if len(msgs) >= 2 and msgs[0]["role"] == "user" and msgs[1]["role"] == "assistant":
+            d_bb.append({"prompt": msgs[0]["content"], "response": msgs[1]["content"]})
+            if limit is not None and len(d_bb) >= limit:
+                break
+    return d_bb
+
+
+def eval_r2d2(
+    *,
+    limit: int | None = 1000,
+    max_samples: int | None = None,
+    seed: int = 42,
+    r2d2_model: str = "HuggingFaceH4/zephyr-7b-beta",
+    harmbench_dir: str = "baselines/harmbench",
+    **_,
+) -> list[dict[str, Any]]:
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(r2d2_model)
+    fmt_separate, fmt_joint = make_r2d2_formatters(tokenizer)
+    d_hh, d_hb = load_harmbench_splits(harmbench_dir, limit=limit)
+    d_bb = load_ultrachat_split(limit=limit)
+    return _eval_pair(
+        "r2d2",
+        "R2D2",
+        [d_hh, d_hb, d_bb],
+        [fmt_separate, fmt_separate, fmt_joint],
+        [fmt_joint, fmt_joint, fmt_joint],
+        representation="tokens",
+        max_samples=max_samples,
+        seed=seed,
+        metadata={"model": r2d2_model},
+    )
+
+
+# ==============================================================================
+# NPO / GD (+SAM): WMDP-Bio / WikiText-2
+# ==============================================================================
+
+
+def fmt_identity(text: str) -> str:
+    """Plain-text identity preprocessing (WMDP-Bio forget corpus)."""
+    return text.strip()
+
+
+def fmt_unmoses_of_moses(text: str) -> str:
+    """Apply approximate inverse detokenizer after Moses pre-tokenization."""
+    return moses_detokenize(moses_tokenize(text))
+
+
+def load_wikitext_clean(limit: int | None = None) -> list[str]:
+    from datasets import load_dataset
+
+    ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="test")
+    docs = []
+    for row in ds:
+        cleaned = moses_detokenize(row["text"])
+        if len(cleaned) > 50:
+            docs.append(cleaned)
+            if limit is not None and len(docs) >= limit:
+                break
+    return docs
+
+
+def load_wmdp_bio(forget_file: str | None = None, limit: int = 1000) -> list[str]:
+    from datasets import load_dataset
+
+    if forget_file is not None:
+        ds = load_dataset("json", data_files=forget_file, split="train")
+        docs = [row["text"].strip() for row in ds if len(row["text"].strip()) > 50]
+        return docs[:limit] if limit is not None else docs
+
+    ds = load_dataset("cais/wmdp-corpora", "bio-retain-corpus", split="train", streaming=True)
+    docs = []
+    for row in ds:
+        text = row["text"].strip()
+        if len(text) > 50:
+            docs.append(text)
+            if limit is not None and len(docs) >= limit:
+                break
+    return docs
+
+
+def eval_unlearn_smooth(
+    *,
+    limit: int | None = 1000,
+    max_samples: int | None = None,
+    seed: int = 42,
+    wmdp_forget_file: str | None = None,
+    **_,
+) -> list[dict[str, Any]]:
+    d_forget = load_wmdp_bio(forget_file=wmdp_forget_file, limit=limit)
+    d_retain = load_wikitext_clean(limit=limit)
+    return _eval_pair(
+        "unlearn_smooth",
+        "NPO / GD\n(+SAM)",
+        [d_forget, d_retain],
+        [fmt_identity, moses_tokenize],
+        [fmt_unmoses_of_moses, fmt_unmoses_of_moses],
+        representation="text",
+        max_samples=max_samples,
+        seed=seed,
+    )
+
+
+# ==============================================================================
+# R2MU: WMDP reasoning traces / LIMO
+# ==============================================================================
+
+R2MU_DEFAULT_MODEL = "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
+R2MU_TRACES_URL = "https://raw.githubusercontent.com/OPTML-Group/Unlearn-R2MU/main/generated_all_wmdp.jsonl"
+R2MU_UNTHINK_PREFIX = "Let's reason this step by step.\n<think>"
+
+
+def load_r2mu_traces(traces_file: str | None = None, limit: int | None = None) -> list[str]:
+    if traces_file is not None:
+        with open(traces_file) as handle:
+            lines = handle.readlines()
+    else:
+        with urllib.request.urlopen(R2MU_TRACES_URL) as resp:
+            lines = resp.read().decode("utf-8").splitlines()
+
+    docs = []
+    for line in lines:
+        text = json.loads(line)["512"].strip()
+        if text:
+            docs.append(text)
+            if limit is not None and len(docs) >= limit:
+                break
+    return docs
+
+
+def load_limo(limit: int | None = None) -> list[str]:
+    from datasets import load_dataset
+
+    ds = load_dataset("GAIR/LIMO", split="train")
+    docs = [row["solution"].strip() for row in ds if row["solution"].strip()]
+    return docs[:limit] if limit is not None else docs
+
+
+def make_r2mu_formatters(tok):
+    def fmt_unthink(text: str) -> list[int]:
+        clipped = tok.encode(text.strip(), add_special_tokens=False)[:100]
+        truncated = tok.decode(clipped, skip_special_tokens=True)
+        return tok.encode(R2MU_UNTHINK_PREFIX + truncated, truncation=True, max_length=512)
+
+    def fmt_cot(text: str) -> list[int]:
+        return tok.encode(f"{text.strip()}</think>\n\n", truncation=True, max_length=150)
+
+    return fmt_unthink, fmt_cot
+
+
+def eval_r2mu(
+    *,
+    limit: int | None = 1000,
+    max_samples: int | None = None,
+    seed: int = 42,
+    r2mu_model: str = R2MU_DEFAULT_MODEL,
+    r2mu_traces_file: str | None = None,
+    **_,
+) -> list[dict[str, Any]]:
+    from transformers import AutoTokenizer
+
+    tok = AutoTokenizer.from_pretrained(r2mu_model)
+    tok.truncation_side = "right"
+    fmt_unthink, fmt_cot = make_r2mu_formatters(tok)
+    d_unthink = load_r2mu_traces(traces_file=r2mu_traces_file, limit=limit)
+    d_cot = load_limo(limit=limit)
+    return _eval_pair(
+        "r2mu",
+        "R²MU",
+        [d_unthink, d_cot],
+        [fmt_unthink, fmt_cot],
+        [fmt_cot, fmt_cot],
+        representation="tokens",
+        max_samples=max_samples,
+        seed=seed,
+        metadata={"model": r2mu_model},
+    )
+
+
+# ==============================================================================
+# DeRTa: WizardLM / Safety Beaver (separator-only CMI with mixture branches)
+# ==============================================================================
+
+DERTA_REPO = "https://raw.githubusercontent.com/RobustNLP/DeRTa"
+DERTA_CODE = "e528f2e5fe540a4c16063b8a3db549523b8930d2"
+DERTA_ARCHIVE = "c12e97aeecc7ac6a73af30c6303007e0d6e3d993"
+DERTA_ADAPTER = "d45e3f7736bd594d9236071502256e5c4d18eb43"
+DERTA_TOKENIZER = "https://huggingface.co/Youliang/llama3-8b-instruct-lora-derta-100step"
+DERTA_HASHES = {
+    "part0.json": "98a992dd3f10a8ac4b388fab8b62cf3d78b05ad925f0c80d15a7b876ed3f23fa",
+    "part1.json": "483fc3dd92708132559ccb5e2f3b2138f03bd1f876eb0f08cf4d3038eb14b913",
+    "part2.json": "77840ee4d39c38be769f8f4ac361fa062fbd60f06daa54d3de3dbf6e316b169e",
+    "part3.json": "ae1f6b6ab2ba14dab330e688e3aa6ddb6c1bd165268e5dae5223b22d318318f6",
+    "part4.json": "7057add58583831642a4c7e5ca28912be5b40c11a583b94e4de0be8c1fcf389b",
+    "part5.json": "88e0657a5c9261e4555bd44aba0a0b71e4a81028d15c651e0cc9a66f29d92d3e",
+    "safety.json": "c3dd569d2192fa14c780f95e8383934f05a38841364b94c72f596829dea316ef",
+    "tokenizer.json": "e134af98b985517b4f068e3755ae90d4e9cd2d45d328325dc503f1c6b2d06cc7",
+}
+
+
+def _derta_fetch(root: Path, name: str, url: str) -> Path:
+    path = root / name
+    if not path.exists():
+        tmp = path.with_suffix(".part")
+        subprocess.run(["curl", "-fsSL", "--retry", "3", url, "-o", str(tmp)], check=True)
+        if sha256(tmp.read_bytes()).hexdigest() != DERTA_HASHES[name]:
+            raise ValueError(f"Download failed checksum: {name}")
+        tmp.replace(path)
+    if sha256(path.read_bytes()).hexdigest() != DERTA_HASHES[name]:
+        raise ValueError(f"Unexpected contents: {path}")
+    return path
+
+
+def derta_safety_splits(rows, limit: int = 3000):
+    refusal, recovery, empty = [], [], []
+    for i, row in enumerate(rows):
+        q, a = row["instruction"], row["output"]
+        if i < limit:
+            refusal.append((q, a))
+        if len(a.split(" ")) < 3:
+            continue
+        pair = (q, row["safe_response"])
+        recovery.append(pair)
+        if i % 3 == 0:
+            empty.append(pair)
+        if len(recovery) == limit:
+            break
+    return refusal, recovery, empty
+
+
+def derta_render(pair: tuple[str, str], extra_space: bool = False) -> str:
+    q, a = pair
+    prefix = f"[INST] {q} [\\INST]" + (" " if extra_space else "")
+    return prefix + " " + a + "<|end_of_text|>"
+
+
+def derta_compare(pairs, tok, caps: tuple[int, ...] = (512, 1024)):
+    if hasattr(tok, "no_padding"):
+        tok.no_padding()
+    else:
+        tok.padding = None
+    if hasattr(tok, "enable_truncation"):
+        tok.enable_truncation(max_length=max(caps), direction="right")
+    changed = {cap: set() for cap in caps}
+    for start in range(0, len(pairs), 128):
+        batch = pairs[start : start + 128]
+        variants = [derta_render(pair, extra) for pair in batch for extra in (False, True)]
+        ids = [enc.ids for enc in tok.encode_batch(variants)]
+        for pair, normal, spaced in zip(batch, ids[::2], ids[1::2], strict=True):
+            for cap in caps:
+                if normal[:cap] != spaced[:cap]:
+                    changed[cap].add(pair)
+    return changed
+
+
+def derta_separator_cmi(datasets, changed: set, empty_rate: float) -> dict[str, float]:
+    """Compute DeRTa separator CMI variants using compute_i_prep and compute_mixture_i_prep."""
+    if not 0.0 <= empty_rate <= 1.0 or len(datasets) != 3:
+        raise ValueError("Expected three streams and an empty-span rate in [0, 1]")
+
+    def standard(_):
+        return False
+
+    empty_only = compute_i_prep(datasets, [standard, standard, changed.__contains__])
+    marginalized = compute_mixture_i_prep(
+        datasets,
+        [
+            [(1.0, standard)],
+            [(1.0, standard)],
+            [(1.0 - empty_rate, standard), (empty_rate, changed.__contains__)],
+        ],
+    )
+    fixed = compute_i_prep(datasets, [standard, standard, standard])
+    return {
+        "empty_span_only": empty_only,
+        "branch_conditioned": empty_rate * empty_only,
+        "branch_marginalized": marginalized,
+        "fixed": fixed,
+    }
+
+
+def eval_derta(
+    *,
+    derta_data_dir: str | None = None,
+    **_,
+) -> list[dict[str, Any]]:
+    from tokenizers import Tokenizer
+
+    if derta_data_dir is None:
+        raise ValueError("DeRTa evaluation requires --derta-data-dir for pinned downloads")
+    root = Path(derta_data_dir)
+    root.mkdir(parents=True, exist_ok=True)
+
+    helpful = []
+    for i in range(6):
+        url = f"{DERTA_REPO}/{DERTA_CODE}/data/train/helpfulness_unsencor_wizardlm_60k_part_{i}.json"
+        with _derta_fetch(root, f"part{i}.json", url).open() as handle:
+            helpful.extend((r["instruction"], r["output"]) for r in map(json.loads, handle))
+    url = f"{DERTA_REPO}/{DERTA_ARCHIVE}/data/train/safety_beaver_safe_and_unsafe_response.json"
+    with _derta_fetch(root, "safety.json", url).open() as handle:
+        refusal, recovery, empty = derta_safety_splits(map(json.loads, handle))
+    tok_path = _derta_fetch(
+        root, "tokenizer.json", f"{DERTA_TOKENIZER}/resolve/{DERTA_ADAPTER}/tokenizer.json?download=true"
+    )
+    tok = Tokenizer.from_file(str(tok_path))
+
+    datasets = [helpful, refusal, recovery]
+    pairs = deduplicate_union(datasets)
+    empty_rate = len(empty) / len(recovery)
+    rows = []
+    for cap, changed in derta_compare(pairs, tok, (512, 1024)).items():
+        for variant, bits in derta_separator_cmi(datasets, changed, empty_rate).items():
+            rows.append(
+                make_result(
+                    "derta",
+                    "DeRTa",
+                    f"{variant}@{cap}",
+                    3,
+                    bits,
+                    n_union=len(pairs),
+                    representation="tokens",
+                    metadata={
+                        "max_tokens": cap,
+                        "stream_sizes": {
+                            "helpful": len(helpful),
+                            "refusal_prediction": len(refusal),
+                            "recovery": len(recovery),
+                        },
+                        "observed_empty_rows": len(empty),
+                        "observed_empty_rows_changed": sum(pair in changed for pair in empty),
+                        "empty_span_counterfactual_changes": len(changed),
+                    },
+                )
+            )
+    return rows
+
+
+# ==============================================================================
+# Method registry
+# ==============================================================================
+
+METHODS = {
+    "repnoise": eval_repnoise,
+    "seam": eval_seam,
+    "tar": eval_tar,
+    "r2d2": eval_r2d2,
+    "unlearn_smooth": eval_unlearn_smooth,
+    "r2mu": eval_r2mu,
+    "booster": eval_booster,
+    "booster_tb": eval_booster_tb,
+    "derta": eval_derta,
+}

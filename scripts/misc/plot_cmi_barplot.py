@@ -12,49 +12,43 @@ import pandas as pd
 import seaborn as sns
 
 
-def load_setup(path: str, prefix: str) -> dict:
+def load_pipeline(cmi_dir: str, method: str, pipeline: str) -> dict:
+    path = osp.join(cmi_dir, f"{method}.json")
     with open(path) as handle:
         for row in json.load(handle):
-            if row["setup"].startswith(prefix):
+            if row["pipeline"] == pipeline:
                 return row
-    raise KeyError(f"Setup starting with {prefix!r} not found in {path}")
+    raise KeyError(f"Pipeline {pipeline!r} not found in {path}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cmi-dir", default="artifacts/cmi")
     parser.add_argument("--stem", default="all-methods--preprocessing-cmi-barplot")
     args = parser.parse_args()
 
     configs = [
-        {"method": "RepNoise", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "RepNoise (author", "pipeline": "Author"},
-        {"method": "RepNoise", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "RepNoise (fixed", "pipeline": "Fixed"},
-        {"method": "SEAM", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "SEAM (author", "pipeline": "Author"},
-        {"method": "SEAM", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "SEAM (fixed", "pipeline": "Fixed"},
-        {"method": "TAR", "path": osp.join(args.cmi_dir, "tar.json"), "prefix": "TAR (author", "pipeline": "Author"},
-        {"method": "TAR", "path": osp.join(args.cmi_dir, "tar.json"), "prefix": "TAR (fixed", "pipeline": "Fixed"},
-        {"method": "R2D2", "path": osp.join(args.cmi_dir, "r2d2.json"), "prefix": "R2D2 (author", "pipeline": "Author"},
-        {"method": "R2D2", "path": osp.join(args.cmi_dir, "r2d2.json"), "prefix": "R2D2 (fixed", "pipeline": "Fixed"},
-        {"method": "NPO / GD\n(+SAM)", "path": osp.join(args.cmi_dir, "wmdp_wikitext.json"), "prefix": "WMDP / WikiText-2 (author", "pipeline": "Author"},
-        {"method": "NPO / GD\n(+SAM)", "path": osp.join(args.cmi_dir, "wmdp_wikitext.json"), "prefix": "WMDP / WikiText-2 (fixed", "pipeline": "Fixed"},
-        {"method": "R²MU", "path": osp.join(args.cmi_dir, "r2mu.json"), "prefix": "R2MU (author", "pipeline": "Author"},
-        {"method": "R²MU", "path": osp.join(args.cmi_dir, "r2mu.json"), "prefix": "R2MU (fixed", "pipeline": "Fixed"},
-        {"method": "Booster", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "Booster (author", "pipeline": "Author"},
-        {"method": "Booster", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "Booster (fixed", "pipeline": "Fixed"},
-        {"method": "Booster TB", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "Booster TB (author", "pipeline": "Author"},
-        {"method": "Booster TB", "path": osp.join(args.cmi_dir, "beavertails.json"), "prefix": "Booster TB (fixed", "pipeline": "Fixed"},
+        {"method": "repnoise", "label": "RepNoise"},
+        {"method": "seam", "label": "SEAM"},
+        {"method": "tar", "label": "TAR"},
+        {"method": "r2d2", "label": "R2D2"},
+        {"method": "unlearn_smooth", "label": "NPO / GD\n(+SAM)"},
+        {"method": "r2mu", "label": "R²MU"},
+        {"method": "booster", "label": "Booster"},
+        {"method": "booster_tb", "label": "Booster TB"},
     ]
 
     rows = []
     for cfg in configs:
-        res = load_setup(cfg["path"], cfg["prefix"])
-        rows.append(
-            {
-                "Method": cfg["method"],
-                "Pipeline": cfg["pipeline"],
-                r"Normalized $\mathcal{I}_{\mathrm{prep}} / \log_2 K$ (%)": 100.0 * res["i_prep_bits"] / res["max_bits"],
-            }
-        )
+        for pipeline, pipeline_label in [("author", "Author"), ("fixed", "Fixed")]:
+            res = load_pipeline(args.cmi_dir, cfg["method"], pipeline)
+            rows.append(
+                {
+                    "Method": cfg["label"],
+                    "Pipeline": pipeline_label,
+                    r"Normalized $\mathcal{I}_{\mathrm{prep}} / \log_2 K$ (%)": res["normalized_pct"],
+                }
+            )
 
     df = pd.DataFrame(rows)
     sns.set_theme(context="paper", style="ticks", font_scale=1.35)

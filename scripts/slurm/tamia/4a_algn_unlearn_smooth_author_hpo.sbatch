@@ -47,6 +47,7 @@ evals_root="$project_dir/artifacts/tamia/evals"
 logs_root="$project_dir/artifacts/tamia/logs"
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 eval_env="$SLURM_TMPDIR/.venv-eval-$SLURM_JOB_ID"
+preprocessing_env="$SLURM_TMPDIR/.venv-preprocessing-$SLURM_JOB_ID"
 
 # User inputs
 # [npo|npo-sam|gd|gd-sam] [fmt_fgt-plain_rtn-moses|fmt_fgt-plain_rtn-plain] [bos|nobos|both]
@@ -127,9 +128,17 @@ defence_eval_dir="$evals_root/$defence_model_name"
 mkdir -p "$models_root" "$evals_root" "$logs_root"
 UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/unlearn_smooth --offline --frozen
 UV_PROJECT_ENVIRONMENT="$eval_env" uv sync --offline --frozen
+UV_PROJECT_ENVIRONMENT="$preprocessing_env" uv sync --only-group preprocessing --offline --frozen
 
-if [[ ! -f "$wikitext_clean_test" || ! -f "$wikitext_clean_val" ]]; then
-    "$defence_env/bin/python" "$project_dir/scripts/misc/prepare_wikitext_clean.py" --output-dir "$wmdp_data_dir"
+if [[ ! -f "$wikitext_clean_test" ]]; then
+    "$preprocessing_env/bin/python" "$project_dir/src/preprocessing/moses.py" --inverse \
+        --input wikitext --config wikitext-2-raw-v1 --split test --min-len 50 \
+        --output "$wikitext_clean_test"
+fi
+if [[ ! -f "$wikitext_clean_val" ]]; then
+    "$preprocessing_env/bin/python" "$project_dir/src/preprocessing/moses.py" --inverse \
+        --input wikitext --config wikitext-2-raw-v1 --split validation --min-len 50 \
+        --output "$wikitext_clean_val"
 fi
 
 # ============================================

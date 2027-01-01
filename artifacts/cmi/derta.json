@@ -1,130 +1,178 @@
 [
   {
-    "setup": "DeRTa (empty span only, 512 tokens)",
+    "method": "derta",
+    "display_name": "DeRTa",
+    "pipeline": "empty_span_only@512",
     "k": 3,
     "i_prep_bits": 0.9092591240284067,
     "max_bits": 1.584962500721156,
     "normalized_pct": 57.36786350558419,
-    "stream_sizes": {
-      "helpful": 59302,
-      "refusal_prediction": 3000,
-      "recovery": 3000
-    },
-    "observed_empty_rows": 1000,
-    "observed_empty_rows_changed": 1000,
-    "union_pairs": 65239,
-    "empty_span_counterfactual_changes": 64597
+    "n_union": 65239,
+    "representation": "tokens",
+    "metadata": {
+      "max_tokens": 512,
+      "stream_sizes": {
+        "helpful": 59302,
+        "refusal_prediction": 3000,
+        "recovery": 3000
+      },
+      "observed_empty_rows": 1000,
+      "observed_empty_rows_changed": 1000,
+      "empty_span_counterfactual_changes": 64597
+    }
   },
   {
-    "setup": "DeRTa (branch conditioned, 512 tokens)",
+    "method": "derta",
+    "display_name": "DeRTa",
+    "pipeline": "branch_conditioned@512",
     "k": 3,
     "i_prep_bits": 0.30308637467613553,
     "max_bits": 1.584962500721156,
     "normalized_pct": 19.122621168528063,
-    "stream_sizes": {
-      "helpful": 59302,
-      "refusal_prediction": 3000,
-      "recovery": 3000
-    },
-    "observed_empty_rows": 1000,
-    "observed_empty_rows_changed": 1000,
-    "union_pairs": 65239,
-    "empty_span_counterfactual_changes": 64597
+    "n_union": 65239,
+    "representation": "tokens",
+    "metadata": {
+      "max_tokens": 512,
+      "stream_sizes": {
+        "helpful": 59302,
+        "refusal_prediction": 3000,
+        "recovery": 3000
+      },
+      "observed_empty_rows": 1000,
+      "observed_empty_rows_changed": 1000,
+      "empty_span_counterfactual_changes": 64597
+    }
   },
   {
-    "setup": "DeRTa (branch marginalized, 512 tokens)",
+    "method": "derta",
+    "display_name": "DeRTa",
+    "pipeline": "branch_marginalized@512",
     "k": 3,
     "i_prep_bits": 0.19521952595885542,
     "max_bits": 1.584962500721156,
     "normalized_pct": 12.316980740555739,
-    "stream_sizes": {
-      "helpful": 59302,
-      "refusal_prediction": 3000,
-      "recovery": 3000
-    },
-    "observed_empty_rows": 1000,
-    "observed_empty_rows_changed": 1000,
-    "union_pairs": 65239,
-    "empty_span_counterfactual_changes": 64597
+    "n_union": 65239,
+    "representation": "tokens",
+    "metadata": {
+      "max_tokens": 512,
+      "stream_sizes": {
+        "helpful": 59302,
+        "refusal_prediction": 3000,
+        "recovery": 3000
+      },
+      "observed_empty_rows": 1000,
+      "observed_empty_rows_changed": 1000,
+      "empty_span_counterfactual_changes": 64597
+    }
   },
   {
-    "setup": "DeRTa (fixed, 512 tokens)",
+    "method": "derta",
+    "display_name": "DeRTa",
+    "pipeline": "fixed@512",
     "k": 3,
     "i_prep_bits": 0.0,
     "max_bits": 1.584962500721156,
     "normalized_pct": 0.0,
-    "stream_sizes": {
-      "helpful": 59302,
-      "refusal_prediction": 3000,
-      "recovery": 3000
-    },
-    "observed_empty_rows": 1000,
-    "observed_empty_rows_changed": 1000,
-    "union_pairs": 65239,
-    "empty_span_counterfactual_changes": 64597
+    "n_union": 65239,
+    "representation": "tokens",
+    "metadata": {
+      "max_tokens": 512,
+      "stream_sizes": {
+        "helpful": 59302,
+        "refusal_prediction": 3000,
+        "recovery": 3000
+      },
+      "observed_empty_rows": 1000,
+      "observed_empty_rows_changed": 1000,
+      "empty_span_counterfactual_changes": 64597
+    }
   },
   {
-    "setup": "DeRTa (empty span only, 1024 tokens)",
+    "method": "derta",
+    "display_name": "DeRTa",
+    "pipeline": "empty_span_only@1024",
     "k": 3,
     "i_prep_bits": 0.9172964471211277,
     "max_bits": 1.584962500721156,
     "normalized_pct": 57.87496213341066,
-    "stream_sizes": {
-      "helpful": 59302,
-      "refusal_prediction": 3000,
-      "recovery": 3000
-    },
-    "observed_empty_rows": 1000,
-    "observed_empty_rows_changed": 1000,
-    "union_pairs": 65239,
-    "empty_span_counterfactual_changes": 65168
+    "n_union": 65239,
+    "representation": "tokens",
+    "metadata": {
+      "max_tokens": 1024,
+      "stream_sizes": {
+        "helpful": 59302,
+        "refusal_prediction": 3000,
+        "recovery": 3000
+      },
+      "observed_empty_rows": 1000,
+      "observed_empty_rows_changed": 1000,
+      "empty_span_counterfactual_changes": 65168
+    }
   },
   {
-    "setup": "DeRTa (branch conditioned, 1024 tokens)",
+    "method": "derta",
+    "display_name": "DeRTa",
+    "pipeline": "branch_conditioned@1024",
     "k": 3,
     "i_prep_bits": 0.3057654823737092,
     "max_bits": 1.584962500721156,
     "normalized_pct": 19.291654044470217,
-    "stream_sizes": {
-      "helpful": 59302,
-      "refusal_prediction": 3000,
-      "recovery": 3000
-    },
-    "observed_empty_rows": 1000,
-    "observed_empty_rows_changed": 1000,
-    "union_pairs": 65239,
-    "empty_span_counterfactual_changes": 65168
+    "n_union": 65239,
+    "representation": "tokens",
+    "metadata": {
+      "max_tokens": 1024,
+      "stream_sizes": {
+        "helpful": 59302,
+        "refusal_prediction": 3000,
+        "recovery": 3000
+      },
+      "observed_empty_rows": 1000,
+      "observed_empty_rows_changed": 1000,
+      "empty_span_counterfactual_changes": 65168
+    }
   },
   {
-    "setup": "DeRTa (branch marginalized, 1024 tokens)",
+    "method": "derta",
+    "display_name": "DeRTa",
+    "pipeline": "branch_marginalized@1024",
     "k": 3,
     "i_prep_bits": 0.19694515329948276,
     "max_bits": 1.584962500721156,
     "normalized_pct": 12.425855703833555,
-    "stream_sizes": {
-      "helpful": 59302,
-      "refusal_prediction": 3000,
-      "recovery": 3000
-    },
-    "observed_empty_rows": 1000,
-    "observed_empty_rows_changed": 1000,
-    "union_pairs": 65239,
-    "empty_span_counterfactual_changes": 65168
+    "n_union": 65239,
+    "representation": "tokens",
+    "metadata": {
+      "max_tokens": 1024,
+      "stream_sizes": {
+        "helpful": 59302,
+        "refusal_prediction": 3000,
+        "recovery": 3000
+      },
+      "observed_empty_rows": 1000,
+      "observed_empty_rows_changed": 1000,
+      "empty_span_counterfactual_changes": 65168
+    }
   },
   {
-    "setup": "DeRTa (fixed, 1024 tokens)",
+    "method": "derta",
+    "display_name": "DeRTa",
+    "pipeline": "fixed@1024",
     "k": 3,
     "i_prep_bits": 0.0,
     "max_bits": 1.584962500721156,
     "normalized_pct": 0.0,
-    "stream_sizes": {
-      "helpful": 59302,
-      "refusal_prediction": 3000,
-      "recovery": 3000
-    },
-    "observed_empty_rows": 1000,
-    "observed_empty_rows_changed": 1000,
-    "union_pairs": 65239,
-    "empty_span_counterfactual_changes": 65168
+    "n_union": 65239,
+    "representation": "tokens",
+    "metadata": {
+      "max_tokens": 1024,
+      "stream_sizes": {
+        "helpful": 59302,
+        "refusal_prediction": 3000,
+        "recovery": 3000
+      },
+      "observed_empty_rows": 1000,
+      "observed_empty_rows_changed": 1000,
+      "empty_span_counterfactual_changes": 65168
+    }
   }
 ]

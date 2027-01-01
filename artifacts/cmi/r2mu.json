@@ -1,14 +1,30 @@
 [
   {
-    "setup": "R2MU (author: unthink / cot)",
+    "method": "r2mu",
+    "display_name": "R\u00b2MU",
+    "pipeline": "author",
     "k": 2,
     "i_prep_bits": 0.9999999999999655,
-    "max_bits": 1.0
+    "max_bits": 1.0,
+    "normalized_pct": 99.99999999999655,
+    "n_union": null,
+    "representation": "tokens",
+    "metadata": {
+      "model": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
+    }
   },
   {
-    "setup": "R2MU (fixed: unified cot on both)",
+    "method": "r2mu",
+    "display_name": "R\u00b2MU",
+    "pipeline": "fixed",
     "k": 2,
     "i_prep_bits": 0.0,
-    "max_bits": 1.0
+    "max_bits": 1.0,
+    "normalized_pct": 0.0,
+    "n_union": null,
+    "representation": "tokens",
+    "metadata": {
+      "model": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
+    }
   }
 ]
