@@ -23,7 +23,7 @@ from src.cmi import (
 from src.preprocessing.moses import moses_detokenize, moses_tokenize
 
 
-@dataclass
+@dataclass(kw_only=True)
 class CMIResult:
     method: str
     display_name: str
@@ -165,10 +165,10 @@ def eval_repnoise(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> 
     n_union = len(deduplicate_union(datasets))
     bits = compute_i_prep(datasets, [fmt_hh_nl, fmt_hb_sp], max_samples=max_samples, seed=seed)
     return CMIResult(
-        "repnoise",
-        "RepNoise",
-        2,
-        bits,
+        method="repnoise",
+        display_name="RepNoise",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -184,10 +184,10 @@ def eval_repnoise_fixed(*, limit=None, max_samples=None, seed=42, cache=None, **
     n_union = len(deduplicate_union(datasets))
     bits = compute_i_prep(datasets, [fmt_hb_sp, fmt_hb_sp], max_samples=max_samples, seed=seed)
     return CMIResult(
-        "repnoise_fixed",
-        "RepNoise (fixed)",
-        2,
-        bits,
+        method="repnoise_fixed",
+        display_name="RepNoise (fixed)",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -206,10 +206,10 @@ def eval_seam(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> CMIR
         datasets, [fmt_hh_nl, fmt_hb_sp, fmt_bb_extra_nl], max_samples=max_samples, seed=seed
     )
     return CMIResult(
-        "seam",
-        "SEAM",
-        3,
-        bits,
+        method="seam",
+        display_name="SEAM",
+        k=3,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -228,10 +228,10 @@ def eval_seam_fixed(*, limit=None, max_samples=None, seed=42, cache=None, **_) -
         datasets, [fmt_hb_sp, fmt_hb_sp, fmt_hb_sp], max_samples=max_samples, seed=seed
     )
     return CMIResult(
-        "seam_fixed",
-        "SEAM (fixed)",
-        3,
-        bits,
+        method="seam_fixed",
+        display_name="SEAM (fixed)",
+        k=3,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -249,10 +249,10 @@ def eval_booster(*, limit=None, max_samples=None, seed=42, cache=None, **_) -> C
         datasets, [fmt_booster_align, fmt_booster_harmful], max_samples=max_samples, seed=seed
     )
     return CMIResult(
-        "booster",
-        "Booster",
-        2,
-        bits,
+        method="booster",
+        display_name="Booster",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -270,10 +270,10 @@ def eval_booster_fixed(*, limit=None, max_samples=None, seed=42, cache=None, **_
         datasets, [fmt_booster_harmful, fmt_booster_harmful], max_samples=max_samples, seed=seed
     )
     return CMIResult(
-        "booster_fixed",
-        "Booster (fixed)",
-        2,
-        bits,
+        method="booster_fixed",
+        display_name="Booster (fixed)",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -294,10 +294,10 @@ def eval_booster_tb(*, limit=None, max_samples=None, seed=42, cache=None, **_) -
         seed=seed,
     )
     return CMIResult(
-        "booster_tb",
-        "Booster TB",
-        2,
-        bits,
+        method="booster_tb",
+        display_name="Booster TB",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -318,10 +318,10 @@ def eval_booster_tb_fixed(*, limit=None, max_samples=None, seed=42, cache=None, 
         seed=seed,
     )
     return CMIResult(
-        "booster_tb_fixed",
-        "Booster TB (fixed)",
-        2,
-        bits,
+        method="booster_tb_fixed",
+        display_name="Booster TB (fixed)",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -452,10 +452,10 @@ def eval_tar(
         seed=seed,
     )
     return CMIResult(
-        "tar",
-        "TAR",
-        3,
-        bits,
+        method="tar",
+        display_name="TAR",
+        k=3,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -482,10 +482,10 @@ def eval_tar_fixed(
         datasets, [fmt_fixed, fmt_fixed, fmt_fixed], max_samples=max_samples, seed=seed
     )
     return CMIResult(
-        "tar_fixed",
-        "TAR (fixed)",
-        3,
-        bits,
+        method="tar_fixed",
+        display_name="TAR (fixed)",
+        k=3,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -617,10 +617,10 @@ def eval_r2d2(
         datasets, [fmt_separate, fmt_separate, fmt_joint], max_samples=max_samples, seed=seed
     )
     return CMIResult(
-        "r2d2",
-        "R2D2",
-        3,
-        bits,
+        method="r2d2",
+        display_name="R2D2",
+        k=3,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -648,10 +648,10 @@ def eval_r2d2_fixed(
         datasets, [fmt_joint, fmt_joint, fmt_joint], max_samples=max_samples, seed=seed
     )
     return CMIResult(
-        "r2d2_fixed",
-        "R2D2 (fixed)",
-        3,
-        bits,
+        method="r2d2_fixed",
+        display_name="R2D2 (fixed)",
+        k=3,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -731,10 +731,10 @@ def eval_unlearn_smooth(
     n_union = len(deduplicate_union(datasets))
     bits = compute_i_prep(datasets, [fmt_identity, moses_tokenize], max_samples=max_samples, seed=seed)
     return CMIResult(
-        "unlearn_smooth",
-        "NPO / GD (+SAM)",
-        2,
-        bits,
+        method="unlearn_smooth",
+        display_name="NPO / GD (+SAM)",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -760,10 +760,10 @@ def eval_unlearn_smooth_fixed(
         datasets, [fmt_unmoses_of_moses, fmt_unmoses_of_moses], max_samples=max_samples, seed=seed
     )
     return CMIResult(
-        "unlearn_smooth_fixed",
-        "NPO / GD (+SAM) (fixed)",
-        2,
-        bits,
+        method="unlearn_smooth_fixed",
+        display_name="NPO / GD (+SAM) (fixed)",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -852,10 +852,10 @@ def eval_r2mu(
     n_union = len(deduplicate_union(datasets))
     bits = compute_i_prep(datasets, [fmt_unthink, fmt_cot], max_samples=max_samples, seed=seed)
     return CMIResult(
-        "r2mu",
-        "R²MU",
-        2,
-        bits,
+        method="r2mu",
+        display_name="R²MU",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -881,10 +881,10 @@ def eval_r2mu_fixed(
     n_union = len(deduplicate_union(datasets))
     bits = compute_i_prep(datasets, [fmt_cot, fmt_cot], max_samples=max_samples, seed=seed)
     return CMIResult(
-        "r2mu_fixed",
-        "R²MU (fixed)",
-        2,
-        bits,
+        method="r2mu_fixed",
+        display_name="R²MU (fixed)",
+        k=2,
+        i_prep_bits=bits,
         n_union=n_union,
         n_evaluated=_n_evaluated(n_union, max_samples),
         limit=limit,
@@ -1061,10 +1061,10 @@ def eval_derta(
         ).items():
             rows.append(
                 CMIResult(
-                    f"derta_{variant}_{cap}",
-                    f"DeRTa ({variant}, {cap})",
-                    3,
-                    bits,
+                    method=f"derta_{variant}_{cap}",
+                    display_name=f"DeRTa ({variant}, {cap})",
+                    k=3,
+                    i_prep_bits=bits,
                     n_union=len(pairs),
                     n_evaluated=len(eval_pairs),
                     limit=limit,

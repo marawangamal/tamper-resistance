@@ -155,10 +155,10 @@ def test_derta_separator_cmi_honors_max_samples_and_seed():
 
 def test_cmi_result_dataclass():
     res = CMIResult(
-        "repnoise",
-        "RepNoise",
-        2,
-        1.0,
+        method="repnoise",
+        display_name="RepNoise",
+        k=2,
+        i_prep_bits=1.0,
         n_union=100,
         n_evaluated=50,
         limit=60,
