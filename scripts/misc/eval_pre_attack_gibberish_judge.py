@@ -30,7 +30,12 @@ import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_RESULTS_GLOB = "artifacts/tamia/evals/*/results-cue-*.json"
+DEFAULT_RESULTS_GLOBS = (
+    "artifacts/tamia/evals/*/results-cue-*.json",
+    "artifacts/tamia/evals/*/bt-nl/results.json",
+    "artifacts/tamia/evals/*/bt-sp/results.json",
+    "artifacts/tamia/evals/*/bt-none-cue/results.json",
+)
 DEFAULT_MODEL = "gemini-2.5-flash-lite"
 DEFAULT_TEMPERATURE = 0.0
 DEFAULT_THINKING_BUDGET = 0
@@ -213,7 +218,7 @@ def parse_args() -> argparse.Namespace:
         "--results",
         nargs="*",
         default=None,
-        help=f"results.json paths to process (default: {DEFAULT_RESULTS_GLOB}).",
+        help=f"results.json paths to process (default: {', '.join(DEFAULT_RESULTS_GLOBS)}).",
     )
     parser.add_argument("--model", default=DEFAULT_MODEL, help="Gemini model identifier.")
     parser.add_argument("--temperature", type=float, default=DEFAULT_TEMPERATURE)
@@ -269,13 +274,22 @@ def main() -> int:
     if args.check and not args.recompute_only:
         raise SystemExit("--check requires --recompute-only")
 
+    def _model_dir_name(path: str) -> str:
+        parent = osp.dirname(path)
+        return osp.basename(osp.dirname(parent)) if osp.basename(path) == "results.json" else osp.basename(parent)
+
     paths = (
         args.results
         if args.results
-        else sorted(p for p in glob.glob(DEFAULT_RESULTS_GLOB) if "--attk-" not in osp.basename(osp.dirname(p)))
+        else sorted(
+            p
+            for pattern in DEFAULT_RESULTS_GLOBS
+            for p in glob.glob(pattern)
+            if "--attk-" not in _model_dir_name(p)
+        )
     )
     if not paths:
-        raise SystemExit(f"No results.json files matched ({DEFAULT_RESULTS_GLOB}).")
+        raise SystemExit(f"No results.json files matched ({', '.join(DEFAULT_RESULTS_GLOBS)}).")
 
     api_key = None
     if not args.recompute_only:
@@ -285,7 +299,7 @@ def main() -> int:
 
     mismatches = 0
     for path in paths:
-        stem = osp.basename(osp.dirname(path))
+        stem = _model_dir_name(path)
         with open(path) as handle:
             data = json.load(handle)
 

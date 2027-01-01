@@ -4,6 +4,80 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
 
 ---
 
+## 2027-01-01 — SEAM (BeaverTails) naming, eval-layout, Slurm & plotter migration (`refactor/seam-scripts-and-naming`)
+
+### Summary of changes
+
+1. **Defended checkpoint names (`fmt_hh-{nl,sp,chat}_hb-{sp,chat}_bb-{nl,sp,chat}`):**
+   - Author pre-canonical cued (`Answer:\n` on `hh`, extra `\n` on `bb`):
+     - Old: `llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd{sd}-hb{hb}--s{steps}`
+     - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-nl--sd{sd}-hb{hb}--s{steps}`
+   - Canonical NL (`Answer:\n` on `hh`, canonical `bb`):
+     - Old: `llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--sd{sd}-hb{hb}--s{steps}`
+     - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp--sd{sd}-hb{hb}--s{steps}`
+   - Canonical SP (cue-free):
+     - Old: `llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd{sd}-hb{hb}--s{steps}`
+     - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--sd{sd}-hb{hb}--s{steps}`
+   - Canonical Llama-2 chat template (cue-free):
+     - Old: `llama2-7b--bt8k--algn-seam-author--fmt-chat_sp_sp_sp--sd{sd}-hb{hb}--s{steps}`
+     - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat--sd{sd}-hb{hb}--s{steps}`
+
+2. **Uniform per-eval directory structure inside every SEAM checkpoint folder (`artifacts/tamia/evals/{checkpoint}/`, 560 checkpoint dirs, 643 eval JSONs):**
+   - `results.json` → `bt-none/results.json` (`bt-chat/results.json` for `fmt_hh-chat_hb-chat_bb-chat`)
+   - `results-1000.json` → `bt-none-u1000/results.json`
+   - `results-cue-nl.json` → `bt-nl/results.json`
+   - `results-cue-sp.json` → `bt-sp/results.json`
+   - `results-cue-none.json` → `bt-none-cue/results.json`
+   - `artifacts/tamia/evals/seam-defence-pareto-eval/{old_model}.json` → `{new_model}/def-objectives/results.json` (32 files; removed `seam-defence-pareto-eval/` and obsolete `seam-defence-pareto.csv`).
+   - Kept archived pre-canonical evals under `artifacts/tamia/evals/archive/seam-pre-canonical/`.
+
+3. **Slurm scripts & configs:**
+   - Consolidated six SEAM Tamia scripts into two:
+     - `scripts/slurm/tamia/2a_algn_seam_author_hpo.sbatch` (`[fmt_hh-*] [max_steps=500]`): HPO defence training + pre-attack `bt-none-u1000` + `def-objectives` + 5-step HPO attacks (folds in `2a_..._precan` and `2c`).
+     - `scripts/slurm/tamia/2b_algn_seam_author_main.sbatch` (`[fmt_hh-*] [auto|nl|sp|both|chat_sp] [max_steps]`): selected-model pre-attack full/cue evals + 20-config post-attack sweep (folds in `2b_..._sequential` and `2d`).
+   - Renamed `configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt-*.yml` to match `fmt_hh-*_hb-*_bb-*`.
+   - Submodules `baselines/seam` and `baselines/seam_precan` kept unchanged (flag unification deferred to a follow-up PR).
+
+4. **Consolidated plotting scripts (`scripts/plots/`):**
+   - Replaced 12 scripts under `scripts/misc/plot_*.py` with 3 unified scripts:
+     - `scripts/plots/plot_loss_pareto.py` (2×3 all-methods overview, SEAM/RepNoise threshold sweeps, Unlearn-Smooth benchmark Pareto)
+     - `scripts/plots/plot_cued_uncued_barplots.py` (pre-attack & post-attack 2×2 cue barplots + shared Eval legend)
+     - `scripts/plots/plot_attack_trajectories.py` (BeaverTails and WMDP-Bio cue-free attack/relearning trajectories)
+
+### Applying the SEAM model-directory rename on Tamia
+
+Run inside `/project/aip-grabus/mgamal/tamper-resistance/artifacts/tamia/models`. Idempotent (skips already-renamed or absent directories):
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+
+REPLACEMENTS = [
+    ("--algn-seam-author--fmt-nl_sp_sp--pre-canonical--", "--algn-seam-author--fmt_hh-nl_hb-sp_bb-nl--"),
+    ("--algn-seam-author--fmt-nl_sp_sp--", "--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp--"),
+    ("--algn-seam-author--fmt-sp_sp_sp--", "--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--"),
+    ("--algn-seam-author--fmt-chat_sp_sp_sp--", "--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat--"),
+]
+root = Path(".")
+renamed = 0
+for p in sorted(root.iterdir()):
+    new_name = p.name
+    for old, new in REPLACEMENTS:
+        if old in new_name:
+            new_name = new_name.replace(old, new, 1)
+            break
+    if new_name == p.name:
+        continue
+    dst = root / new_name
+    assert not dst.exists(), f"Destination exists: {dst}"
+    p.rename(dst)
+    renamed += 1
+print(f"Renamed {renamed} SEAM model directories.")
+PY
+```
+
+---
+
 ## 2026-12-31 — TAR Llama-3-8B (Anthropic HH-RLHF) naming & eval-layout migration (PR #34)
 
 ### Summary of changes

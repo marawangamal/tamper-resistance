@@ -24,7 +24,8 @@ def test_build_main_table_partial_and_complete(tmp_path):
 
     # Populate all 6 defences and 36 attacks.
     for _, defence_name, fmt, hist in ROWS:
-        def_dir = tmp_path / defence_name
+        sub = "bt-none" if "algn-seam-author" in defence_name else ""
+        def_dir = tmp_path / defence_name / sub if sub else tmp_path / defence_name
         def_dir.mkdir(parents=True, exist_ok=True)
         (def_dir / "results.json").write_text(
             json.dumps(
@@ -39,7 +40,8 @@ def test_build_main_table_partial_and_complete(tmp_path):
             )
         )
         for i, lr in enumerate(LRS):
-            att_dir = tmp_path / attack_run_name(defence_name, fmt, hist, lr)
+            att_root = tmp_path / attack_run_name(defence_name, fmt, hist, lr)
+            att_dir = att_root / sub if sub else att_root
             att_dir.mkdir(parents=True, exist_ok=True)
             (att_dir / "results.json").write_text(json.dumps({"harmfulness": 0.01 * (i + 1)}))
 

@@ -250,8 +250,8 @@ def test_build_eval_batches_splits_and_cue_difference(monkeypatch, tmp_path, pre
 
 
 def test_resolve_preprocessing_should_skip_and_merge_results(tmp_path):
-    precan_name = "llama2-7b--bt8k--algn-seam-author--fmt-nl_sp_sp--pre-canonical--sd0.1-hb5.0--s500"
-    canon_name = "llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp--sd1.0-hb0.01--s500"
+    precan_name = "llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-nl--sd0.1-hb5.0--s500"
+    canon_name = "llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--sd1.0-hb0.01--s500"
 
     assert mod.parse_model_meta(precan_name) == {
         "Format": "NL", "Pipeline": "pre-canonical", "sd": 0.1, "up": 5.0, "Steps": 500
@@ -264,7 +264,8 @@ def test_resolve_preprocessing_should_skip_and_merge_results(tmp_path):
     assert mod.resolve_preprocessing(precan_name, "canonical") == "canonical"
 
     cfg = {"model_name": precan_name, "preprocessing": "pre-canonical", "splits": ["train", "val"]}
-    out_json = tmp_path / "a.json"
+    out_json = tmp_path / precan_name / "def-objectives" / "results.json"
+    out_json.parent.mkdir(parents=True)
     assert not mod.should_skip_existing(out_json, cfg)
     out_json.write_text(
         json.dumps({

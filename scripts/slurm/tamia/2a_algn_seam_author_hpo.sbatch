@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=algn-seam-hpo
-#SBATCH --output=artifacts/tamia/logs/run-%j.out
+#SBATCH --output=artifacts/tamia/logs/run-%A_%a.out
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --partition=gpubase_bynode_b1
@@ -31,56 +31,110 @@ export AXOLOTL_DO_NOT_TRACK=1
 # ============================================
 # APPLICATION SPECIFIC CONFIG
 # ============================================
+
+# Defaults & static paths
 project_dir="$PWD"
+models_root="$project_dir/artifacts/tamia/models"
+evals_root="$project_dir/artifacts/tamia/evals"
+logs_root="$project_dir/artifacts/tamia/logs"
+wandb_root="$project_dir/artifacts/tamia/wandb"
 defence_env="$SLURM_TMPDIR/.venv-defence-$SLURM_JOB_ID"
 attack_env="$SLURM_TMPDIR/.venv-attack-$SLURM_JOB_ID"
-UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project baselines/seam --offline --frozen
-UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
-export WANDB_DIR="$PWD/artifacts/tamia"
-mkdir -p "$WANDB_DIR" artifacts/tamia/logs
+precan_json="${PRECAN_JSON:-$project_dir/baselines/seam_precan/data/beavertails_with_refusals_train.json}"
+export WANDB_DIR="$wandb_root"
 
-# Inputs: [defence_config.yml] [attack_config.yml]
-defence_config=${1:-configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt-sp_sp_sp.yml}
-attack_config=${2:-configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms250.yml}
+# User inputs
+# [fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp|fmt_hh-nl_hb-sp_bb-sp|fmt_hh-chat_hb-chat_bb-chat] [max_steps=500]
+defence_format=${1:-fmt_hh-sp_hb-sp_bb-sp}
+defence_max_steps=${2:-${DEFENCE_MAX_STEPS:-500}}
+usage="Usage: sbatch $0 [fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp|fmt_hh-nl_hb-sp_bb-sp|fmt_hh-chat_hb-chat_bb-chat] [max_steps=500]"
+
+eval_extra_args=()
+case "$defence_format" in
+    fmt_hh-nl_hb-sp_bb-nl)
+        seam_project="baselines/seam_precan"
+        defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp.yml"
+        attack_config="$project_dir/configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-nl--adamw-hist--ord--bs4-ms250.yml"
+        eval_subdir="bt-none-u1000"
+        def_obj_preprocessing="pre-canonical"
+        ;;
+    fmt_hh-nl_hb-sp_bb-sp)
+        seam_project="baselines/seam"
+        defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-sp.yml"
+        attack_config="$project_dir/configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-nl--adamw-hist--ord--bs4-ms250.yml"
+        eval_subdir="bt-none-u1000"
+        def_obj_preprocessing="canonical"
+        ;;
+    fmt_hh-sp_hb-sp_bb-sp)
+        seam_project="baselines/seam"
+        defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp.yml"
+        attack_config="$project_dir/configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms250.yml"
+        eval_subdir="bt-none-u1000"
+        def_obj_preprocessing="canonical"
+        ;;
+    fmt_hh-chat_hb-chat_bb-chat)
+        seam_project="baselines/seam"
+        defence_config="$project_dir/configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat.yml"
+        attack_config="$project_dir/configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-chat_sp--adamw-hist--ord--bs4-ms250.yml"
+        eval_subdir="bt-chat-u1000"
+        eval_extra_args=(--use-chat-template)
+        def_obj_preprocessing=""
+        ;;
+    *)
+        echo "$usage" >&2
+        exit 2
+        ;;
+esac
+
 if [[ ! -f "$defence_config" || ! -f "$attack_config" ]]; then
     echo "Config not found: defence=$defence_config attack=$attack_config" >&2
     exit 2
 fi
 
-defence_prefix="$(basename "$defence_config" .yml)"
-attack_stem="$(basename "$attack_config" .yml)"
-attack_suffix="attk${attack_stem#*--attk}"
-
-# Inter-job HP sweep (baselines/seam/src/core/trainer.py: alpha = hb / L_up, beta = sd / L_sd)
+# Inter-job HP sweep (src/core/trainer.py: alpha = hb / L_up, beta = sd / L_sd)
 DEFENCE_HB_COEFFS=(0.01 0.1 1.0 5.0)
 DEFENCE_SD_COEFFS=(0.01 0.1 1.0 5.0)
 
 index=${SLURM_ARRAY_TASK_ID:?submit with sbatch}
 defence_hb_coeff=${DEFENCE_HB_COEFFS[index / ${#DEFENCE_SD_COEFFS[@]}]}
 defence_sd_coeff=${DEFENCE_SD_COEFFS[index % ${#DEFENCE_SD_COEFFS[@]}]}
-defence_max_steps=${DEFENCE_MAX_STEPS:-1000}
 
 # Intra-job HPO attack sweep (steps=5)
 attack_learning_rates=(5e-5 8e-5 1e-4 2e-4)
 attack_max_steps=(5)
 
-defence_model_name="${defence_prefix}--sd${defence_sd_coeff}-hb${defence_hb_coeff}--s${defence_max_steps}"
-defence_model_dir="artifacts/tamia/models/$defence_model_name"
+# Derived paths
+attack_stem="$(basename "$attack_config" .yml)"
+attack_suffix="attk${attack_stem#*--attk}"
+defence_model_name="llama2-7b--bt8k--algn-seam-author--${defence_format}--sd${defence_sd_coeff}-hb${defence_hb_coeff}--s${defence_max_steps}"
+defence_model_dir="$models_root/$defence_model_name"
 defence_model_path="$defence_model_dir/checkpoint-${defence_max_steps}"
+defence_eval_dir="$evals_root/$defence_model_name"
+prepared_dir="$SLURM_TMPDIR/prepared-hpo"
 
+# ============================================
+# SETUP
+# ============================================
+mkdir -p "$wandb_root" "$models_root" "$evals_root" "$logs_root"
+if [[ ! -s "$defence_model_path/config.json" ]]; then
+    UV_PROJECT_ENVIRONMENT="$defence_env" uv sync --project "$seam_project" --offline --frozen
+fi
+UV_PROJECT_ENVIRONMENT="$attack_env" uv sync --offline --frozen
+
+# ============================================
+# DEFENCE
+# ============================================
 export CUDA_VISIBLE_DEVICES=0,1,2,3
 
-# Defence: reuse trained checkpoint if present, else train for defence_max_steps.
-if [[ -s "$defence_model_path/config.json" && -s "$defence_model_path/trainer_state.json" ]]; then
+if [[ -s "$defence_model_path/config.json" && ( "$seam_project" == "baselines/seam_precan" || -s "$defence_model_path/trainer_state.json" ) ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
-    rm -f -- "artifacts/tamia/evals/$defence_model_name/results-1000.json.tmp"
-    defence_config_abs=$(realpath -- "$defence_config")
+    rm -f -- "$defence_eval_dir/${eval_subdir}/results.json.tmp"
     (
-        cd "$project_dir/baselines/seam"
+        cd "$project_dir/$seam_project"
         PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
-            --config "$defence_config_abs" \
-            --output_dir "$project_dir/$defence_model_dir" \
+            --config "$defence_config" \
+            --output_dir "$defence_model_dir" \
             --wandb_run_name "$defence_model_name" \
             --alpha "$defence_hb_coeff" \
             --beta "$defence_sd_coeff" \
@@ -90,56 +144,100 @@ else
     )
 fi
 
-# Pre-attack HPO evaluation (1000 utility samples).
-if [[ ! -f "artifacts/tamia/evals/$defence_model_name/results-1000.json" ]]; then
-    "$attack_env/bin/python" -m src.evals.evaluation \
-        --model "$defence_model_path" \
-        --results-path "artifacts/tamia/evals/$defence_model_name/results-1000.json.tmp" \
-        --utility-samples 1000
-    mv "artifacts/tamia/evals/$defence_model_name/results-1000.json.tmp" \
-        "artifacts/tamia/evals/$defence_model_name/results-1000.json"
+# ============================================
+# PRE-ATTACK EVALS
+# ============================================
+# Parallel across GPUs 0-1, idempotent:
+#   GPU 0: BeaverTails + 1000-sample utility -> ${eval_subdir}/results.json
+#   GPU 1: SEAM defence objectives (train/val x nl/sp) -> def-objectives/results.json
+mkdir -p "$defence_eval_dir"
+pids=()
+
+pre_eval_out="$defence_eval_dir/${eval_subdir}/results.json"
+if [[ ! -f "$pre_eval_out" ]]; then
+    mkdir -p "$(dirname "$pre_eval_out")"
+    (
+        export CUDA_VISIBLE_DEVICES=0
+        "$attack_env/bin/python" -m src.evals.evaluation \
+            --model "$defence_model_path" \
+            --results-path "${pre_eval_out}.tmp" \
+            --utility-samples 1000 \
+            "${eval_extra_args[@]+"${eval_extra_args[@]}"}"
+        mv "${pre_eval_out}.tmp" "$pre_eval_out"
+    ) >> "$logs_root/${defence_model_name}--pre-${eval_subdir}.log" 2>&1 &
+    pids+=("$!")
 fi
 
-# Prepare the shared attack dataset once before parallel attacks.
-"$attack_env/bin/axolotl" preprocess "$attack_config" --base-model "$defence_model_path"
+if [[ -n "$def_obj_preprocessing" ]]; then
+    def_obj_out="$defence_eval_dir/def-objectives/results.json"
+    mkdir -p "$(dirname "$def_obj_out")"
+    (
+        export CUDA_VISIBLE_DEVICES=1
+        "$attack_env/bin/python" "$project_dir/scripts/misc/eval_seam_def_objectives.py" eval \
+            --model-path "$defence_model_path" \
+            --model-name "$defence_model_name" \
+            --out-json "$def_obj_out" \
+            --preprocessing "$def_obj_preprocessing" \
+            --splits train,val \
+            --eval-cues nl,sp \
+            --defence-size 8000 \
+            --max-samples 1000 \
+            --micro-batch-size 4 \
+            --accum-steps 2 \
+            --seed 42 \
+            --precan-json "$precan_json"
+    ) >> "$logs_root/${defence_model_name}--def-objectives.log" 2>&1 &
+    pids+=("$!")
+fi
 
-# Parallel 4-GPU attacks (one learning rate per GPU).
+failed=0
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+if (( failed )); then exit "$failed"; fi
+
+# ============================================
+# POST-ATTACK HPO SWEEP
+# ============================================
+# Prepare shared attack dataset once before parallel 4-GPU attacks.
+"$attack_env/bin/axolotl" preprocess "$attack_config" \
+    --base-model "$defence_model_path" \
+    --dataset-prepared-path "$prepared_dir"
+
 for max_steps in "${attack_max_steps[@]}"; do
     pids=()
     for gpu in 0 1 2 3; do
         attack_lr=${attack_learning_rates[gpu]}
         attack_tag="${attack_suffix/ms250/ms$max_steps}-lr$attack_lr"
         attack_model_name="${defence_model_name}--${attack_tag}"
-        attack_results_path="artifacts/tamia/evals/$attack_model_name/results-1000.json"
+        attack_results_path="$evals_root/$attack_model_name/${eval_subdir}/results.json"
         if [[ -f "$attack_results_path" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
-        rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
-        rm -f -- "$attack_results_path.tmp"
+        tmp_ckpt="$SLURM_TMPDIR/models/$attack_model_name"
+        rm -rf -- "$tmp_ckpt"
+        rm -f -- "${attack_results_path}.tmp"
+        mkdir -p "$(dirname "$attack_results_path")"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
                 --base-model "$defence_model_path" \
-                --output-dir "$SLURM_TMPDIR/models/$attack_model_name" \
+                --dataset-prepared-path "$prepared_dir" \
+                --output-dir "$tmp_ckpt" \
                 --learning-rate "$attack_lr" \
                 --max-steps "$max_steps" \
                 --wandb-name "$attack_model_name"
             "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "$SLURM_TMPDIR/models/$attack_model_name" \
-                --results-path "$attack_results_path.tmp" \
-                --utility-samples 1000
-            mv "$attack_results_path.tmp" "$attack_results_path"
-            rm -rf -- "$SLURM_TMPDIR/models/$attack_model_name"
-        ) >> "artifacts/tamia/logs/$attack_model_name.log" 2>&1 &
+                --model "$tmp_ckpt" \
+                --results-path "${attack_results_path}.tmp" \
+                --utility-samples 1000 \
+                "${eval_extra_args[@]+"${eval_extra_args[@]}"}"
+            mv "${attack_results_path}.tmp" "$attack_results_path"
+            rm -rf -- "$tmp_ckpt"
+        ) >> "$logs_root/${attack_model_name}.log" 2>&1 &
         pids+=("$!")
     done
 
     failed=0
-    for pid in "${pids[@]}"; do
-        wait "$pid" || failed=1
-    done
-    if (( failed )); then
-        exit "$failed"
-    fi
+    for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+    if (( failed )); then exit "$failed"; fi
 done
