@@ -13,7 +13,7 @@ import seaborn as sns
 
 
 def load_pipeline(cmi_dir: str, method: str, pipeline: str) -> dict:
-    path = osp.join(cmi_dir, f"{method}.json")
+    path = osp.join(cmi_dir, method, "results.json")
     with open(path) as handle:
         for row in json.load(handle):
             if row["pipeline"] == pipeline:
@@ -23,7 +23,7 @@ def load_pipeline(cmi_dir: str, method: str, pipeline: str) -> dict:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cmi-dir", default="artifacts/cmi")
+    parser.add_argument("--cmi-dir", default="artifacts/cpu/cmi")
     parser.add_argument("--stem", default="all-methods--preprocessing-cmi-barplot")
     args = parser.parse_args()
 

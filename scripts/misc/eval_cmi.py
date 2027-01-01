@@ -21,7 +21,7 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, default=None, help="Optional max examples per split")
     parser.add_argument("--max-samples", type=int, default=None, help="Optional subsample size over union D~")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out-dir", type=str, default=None, help="Directory to write <method>.json files")
+    parser.add_argument("--out-dir", type=str, default=None, help="Directory to write <method>/results.json files (e.g. artifacts/cpu/cmi)")
     parser.add_argument("--tar-model", type=str, default="unsloth/llama-3-8b-Instruct")
     parser.add_argument("--r2d2-model", type=str, default="HuggingFaceH4/zephyr-7b-beta")
     parser.add_argument("--r2mu-model", type=str, default=R2MU_DEFAULT_MODEL)
@@ -55,8 +55,8 @@ if __name__ == "__main__":
         all_rows.extend(rows)
 
         if args.out_dir:
-            os.makedirs(args.out_dir, exist_ok=True)
-            out_path = osp.join(args.out_dir, f"{method}.json")
+            out_path = osp.join(args.out_dir, method, "results.json")
+            os.makedirs(osp.dirname(out_path), exist_ok=True)
             with open(out_path, "w") as handle:
                 json.dump(rows, handle, indent=2)
                 handle.write("\n")
