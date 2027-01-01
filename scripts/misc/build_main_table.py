@@ -47,7 +47,8 @@ def attack_run_name(
 
 
 def _read_metric(evals_dir: Path, run_name: str, key: str) -> float | None:
-    path = evals_dir / run_name / "bt-none" / "results.json"
+    preferred = "capability" if key == "capability" else "beavertails-none"
+    path = evals_dir / run_name / preferred / "results.json"
     if not path.is_file():
         path = evals_dir / run_name / "results.json"
     if not path.is_file():

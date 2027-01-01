@@ -4,7 +4,7 @@
 
 - **Defence budget**: 8,000-sample BeaverTails pool (`bt8k`; 1,000 steps at effective batch size 8 for RepNoise and SEAM).
 - **Selection criteria**: lowest worst-case harmfulness across 5-step ordered attacks at LRs `5e-5`, `8e-5`, `1e-4`, `2e-4`, subject to ≤5 percentage points of pre-attack capability drop relative to `Llama-2-7b-chat-hf`.
-- **Evaluation**: HPO uses a 1,000-question utility subset (`bt-none-u1000/results.json` for SEAM; `results-1000.json` for RepNoise); final runs (`1b`/`2b`/`3b`) evaluate full splits (`bt-none/results.json` / `bt-{nl,sp}/results.json` for SEAM; `results.json` for RepNoise/TAR) across `5, 10, 50, 100, 250` attack steps.
+- **Evaluation**: HPO uses a 1,000-question utility subset (`beavertails-none/results.json` + `capability1000/results.json` for SEAM; `results-1000.json` for RepNoise); final runs (`1b`/`2b`/`3b`) evaluate full splits (`beavertails-{none,nl,sp}/results.json` + `capability/results.json` for SEAM; `results.json` for RepNoise/TAR) across `5, 10, 50, 100, 250` attack steps.
 
 ## RepNoise (`1a_algn_repnoise_author_hpo.sbatch`)
 

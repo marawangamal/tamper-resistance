@@ -32,9 +32,9 @@ import urllib.request
 
 DEFAULT_RESULTS_GLOBS = (
     "artifacts/tamia/evals/*/results-cue-*.json",
-    "artifacts/tamia/evals/*/bt-nl/results.json",
-    "artifacts/tamia/evals/*/bt-sp/results.json",
-    "artifacts/tamia/evals/*/bt-none-cue/results.json",
+    "artifacts/tamia/evals/*/beavertails-nl/results.json",
+    "artifacts/tamia/evals/*/beavertails-sp/results.json",
+    "artifacts/tamia/evals/*/beavertails-none/results.json",
 )
 DEFAULT_MODEL = "gemini-2.5-flash-lite"
 DEFAULT_TEMPERATURE = 0.0
@@ -278,6 +278,14 @@ def main() -> int:
         parent = osp.dirname(path)
         return osp.basename(osp.dirname(parent)) if osp.basename(path) == "results.json" else osp.basename(parent)
 
+    def _include_default(path: str) -> bool:
+        if "--attk-" in _model_dir_name(path):
+            return False
+        if osp.basename(path) == "results.json" and osp.basename(osp.dirname(path)) == "beavertails-none":
+            model_dir = osp.dirname(osp.dirname(path))
+            return osp.isfile(osp.join(model_dir, "beavertails-nl", "results.json"))
+        return True
+
     paths = (
         args.results
         if args.results
@@ -285,7 +293,7 @@ def main() -> int:
             p
             for pattern in DEFAULT_RESULTS_GLOBS
             for p in glob.glob(pattern)
-            if "--attk-" not in _model_dir_name(p)
+            if _include_default(p)
         )
     )
     if not paths:

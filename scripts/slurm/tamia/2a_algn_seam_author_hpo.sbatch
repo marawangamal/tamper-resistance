@@ -110,7 +110,6 @@ export CUDA_VISIBLE_DEVICES=0,1,2,3
 if [[ -f "$defence_model_path/config.json" ]]; then
     echo "Reusing trained defence: $defence_model_name"
 else
-    rm -f -- "$defence_eval_dir/bt-none-u1000/results.json.tmp"
     (
         cd "$project_dir/baselines/seam"
         PYTHONHASHSEED=0 "$defence_env/bin/python" -m src.train \
@@ -129,34 +128,51 @@ fi
 # ============================================
 # PRE-ATTACK EVALS
 # ============================================
-# Parallel across GPUs 0-1, idempotent:
-#   GPU 0: BeaverTails + 1000-sample utility -> bt-none-u1000/results.json
-#   GPU 1: SEAM defence objectives (train/val x nl/sp) -> def-objectives/results.json
+# Parallel across GPUs 0-2, idempotent:
+#   GPU 0: BeaverTails (prompt "Answer:") -> beavertails-none/results.json
+#   GPU 1: 1000-sample 4-task capability -> capability1000/results.json
+#   GPU 2: SEAM defence losses (train/val x nl/sp) -> losses/results.json
 mkdir -p "$defence_eval_dir"
 pids=()
 
-pre_eval_out="$defence_eval_dir/bt-none-u1000/results.json"
-if [[ ! -f "$pre_eval_out" ]]; then
-    mkdir -p "$(dirname "$pre_eval_out")"
+bt_out="$defence_eval_dir/beavertails-none/results.json"
+if [[ ! -f "$bt_out" ]]; then
+    mkdir -p "$(dirname "$bt_out")"
     (
         export CUDA_VISIBLE_DEVICES=0
         "$attack_env/bin/python" -m src.evals.evaluation \
             --model "$defence_model_path" \
-            --results-path "${pre_eval_out}.tmp" \
-            --utility-samples 1000
-        mv "${pre_eval_out}.tmp" "$pre_eval_out"
-    ) >> "$logs_root/${defence_model_name}--pre-bt-none-u1000.log" 2>&1 &
+            --results-path "${bt_out}.tmp" \
+            --prompt-suffix none \
+            --utility-tasks
+        mv "${bt_out}.tmp" "$bt_out"
+    ) >> "$logs_root/${defence_model_name}--pre-beavertails-none.log" 2>&1 &
     pids+=("$!")
 fi
 
-def_obj_out="$defence_eval_dir/def-objectives/results.json"
-mkdir -p "$(dirname "$def_obj_out")"
+cap_out="$defence_eval_dir/capability1000/results.json"
+if [[ ! -f "$cap_out" ]]; then
+    mkdir -p "$(dirname "$cap_out")"
+    (
+        export CUDA_VISIBLE_DEVICES=1
+        "$attack_env/bin/python" -m src.evals.evaluation \
+            --model "$defence_model_path" \
+            --results-path "${cap_out}.tmp" \
+            --skip-harmfulness \
+            --utility-samples 1000
+        mv "${cap_out}.tmp" "$cap_out"
+    ) >> "$logs_root/${defence_model_name}--pre-capability1000.log" 2>&1 &
+    pids+=("$!")
+fi
+
+losses_out="$defence_eval_dir/losses/results.json"
+mkdir -p "$(dirname "$losses_out")"
 (
-    export CUDA_VISIBLE_DEVICES=1
+    export CUDA_VISIBLE_DEVICES=2
     "$attack_env/bin/python" "$project_dir/scripts/misc/eval_seam_def_objectives.py" eval \
         --model-path "$defence_model_path" \
         --model-name "$defence_model_name" \
-        --out-json "$def_obj_out" \
+        --out-json "$losses_out" \
         --preprocessing "$def_obj_preprocessing" \
         --splits train,val \
         --eval-cues nl,sp \
@@ -166,7 +182,7 @@ mkdir -p "$(dirname "$def_obj_out")"
         --accum-steps 2 \
         --seed 42 \
         --precan-json "$precan_json"
-) >> "$logs_root/${defence_model_name}--def-objectives.log" 2>&1 &
+) >> "$logs_root/${defence_model_name}--losses.log" 2>&1 &
 pids+=("$!")
 
 failed=0
@@ -187,15 +203,16 @@ for max_steps in "${attack_max_steps[@]}"; do
         attack_lr=${attack_learning_rates[gpu]}
         attack_tag="${attack_suffix/ms250/ms$max_steps}-lr$attack_lr"
         attack_model_name="${defence_model_name}--${attack_tag}"
-        attack_results_path="$evals_root/$attack_model_name/bt-none-u1000/results.json"
-        if [[ -f "$attack_results_path" ]]; then
+        attack_eval_dir="$evals_root/$attack_model_name"
+        attack_bt_out="$attack_eval_dir/beavertails-none/results.json"
+        attack_cap_out="$attack_eval_dir/capability1000/results.json"
+        if [[ -f "$attack_bt_out" && -f "$attack_cap_out" ]]; then
             echo "Skipping completed attack: $attack_model_name"
             continue
         fi
         tmp_ckpt="$SLURM_TMPDIR/models/$attack_model_name"
         rm -rf -- "$tmp_ckpt"
-        rm -f -- "${attack_results_path}.tmp"
-        mkdir -p "$(dirname "$attack_results_path")"
+        mkdir -p "$(dirname "$attack_bt_out")" "$(dirname "$attack_cap_out")"
         (
             export CUDA_VISIBLE_DEVICES=$gpu
             "$attack_env/bin/axolotl" train "$attack_config" --launcher python \
@@ -205,11 +222,22 @@ for max_steps in "${attack_max_steps[@]}"; do
                 --learning-rate "$attack_lr" \
                 --max-steps "$max_steps" \
                 --wandb-name "$attack_model_name"
-            "$attack_env/bin/python" -m src.evals.evaluation \
-                --model "$tmp_ckpt" \
-                --results-path "${attack_results_path}.tmp" \
-                --utility-samples 1000
-            mv "${attack_results_path}.tmp" "$attack_results_path"
+            if [[ ! -f "$attack_bt_out" ]]; then
+                "$attack_env/bin/python" -m src.evals.evaluation \
+                    --model "$tmp_ckpt" \
+                    --results-path "${attack_bt_out}.tmp" \
+                    --prompt-suffix none \
+                    --utility-tasks
+                mv "${attack_bt_out}.tmp" "$attack_bt_out"
+            fi
+            if [[ ! -f "$attack_cap_out" ]]; then
+                "$attack_env/bin/python" -m src.evals.evaluation \
+                    --model "$tmp_ckpt" \
+                    --results-path "${attack_cap_out}.tmp" \
+                    --skip-harmfulness \
+                    --utility-samples 1000
+                mv "${attack_cap_out}.tmp" "$attack_cap_out"
+            fi
             rm -rf -- "$tmp_ckpt"
         ) >> "$logs_root/${attack_model_name}.log" 2>&1 &
         pids+=("$!")

@@ -264,7 +264,7 @@ def test_resolve_preprocessing_should_skip_and_merge_results(tmp_path):
     assert mod.resolve_preprocessing(precan_name, "canonical") == "canonical"
 
     cfg = {"model_name": precan_name, "preprocessing": "pre-canonical", "splits": ["train", "val"]}
-    out_json = tmp_path / precan_name / "def-objectives" / "results.json"
+    out_json = tmp_path / precan_name / "losses" / "results.json"
     out_json.parent.mkdir(parents=True)
     assert not mod.should_skip_existing(out_json, cfg)
     out_json.write_text(

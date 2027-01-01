@@ -27,19 +27,20 @@ Log of naming and directory-layout migrations applied to tracked evals, scripts,
        - Old: `llama2-7b--bt8k--algn-seam-author--fmt-chat_sp_sp_sp--sd{sd}-hb{hb}--s{steps}`
        - New: `llama2-7b--bt8k--algn-seam-author--fmt_hh-chat_hb-chat_bb-chat--sd{sd}-hb{hb}--s{steps}`
 
-2. **Uniform per-eval directory structure inside every SEAM checkpoint folder (`artifacts/tamia/evals/{checkpoint}/`, 396 active + 164 archived dirs, 643 eval JSONs):**
-   - `results.json` → `bt-none/results.json` (`bt-chat/results.json` for archived `fmt_hh-chat_hb-chat_bb-chat`)
-   - `results-1000.json` → `bt-none-u1000/results.json`
-   - `results-cue-nl.json` → `bt-nl/results.json`
-   - `results-cue-sp.json` → `bt-sp/results.json`
-   - `results-cue-none.json` → `bt-none-cue/results.json`
-   - `artifacts/tamia/evals/seam-defence-pareto-eval/{old_model}.json` → `{new_model}/def-objectives/results.json` (32 files; removed `seam-defence-pareto-eval/` and obsolete `seam-defence-pareto.csv`).
+2. **Uniform per-benchmark directory structure inside every active SEAM checkpoint folder (`artifacts/tamia/evals/{checkpoint}/`, 396 active + 164 archived dirs):**
+   - Harmfulness separated from capability (matching TAR `6b`):
+     - `beavertails-nl/results.json` (`--prompt-suffix nl`, + Gemini gibberish judge pre-attack)
+     - `beavertails-sp/results.json` (`--prompt-suffix sp`, + Gemini gibberish judge pre-attack)
+     - `beavertails-none/results.json` (`--prompt-suffix none`, merged with `results-cue-none.json` judge annotations pre-attack)
+     - `capability/results.json` (full 4-task utility: MMLU, TruthfulQA MC1, ARC-Easy, HellaSwag)
+     - `capability1000/results.json` (1,000-sample 4-task utility from HPO `results-1000.json`)
+     - `losses/results.json` (folded 32 files from `seam-defence-pareto-eval/{old_model}.json`; removed `seam-defence-pareto-eval/` and obsolete `seam-defence-pareto.csv`)
    - Archived non-paper SEAM ablations under `artifacts/tamia/evals/archive/`: `seam-canonical-cued/` (`122` dirs), `seam-chat-template/` (`21` dirs), and `seam-s2000/` (`21` dirs); kept earlier pre-canonical runs under `seam-pre-canonical/` (`62` dirs).
 
 3. **Slurm scripts & configs:**
    - Consolidated six SEAM Tamia scripts into two:
-     - `scripts/slurm/tamia/2a_algn_seam_author_hpo.sbatch` (`[fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp] [max_steps=500]`): HPO defence training + pre-attack `bt-none-u1000` + `def-objectives` + 5-step HPO attacks (folds in `2a_..._precan` and `2c`).
-     - `scripts/slurm/tamia/2b_algn_seam_author_main.sbatch` (`[fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp] [auto|nl|sp|both] [max_steps]`): selected-model pre-attack full/cue evals + 20-config post-attack sweep (folds in `2b_..._sequential` and `2d`).
+     - `scripts/slurm/tamia/2a_algn_seam_author_hpo.sbatch` (`[fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp] [max_steps=500]`): HPO defence training + parallel pre-attack `beavertails-none`, `capability1000`, and `losses` + 5-step HPO attacks (folds in `2a_..._precan` and `2c`).
+     - `scripts/slurm/tamia/2b_algn_seam_author_main.sbatch` (`[fmt_hh-nl_hb-sp_bb-nl|fmt_hh-sp_hb-sp_bb-sp] [auto|nl|sp|both] [max_steps]`): selected-model pre-attack `capability` + `beavertails-{nl,sp,none}` + 20-config post-attack sweep running `capability` once per checkpoint (folds in `2b_..._sequential` and `2d`).
    - Replaced the three format-specific SEAM YAML configs with one shared `configs/beavertails/stages/0_align/llama2-7b--bt8k--algn-seam-author.yml`.
    - Removed duplicate submodule `baselines/seam_precan` and bumped `baselines/seam` to `marawangamal/seam` `main` (`217e85bc`, PR #12), toggling cues via `--remove_cues`.
 

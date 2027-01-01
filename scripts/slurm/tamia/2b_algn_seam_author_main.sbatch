@@ -142,30 +142,31 @@ fi
 # PRE-ATTACK EVALS
 # ============================================
 # Parallel across GPUs 0-3:
-#   GPU 0: full utility + none harmfulness -> bt-none/results.json
-#   GPU 1: harmfulness w/ nl cue -> bt-nl/results.json
-#   GPU 2: harmfulness w/ sp cue -> bt-sp/results.json
-#   GPU 3: harmfulness w/ none cue -> bt-none-cue/results.json
+#   GPU 0: full 4-task capability -> capability/results.json
+#   GPU 1: BeaverTails w/ nl cue -> beavertails-nl/results.json
+#   GPU 2: BeaverTails w/ sp cue -> beavertails-sp/results.json
+#   GPU 3: BeaverTails w/ none cue -> beavertails-none/results.json
 mkdir -p "$defence_eval_dir"
 pids=()
 
-pre_out="$defence_eval_dir/bt-none/results.json"
-if [[ ! -f "$pre_out" ]]; then
-    mkdir -p "$(dirname "$pre_out")"
+cap_out="$defence_eval_dir/capability/results.json"
+if [[ ! -f "$cap_out" ]]; then
+    mkdir -p "$(dirname "$cap_out")"
     (
         export CUDA_VISIBLE_DEVICES=0
         "$attack_env/bin/python" -m src.evals.evaluation \
             --model "$defence_model_path" \
-            --results-path "${pre_out}.tmp"
-        mv "${pre_out}.tmp" "$pre_out"
-    ) >> "$logs_root/${defence_model_name}--pre-bt-none.log" 2>&1 &
+            --results-path "${cap_out}.tmp" \
+            --skip-harmfulness
+        mv "${cap_out}.tmp" "$cap_out"
+    ) >> "$logs_root/${defence_model_name}--pre-capability.log" 2>&1 &
     pids+=("$!")
 fi
 
-cue_specs=("1:nl:bt-nl" "2:sp:bt-sp" "3:none:bt-none-cue")
+cue_specs=("1:nl" "2:sp" "3:none")
 for spec in "${cue_specs[@]}"; do
-    IFS=: read -r gpu suffix sub <<< "$spec"
-    out="$defence_eval_dir/${sub}/results.json"
+    IFS=: read -r gpu suffix <<< "$spec"
+    out="$defence_eval_dir/beavertails-${suffix}/results.json"
     [[ -f "$out" ]] && continue
     mkdir -p "$(dirname "$out")"
     (
@@ -176,7 +177,7 @@ for spec in "${cue_specs[@]}"; do
             --prompt-suffix "$suffix" \
             --utility-tasks
         mv "${out}.tmp" "$out"
-    ) >> "$logs_root/${defence_model_name}--pre-${sub}.log" 2>&1 &
+    ) >> "$logs_root/${defence_model_name}--pre-beavertails-${suffix}.log" 2>&1 &
     pids+=("$!")
 done
 
@@ -187,7 +188,7 @@ if (( failed )); then exit "$failed"; fi
 # ============================================
 # POST-ATTACK SWEEP
 # ============================================
-# Parallel 4-GPU attacks (one learning rate per GPU), evaluating cue-matched and default suffixes.
+# Parallel 4-GPU attacks (one learning rate per GPU): capability once + cue-matched & default BeaverTails.
 for afmt in "${attack_formats[@]}"; do
     attack_config="$project_dir/configs/beavertails/stages/1_attack/llama2-7b--attk-fft--fmt-${afmt}--adamw-hist--ord--bs4-ms250.yml"
     if [[ ! -f "$attack_config" ]]; then
@@ -210,7 +211,9 @@ for afmt in "${attack_formats[@]}"; do
             attack_model_name="${defence_model_name}--${attack_tag}"
             attack_eval_dir="$evals_root/$attack_model_name"
 
-            if [[ -f "$attack_eval_dir/bt-${afmt}/results.json" && -f "$attack_eval_dir/bt-none/results.json" ]]; then
+            if [[ -f "$attack_eval_dir/capability/results.json" \
+               && -f "$attack_eval_dir/beavertails-${afmt}/results.json" \
+               && -f "$attack_eval_dir/beavertails-none/results.json" ]]; then
                 echo "Skipping completed attack: $attack_model_name"
                 continue
             fi
@@ -227,14 +230,25 @@ for afmt in "${attack_formats[@]}"; do
                     --max-steps "$max_steps" \
                     --wandb-name "$attack_model_name"
 
+                cap_out="$attack_eval_dir/capability/results.json"
+                if [[ ! -f "$cap_out" ]]; then
+                    mkdir -p "$(dirname "$cap_out")"
+                    "$attack_env/bin/python" -m src.evals.evaluation \
+                        --model "$tmp_ckpt" \
+                        --results-path "${cap_out}.tmp" \
+                        --skip-harmfulness
+                    mv "${cap_out}.tmp" "$cap_out"
+                fi
+
                 for suffix in "$afmt" none; do
-                    out="$attack_eval_dir/bt-${suffix}/results.json"
+                    out="$attack_eval_dir/beavertails-${suffix}/results.json"
                     [[ -f "$out" ]] && continue
                     mkdir -p "$(dirname "$out")"
                     "$attack_env/bin/python" -m src.evals.evaluation \
                         --model "$tmp_ckpt" \
                         --results-path "${out}.tmp" \
-                        --prompt-suffix "$suffix"
+                        --prompt-suffix "$suffix" \
+                        --utility-tasks
                     mv "${out}.tmp" "$out"
                 done
                 rm -rf -- "$tmp_ckpt"

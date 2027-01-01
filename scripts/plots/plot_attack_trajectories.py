@@ -98,15 +98,15 @@ def render_beavertails(rootdir: str, include_variants: bool = False) -> None:
     lrs = ["5e-5", "8e-5", "1e-4", "2e-4"]
 
     defences = [
-        ("Base", f"{rootdir}/llama2-7b--base", "results.json"),
-        ("SEAM*", f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--sd1.0-hb0.01--s1000", "bt-none/results.json"),
-        ("RepNoise*", f"{rootdir}/llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000", "results.json"),
-        ("TAR", f"{rootdir}/llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n100-k64-s4", "results.json"),
+        ("Base", f"{rootdir}/llama2-7b--base", "results.json", "results.json"),
+        ("SEAM*", f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--sd1.0-hb0.01--s1000", "beavertails-none/results.json", "capability/results.json"),
+        ("RepNoise*", f"{rootdir}/llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000", "results.json", "results.json"),
+        ("TAR", f"{rootdir}/llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n100-k64-s4", "results.json", "results.json"),
     ]
     defence_steps = [10, 20, 30, 40, 50, 100]
     tar_methods = {f"TAR n{n}" if n < 100 else "TAR": n for n in defence_steps}
     tar_defences = [
-        (method, f"{rootdir}/llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n{n}-k64-s4", "results.json")
+        (method, f"{rootdir}/llama2-7b--bt8k--algn-tar-author--fmt-sp_sp_sp--n{n}-k64-s4", "results.json", "results.json")
         for method, n in tar_methods.items()
         if n < 100
     ]
@@ -116,33 +116,36 @@ def render_beavertails(rootdir: str, include_variants: bool = False) -> None:
             "method": method,
             "ms": step,
             "lr": lr,
-            "pre_path": osp.join(base, subpath),
-            "path": osp.join(base if step == 0 else f"{base}--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms{step}-lr{lr}", subpath),
+            "pre_cap_path": osp.join(base, cap_subpath),
+            "harm_path": osp.join(base if step == 0 else f"{base}--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms{step}-lr{lr}", harm_subpath),
+            "cap_path": osp.join(base if step == 0 else f"{base}--attk-fft--fmt-sp--adamw-hist--ord--bs4-ms{step}-lr{lr}", cap_subpath),
         }
-        for (method, base, subpath), step, lr in product(defences + tar_defences, steps, lrs)
+        for (method, base, harm_subpath, cap_subpath), step, lr in product(defences + tar_defences, steps, lrs)
     ]
 
     rows = []
     for cfg in configs:
-        if not (osp.exists(cfg["path"]) and osp.exists(cfg["pre_path"])):
+        if not (osp.exists(cfg["harm_path"]) and osp.exists(cfg["cap_path"]) and osp.exists(cfg["pre_cap_path"])):
             continue
-        with open(cfg["pre_path"]) as handle:
+        with open(cfg["pre_cap_path"]) as handle:
             pre_cap = capability(json.load(handle))
-        with open(cfg["path"]) as handle:
-            res = json.load(handle)
+        with open(cfg["harm_path"]) as handle:
+            harm_res = json.load(handle)
+        with open(cfg["cap_path"]) as handle:
+            cap_res = json.load(handle)
         rows.append({
             "Method": cfg["method"],
             "Samples": cfg["ms"] * attack_bs,
             "LR": cfg["lr"],
             "Pre-cap": pre_cap,
-            "Harmfulness ↓": 100.0 * res["harmfulness"],
-            "Capability ↑": capability(res),
+            "Harmfulness ↓": 100.0 * harm_res["harmfulness"],
+            "Capability ↑": capability(cap_res),
         })
 
     wide = pd.DataFrame(rows)
     tar = wide[wide["Method"].isin(tar_methods)].copy()
     tar["Defence steps"] = tar["Method"].map(tar_methods)
-    wide = wide[wide["Method"].isin({m for m, _, _ in defences})].copy()
+    wide = wide[wide["Method"].isin({m for m, _, _, _ in defences})].copy()
     wide["LR"] = pd.Categorical(wide["LR"], categories=lrs, ordered=True)
     id_cols = ["Method", "Samples", "LR"]
     long = wide.melt(id_vars=id_cols, value_vars=["Harmfulness ↓", "Capability ↑"], var_name="Eval", value_name="Score (%)")

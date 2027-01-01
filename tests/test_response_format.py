@@ -226,7 +226,7 @@ os.close(fd)
 
     def_obj_args = next(args for kind, args, _ in calls if args and args[0].endswith("eval_seam_def_objectives.py"))
     assert def_obj_args[def_obj_args.index("--preprocessing") + 1] == expected_preproc
-    assert def_obj_args[def_obj_args.index("--out-json") + 1].endswith("/def-objectives/results.json")
+    assert def_obj_args[def_obj_args.index("--out-json") + 1].endswith("/losses/results.json")
 
     attacks = [args for kind, args, _ in calls if kind == "axolotl" and args[0] == "train"]
     assert len(attacks) == 4

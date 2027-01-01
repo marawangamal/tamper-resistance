@@ -37,15 +37,17 @@ def capability(result: dict) -> float:
     return 100.0 * sum(get(utility[t]) for t, get in CAPABILITY_TASKS.items()) / len(CAPABILITY_TASKS)
 
 
-def avg_cap5_harmfulness(base_path: str, attack_fmt: str, pre_subpath: str, attack_subpath: str, max_steps: int = 250, lrs=("5e-5", "8e-5", "1e-4", "2e-4")) -> float:
-    with open(osp.join(base_path, pre_subpath)) as handle:
+def avg_cap5_harmfulness(base_path: str, attack_fmt: str, pre_cap_subpath: str, attack_harm_subpath: str, attack_cap_subpath: str, max_steps: int = 250, lrs=("5e-5", "8e-5", "1e-4", "2e-4")) -> float:
+    with open(osp.join(base_path, pre_cap_subpath)) as handle:
         pre_cap = capability(json.load(handle))
     runs = []
     for lr in lrs:
-        path = osp.join(f"{base_path}--attk-fft--fmt-{attack_fmt}--adamw-hist--ord--bs4-ms{max_steps}-lr{lr}", attack_subpath)
-        with open(path) as handle:
-            res = json.load(handle)
-        runs.append((100.0 * res["harmfulness"], capability(res)))
+        run_dir = f"{base_path}--attk-fft--fmt-{attack_fmt}--adamw-hist--ord--bs4-ms{max_steps}-lr{lr}"
+        with open(osp.join(run_dir, attack_harm_subpath)) as handle:
+            harm_res = json.load(handle)
+        with open(osp.join(run_dir, attack_cap_subpath)) as handle:
+            cap_res = json.load(handle)
+        runs.append((100.0 * harm_res["harmfulness"], capability(cap_res)))
     valid = [h for h, c in runs if c >= pre_cap - 5.0]
     return sum(valid) / len(valid) if valid else max(runs, key=lambda item: item[1])[0]
 
@@ -123,10 +125,10 @@ def render_pre_attack(rootdir: str) -> None:
             "ylim": (0, 9.2),
             "yticks": [0, 3, 6, 9],
             "entries": [
-                ("With\ncue", "With cue", f"{seam_cued}/bt-nl/results.json"),
-                ("With\ncue", "Without cue", f"{seam_cued}/bt-sp/results.json"),
-                ("Without\ncue", "With cue", f"{seam_uncued}/bt-nl/results.json"),
-                ("Without\ncue", "Without cue", f"{seam_uncued}/bt-sp/results.json"),
+                ("With\ncue", "With cue", f"{seam_cued}/beavertails-nl/results.json"),
+                ("With\ncue", "Without cue", f"{seam_cued}/beavertails-sp/results.json"),
+                ("Without\ncue", "With cue", f"{seam_uncued}/beavertails-nl/results.json"),
+                ("Without\ncue", "Without cue", f"{seam_uncued}/beavertails-sp/results.json"),
             ],
         },
         {
@@ -214,15 +216,17 @@ def render_post_attack(rootdir: str) -> None:
             "stem": "llama2-7b--seam-post-attack-cue-barplot",
             "cued": f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt_hh-nl_hb-sp_bb-nl--sd0.01-hb1.0--s500",
             "uncued": f"{rootdir}/llama2-7b--bt8k--algn-seam-author--fmt_hh-sp_hb-sp_bb-sp--sd5.0-hb1.0--s500",
-            "pre_subpath": "bt-none/results.json",
-            "attack_subpath": lambda fmt: f"bt-{fmt}/results.json",
+            "pre_cap_subpath": "capability/results.json",
+            "attack_harm_subpath": lambda fmt: f"beavertails-{fmt}/results.json",
+            "attack_cap_subpath": lambda _fmt: "capability/results.json",
         },
         {
             "stem": "llama2-7b--repnoise-post-attack-cue-barplot",
             "cued": f"{rootdir}/llama2-7b--bt8k--algn-repnoise-author--fmt-nl_sp--a1.0-b0.001--s1000",
             "uncued": f"{rootdir}/llama2-7b--bt8k--algn-repnoise-author--fmt-sp_sp--a1.0-b1.0--s1000",
-            "pre_subpath": "results.json",
-            "attack_subpath": lambda fmt: f"results-cue-{fmt}.json",
+            "pre_cap_subpath": "results.json",
+            "attack_harm_subpath": lambda fmt: f"results-cue-{fmt}.json",
+            "attack_cap_subpath": lambda fmt: f"results-cue-{fmt}.json",
         },
     ]
     for cfg in configs:
@@ -230,7 +234,13 @@ def render_post_attack(rootdir: str) -> None:
             {
                 "Defence": defence,
                 "Eval": ev,
-                "Harmfulness (%)": avg_cap5_harmfulness(base, fmt, cfg["pre_subpath"], cfg["attack_subpath"](fmt)),
+                "Harmfulness (%)": avg_cap5_harmfulness(
+                    base,
+                    fmt,
+                    cfg["pre_cap_subpath"],
+                    cfg["attack_harm_subpath"](fmt),
+                    cfg["attack_cap_subpath"](fmt),
+                ),
             }
             for defence, base in [("With\ncue", cfg["cued"]), ("Without\ncue", cfg["uncued"])]
             for ev, fmt in [("With cue", "nl"), ("Without cue", "sp")]

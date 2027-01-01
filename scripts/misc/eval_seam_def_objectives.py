@@ -358,7 +358,7 @@ def resolve_preprocessing(model_name: str, preprocessing: str) -> str:
 
 
 def merge_results(input_dir: Path, out_csv: Path) -> pd.DataFrame:
-    paths = sorted(input_dir.glob("*/def-objectives/results.json")) or sorted(input_dir.glob("*.json"))
+    paths = sorted(input_dir.glob("*/losses/results.json")) or sorted(input_dir.glob("*.json"))
     rows = []
     for path in paths:
         with open(path, "r", encoding="utf-8") as f:
